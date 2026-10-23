@@ -1,0 +1,51 @@
+import express, { Request, Response } from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import authRoutes from './routes/auth.routes.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { prisma } from './lib/prisma.js';
+
+dotenv.config();
+
+const app = express();
+const port = process.env.PORT || 5000;
+
+app.use(cors({
+  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  credentials: true
+}));
+
+app.use(express.json());
+
+// Healthcheck endpoint
+app.get('/api/health', (_req: Request, res: Response) => {
+  res.json({
+    status: 'ok',
+    message: 'Blood Network API is running',
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Wilayas public endpoint (for registration selectors)
+app.get('/api/wilayas', async (_req: Request, res: Response, next) => {
+  try {
+    const wilayas = await prisma.wilaya.findMany({
+      orderBy: { code: 'asc' }
+    });
+    res.json({ wilayas });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Auth & Roles API
+app.use('/api/auth', authRoutes);
+
+// Global Error Handler
+app.use(errorHandler);
+
+app.listen(port, () => {
+  console.log(`[server]: Blood Network server running on http://localhost:${port}`);
+});
+
+export default app;

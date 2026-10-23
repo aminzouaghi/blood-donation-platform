@@ -1,0 +1,51 @@
+import { z } from 'zod';
+import { BloodType } from '@prisma/client';
+
+// Algerian mobile phone regex: 05, 06, 07 followed by 8 digits, or with +213 / 00213 prefix
+const algerianPhoneRegex = /^(?:\+213|00213|0)(5|6|7)[0-9]{8}$/;
+
+export const loginSchema = z.object({
+  email: z.string().trim().email({ message: 'Invalid email address' }),
+  password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
+});
+
+export const donorRegisterSchema = z.object({
+  email: z.string().trim().email({ message: 'Invalid email address' }),
+  password: z
+    .string()
+    .min(8, { message: 'Password must be at least 8 characters' })
+    .regex(/[A-Za-z]/, { message: 'Password must contain at least one letter' })
+    .regex(/[0-9]/, { message: 'Password must contain at least one number' }),
+  bloodType: z.nativeEnum(BloodType, {
+    errorMap: () => ({ message: 'Invalid blood type' }),
+  }),
+  wilayaCode: z
+    .number()
+    .int()
+    .min(1, { message: 'Wilaya code must be between 1 and 58' })
+    .max(58, { message: 'Wilaya code must be between 1 and 58' }),
+  lat: z.number().min(18).max(38, { message: 'Latitude must be within Algerian territory' }),
+  lng: z.number().min(-9).max(12, { message: 'Longitude must be within Algerian territory' }),
+  phone: z
+    .string()
+    .trim()
+    .regex(algerianPhoneRegex, {
+      message: 'Invalid Algerian mobile number. Format: 05/06/07XXXXXXXX or +2135/6/7XXXXXXXX',
+    }),
+});
+
+export const updateDonorProfileSchema = z.object({
+  isAvailable: z.boolean().optional(),
+  phone: z
+    .string()
+    .trim()
+    .regex(algerianPhoneRegex, { message: 'Invalid Algerian mobile number' })
+    .optional(),
+  lat: z.number().min(18).max(38).optional(),
+  lng: z.number().min(-9).max(12).optional(),
+  wilayaCode: z.number().int().min(1).max(58).optional(),
+});
+
+export type LoginInput = z.infer<typeof loginSchema>;
+export type DonorRegisterInput = z.infer<typeof donorRegisterSchema>;
+export type UpdateDonorProfileInput = z.infer<typeof updateDonorProfileSchema>;

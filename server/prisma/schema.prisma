@@ -1,0 +1,325 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ----------------------------------------------------
+// ENUMS
+// ----------------------------------------------------
+
+enum Role {
+  SUPER_ADMIN
+  ORG_MANAGER
+  ORG_STAFF
+  DONOR
+}
+
+enum OrganizationType {
+  HOSPITAL
+  CTS
+}
+
+enum BloodType {
+  A_POS
+  A_NEG
+  B_POS
+  B_NEG
+  AB_POS
+  AB_NEG
+  O_POS
+  O_NEG
+}
+
+enum UrgencyLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum CompatibilityMode {
+  COMPATIBLE
+  EXACT
+}
+
+enum RequestStatus {
+  OPEN
+  FULFILLED
+  CLOSED
+  CANCELLED
+}
+
+enum RecipientType {
+  ORGANIZATION
+  DONOR
+}
+
+enum OrgResponseStatus {
+  OFFERED
+  RESERVED
+  CONFIRMED
+  EXPIRED
+  REJECTED
+}
+
+enum DonorResponseStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+// ----------------------------------------------------
+// GEOGRAPHY / WILAYAS
+// ----------------------------------------------------
+
+model Wilaya {
+  code      Int     @id
+  name      String  @db.VarChar(100)
+  nameAr    String  @map("name_ar") @db.VarChar(100)
+
+  organizations  Organization[]
+  donors         Donor[]
+  neighborsFrom  WilayaNeighbor[] @relation("WilayaNeighborsFrom")
+  neighborsTo    WilayaNeighbor[] @relation("WilayaNeighborsTo")
+
+  @@map("wilayas")
+}
+
+model WilayaNeighbor {
+  wilayaCode   Int @map("wilaya_code")
+  neighborCode Int @map("neighbor_code")
+
+  wilaya   Wilaya @relation("WilayaNeighborsFrom", fields: [wilayaCode], references: [code], onDelete: Cascade)
+  neighbor Wilaya @relation("WilayaNeighborsTo", fields: [neighborCode], references: [code], onDelete: Cascade)
+
+  @@id([wilayaCode, neighborCode])
+  @@map("wilaya_neighbors")
+}
+
+// ----------------------------------------------------
+// USERS & ORGANIZATIONS
+// ----------------------------------------------------
+
+model User {
+  id             String    @id @default(uuid()) @db.Uuid
+  email          String    @unique @db.VarChar(255)
+  passwordHash   String    @map("password_hash") @db.VarChar(255)
+  role           Role
+  organizationId String?   @map("organization_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization       Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  donorProfile       Donor?
+  confirmedDonations Donation[]    @relation("DonationConfirmedBy")
+  auditLogs          AuditLog[]
+
+  @@index([organizationId])
+  @@index([role])
+  @@map("users")
+}
+
+model Organization {
+  id         String           @id @default(uuid()) @db.Uuid
+  name       String           @db.VarChar(255)
+  type       OrganizationType
+  wilayaCode Int              @map("wilaya_code")
+  lat        Float
+  lng        Float
+  phone      String           @db.VarChar(50)
+  isVerified Boolean          @default(false) @map("is_verified")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  wilaya        Wilaya         @relation(fields: [wilayaCode], references: [code])
+  users         User[]
+  bloodStock    BloodStock[]
+  bloodRequests BloodRequest[]
+  orgResponses  OrgResponse[]
+  donations     Donation[]
+
+  @@index([lat, lng])
+  @@index([wilayaCode])
+  @@index([isVerified])
+  @@map("organizations")
+}
+
+model Donor {
+  userId           String    @id @map("user_id") @db.Uuid
+  bloodType        BloodType @map("blood_type")
+  wilayaCode       Int       @map("wilaya_code")
+  lat              Float
+  lng              Float
+  phone            String    @db.VarChar(50)
+  isAvailable      Boolean   @default(true) @map("is_available")
+  lastDonationDate DateTime? @map("last_donation_date") @db.Date
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wilaya         Wilaya          @relation(fields: [wilayaCode], references: [code])
+  donorResponses DonorResponse[]
+  donations      Donation[]
+
+  @@index([lat, lng])
+  @@index([bloodType, isAvailable])
+  @@index([wilayaCode])
+  @@map("donors")
+}
+
+// ----------------------------------------------------
+// BLOOD STOCK
+// ----------------------------------------------------
+
+model BloodStock {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  bloodType      BloodType @map("blood_type")
+  unitsAvailable Int       @default(0) @map("units_available")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, bloodType])
+  @@index([bloodType, unitsAvailable])
+  @@map("blood_stock")
+}
+
+// ----------------------------------------------------
+// REQUESTS & MATCHING
+// ----------------------------------------------------
+
+model BloodRequest {
+  id                String            @id @default(uuid()) @db.Uuid
+  organizationId    String            @map("organization_id") @db.Uuid
+  bloodType         BloodType         @map("blood_type")
+  unitsNeeded       Int               @map("units_needed")
+  unitsConfirmed    Int               @default(0) @map("units_confirmed")
+  urgency           UrgencyLevel
+  compatibilityMode CompatibilityMode @default(COMPATIBLE) @map("compatibility_mode")
+  status            RequestStatus     @default(OPEN)
+  currentRound      Int               @default(1) @map("current_round")
+  currentRadiusKm   Float             @default(20.0) @map("current_radius_km")
+  roundStartedAt    DateTime          @default(now()) @map("round_started_at")
+  cancellationReason String?          @map("cancellation_reason") @db.Text
+  cancelledAt       DateTime?         @map("cancelled_at")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  alerts         RequestAlert[]
+  orgResponses   OrgResponse[]
+  donorResponses DonorResponse[]
+  donations      Donation[]
+
+  @@index([status, urgency])
+  @@index([organizationId])
+  @@map("blood_requests")
+}
+
+model RequestAlert {
+  id            String        @id @default(uuid()) @db.Uuid
+  requestId     String        @map("request_id") @db.Uuid
+  round         Int
+  recipientType RecipientType @map("recipient_type")
+  recipientId   String        @map("recipient_id") @db.Uuid
+  sentAt        DateTime      @default(now()) @map("sent_at")
+
+  request BloodRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  // Critical requirement: Never alert the same recipient twice for the same request
+  @@unique([requestId, recipientType, recipientId])
+  @@index([recipientId, recipientType])
+  @@map("request_alerts")
+}
+
+// ----------------------------------------------------
+// RESPONSES & DONATIONS
+// ----------------------------------------------------
+
+model OrgResponse {
+  id             String            @id @default(uuid()) @db.Uuid
+  requestId      String            @map("request_id") @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  unitsOffered   Int               @map("units_offered")
+  status         OrgResponseStatus @default(OFFERED)
+  reservedAt     DateTime?         @map("reserved_at")
+  expiresAt      DateTime?         @map("expires_at")
+  confirmedAt    DateTime?         @map("confirmed_at")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  request      BloodRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, organizationId])
+  @@map("org_responses")
+}
+
+model DonorResponse {
+  id          String              @id @default(uuid()) @db.Uuid
+  requestId   String              @map("request_id") @db.Uuid
+  donorId     String              @map("donor_id") @db.Uuid
+  status      DonorResponseStatus @default(PENDING)
+  respondedAt DateTime            @default(now()) @map("responded_at")
+
+  request BloodRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  donor   Donor        @relation(fields: [donorId], references: [userId], onDelete: Cascade)
+
+  @@unique([requestId, donorId])
+  @@map("donor_responses")
+}
+
+model Donation {
+  id             String    @id @default(uuid()) @db.Uuid
+  donorId        String    @map("donor_id") @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  requestId      String?   @map("request_id") @db.Uuid
+  units          Int       @default(1)
+  donatedAt      DateTime  @default(now()) @map("donated_at")
+  confirmedBy    String    @map("confirmed_by") @db.Uuid
+
+  donor        Donor         @relation(fields: [donorId], references: [userId], onDelete: Cascade)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  request      BloodRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  staff        User          @relation("DonationConfirmedBy", fields: [confirmedBy], references: [id], onDelete: Restrict)
+
+  @@index([donorId])
+  @@index([organizationId])
+  @@index([requestId])
+  @@map("donations")
+}
+
+// ----------------------------------------------------
+// SYSTEM CONFIGURATION & AUDIT
+// ----------------------------------------------------
+
+model AppSetting {
+  key         String   @id @db.VarChar(100)
+  value       String   @db.VarChar(255)
+  description String?  @db.Text
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  entityName  String   @map("entity_name") @db.VarChar(50)
+  entityId    String   @map("entity_id") @db.Uuid
+  action      String   @db.VarChar(50)
+  oldValues   Json?    @map("old_values")
+  newValues   Json?    @map("new_values")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityName, entityId])
+  @@index([actorUserId])
+  @@map("audit_logs")
+}
