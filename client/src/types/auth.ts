@@ -51,3 +51,21 @@ export interface Wilaya {
   name: string;
   nameAr: string;
 }
+
+export interface StaffMember {
+  id: string;
+  email: string;
+  role: Role;
+  createdAt: string;
+}
+
+export interface OrganizationDetail extends OrganizationProfile {
+  lat: number;
+  lng: number;
+  createdAt: string;
+  wilaya?: Wilaya;
+  _count?: {
+    users: number;
+    bloodRequests: number;
+  };
+}

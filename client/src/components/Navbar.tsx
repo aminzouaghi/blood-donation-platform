@@ -77,7 +77,7 @@ export const Navbar: FC = () => {
             </button>
           </>
         ) : (
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <Link
               to="/login"
               style={{
@@ -86,7 +86,7 @@ export const Navbar: FC = () => {
                 padding: '0.4rem 0.8rem',
                 borderRadius: '6px',
                 border: '1px solid #dc2626',
-                fontSize: '0.875rem'
+                fontSize: '0.85rem'
               }}
             >
               تسجيل الدخول
@@ -99,10 +99,23 @@ export const Navbar: FC = () => {
                 color: '#ffffff',
                 padding: '0.4rem 0.8rem',
                 borderRadius: '6px',
-                fontSize: '0.875rem'
+                fontSize: '0.85rem'
               }}
             >
-              تسجيل متبرع جديد
+              تسجيل متبرع
+            </Link>
+            <Link
+              to="/register-org"
+              style={{
+                textDecoration: 'none',
+                backgroundColor: '#0284c7',
+                color: '#ffffff',
+                padding: '0.4rem 0.8rem',
+                borderRadius: '6px',
+                fontSize: '0.85rem'
+              }}
+            >
+              🏥 تسجيل مؤسسة صحية
             </Link>
           </div>
         )}

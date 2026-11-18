@@ -166,11 +166,19 @@ export const LoginPage: FC = () => {
         </div>
       </div>
 
-      <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem' }}>
-        <span style={{ color: '#6b7280' }}>أنت متبرع جديد؟ </span>
-        <Link to="/register-donor" style={{ color: '#dc2626', fontWeight: 600, textDecoration: 'none' }}>
-          سجّل ملفك الآن
-        </Link>
+      <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+        <div>
+          <span style={{ color: '#6b7280' }}>أنت متبرع جديد؟ </span>
+          <Link to="/register-donor" style={{ color: '#dc2626', fontWeight: 600, textDecoration: 'none' }}>
+            سجّل ملفك الآن
+          </Link>
+        </div>
+        <div>
+          <span style={{ color: '#6b7280' }}>تمثل مستشفى أو مركز حقن دم؟ </span>
+          <Link to="/register-org" style={{ color: '#0284c7', fontWeight: 600, textDecoration: 'none' }}>
+            تسجيل مؤسسة صحية
+          </Link>
+        </div>
       </div>
     </div>
   );
