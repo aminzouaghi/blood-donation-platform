@@ -30,6 +30,29 @@ export const authenticateToken = (
 };
 
 /**
+ * Middleware: Optionally extract token if present, but do not reject if absent
+ */
+export const optionalAuthenticateToken = (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): void => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.startsWith('Bearer ')
+    ? authHeader.split(' ')[1]
+    : null;
+
+  if (token) {
+    try {
+      req.user = verifyToken(token);
+    } catch {
+      // Ignore invalid token in optional auth
+    }
+  }
+  next();
+};
+
+/**
  * Middleware: Role-Based Access Control (RBAC)
  */
 export const requireRole = (...allowedRoles: Role[]) => {
