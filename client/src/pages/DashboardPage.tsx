@@ -8,17 +8,18 @@ export const DashboardPage: FC = () => {
 
   if (!user) return null;
 
-  const isDonor = user.role === 'DONOR' && user.donor;
+  const donor = user.donor || (user as any).donorProfile;
+  const isDonor = user.role === 'DONOR' && !!donor;
   const isOrgMember = (user.role === 'ORG_MANAGER' || user.role === 'ORG_STAFF') && user.organization;
   const isSuperAdmin = user.role === 'SUPER_ADMIN';
 
   // Donor availability toggle
   const handleToggleAvailability = async () => {
-    if (!user.donor) return;
+    if (!donor) return;
     setIsUpdating(true);
     setStatusMessage(null);
     try {
-      const nextAvailability = !user.donor.isAvailable;
+      const nextAvailability = !donor.isAvailable;
       await updateDonorProfile({ isAvailable: nextAvailability });
       setStatusMessage(
         nextAvailability
@@ -93,7 +94,7 @@ export const DashboardPage: FC = () => {
       )}
 
       {/* DONOR DASHBOARD */}
-      {isDonor && user.donor && (
+      {isDonor && donor && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
           {/* Card 1: Blood Group & Availability */}
           <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '1.5rem' }}>
@@ -111,11 +112,11 @@ export const DashboardPage: FC = () => {
                 fontSize: '1.4rem',
                 fontWeight: 'bold'
               }}>
-                {user.donor.bloodType.replace('_POS', '+').replace('_NEG', '-')}
+                {donor.bloodType.replace('_POS', '+').replace('_NEG', '-')}
               </div>
               <div>
-                <div style={{ fontWeight: 600, color: '#111827' }}>الزمرة: {user.donor.bloodType}</div>
-                <div style={{ fontSize: '0.85rem', color: '#6b7280' }}>الولاية: {user.donor.wilayaCode}</div>
+                <div style={{ fontWeight: 600, color: '#111827' }}>الزمرة: {donor.bloodType}</div>
+                <div style={{ fontSize: '0.85rem', color: '#6b7280' }}>الولاية: {donor.wilayaCode}</div>
               </div>
             </div>
 
@@ -125,12 +126,12 @@ export const DashboardPage: FC = () => {
                 <span style={{
                   fontSize: '0.8rem',
                   fontWeight: 600,
-                  color: user.donor.isAvailable ? '#15803d' : '#991b1b',
-                  backgroundColor: user.donor.isAvailable ? '#dcfce7' : '#fee2e2',
+                  color: donor.isAvailable ? '#15803d' : '#991b1b',
+                  backgroundColor: donor.isAvailable ? '#dcfce7' : '#fee2e2',
                   padding: '0.2rem 0.6rem',
                   borderRadius: '9999px'
                 }}>
-                  {user.donor.isAvailable ? 'متاح للتبرع 🟢' : 'غير متاح حالياً 🔴'}
+                  {donor.isAvailable ? 'متاح للتبرع 🟢' : 'غير متاح حالياً 🔴'}
                 </span>
               </div>
 
@@ -142,15 +143,15 @@ export const DashboardPage: FC = () => {
                   width: '100%',
                   marginTop: '0.5rem',
                   padding: '0.6rem',
-                  backgroundColor: user.donor.isAvailable ? '#fef2f2' : '#f0fdf4',
-                  color: user.donor.isAvailable ? '#b91c1c' : '#15803d',
-                  border: user.donor.isAvailable ? '1px solid #fecaca' : '1px solid #bbf7d0',
+                  backgroundColor: donor.isAvailable ? '#fef2f2' : '#f0fdf4',
+                  color: donor.isAvailable ? '#b91c1c' : '#15803d',
+                  border: donor.isAvailable ? '1px solid #fecaca' : '1px solid #bbf7d0',
                   borderRadius: '6px',
                   fontWeight: 600,
                   cursor: isUpdating ? 'wait' : 'pointer'
                 }}
               >
-                {isUpdating ? 'جاري التحديث...' : user.donor.isAvailable ? 'تعطيل الجاهزية مؤقتاً' : 'تفعيل الجاهزية الآن'}
+                {isUpdating ? 'جاري التحديث...' : donor.isAvailable ? 'تعطيل الجاهزية مؤقتاً' : 'تفعيل الجاهزية الآن'}
               </button>
             </div>
           </div>
@@ -159,7 +160,7 @@ export const DashboardPage: FC = () => {
           <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '1.5rem' }}>
             <h3 style={{ margin: '0 0 1rem 0', color: '#374151', fontSize: '1.1rem' }}>الأهلية الزمنية للتبرع</h3>
             {(() => {
-              const el = calculateEligibility(user.donor.lastDonationDate);
+              const el = calculateEligibility(donor.lastDonationDate);
               return (
                 <div>
                   <p style={{
@@ -171,7 +172,7 @@ export const DashboardPage: FC = () => {
                     {el.text}
                   </p>
                   <p style={{ fontSize: '0.85rem', color: '#6b7280' }}>
-                    تاريخ آخر تبرع مسجل: {user.donor.lastDonationDate ? new Date(user.donor.lastDonationDate).toLocaleDateString('ar-DZ') : 'لم يتبرع سابقاً'}
+                    تاريخ آخر تبرع مسجل: {donor.lastDonationDate ? new Date(donor.lastDonationDate).toLocaleDateString('ar-DZ') : 'لم يتبرع سابقاً'}
                   </p>
                   <p style={{ fontSize: '0.8rem', color: '#9ca3af', marginTop: '1rem', borderTop: '1px solid #f3f4f6', paddingTop: '0.5rem' }}>
                     وفق إعدادات النظام، يشترط انقضاء 90 يوماً بين كل تبرعين متتاليين لحماية صحة المتبرع.

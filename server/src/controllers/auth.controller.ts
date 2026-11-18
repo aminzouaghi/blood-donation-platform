@@ -196,7 +196,17 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  res.json({ user });
+  res.json({
+    user: {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      organizationId: user.organizationId,
+      createdAt: user.createdAt,
+      organization: user.organization,
+      donor: user.donorProfile,
+    },
+  });
 };
 
 export const updateDonorProfile = async (req: Request, res: Response): Promise<void> => {

@@ -15,6 +15,14 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const formatUser = (rawUser: any): User => {
+  if (!rawUser) return rawUser;
+  return {
+    ...rawUser,
+    donor: rawUser.donor || rawUser.donorProfile || null,
+  };
+};
+
 export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(() =>
@@ -31,8 +39,8 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
       }
 
       try {
-        const res = await apiFetch<{ user: User }>('/auth/me');
-        setUser(res.user);
+        const res = await apiFetch<{ user: any }>('/auth/me');
+        setUser(formatUser(res.user));
       } catch (err) {
         console.warn('Session expired or invalid, logging out:', err);
         localStorage.removeItem('blood_network_token');
@@ -52,10 +60,11 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
       body: JSON.stringify({ email, password }),
     });
 
+    const formattedUser = formatUser(res.user);
     localStorage.setItem('blood_network_token', res.token);
     setToken(res.token);
-    setUser(res.user);
-    return res.user;
+    setUser(formattedUser);
+    return formattedUser;
   };
 
   const registerDonor = async (formData: any): Promise<User> => {
@@ -64,10 +73,11 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
       body: JSON.stringify(formData),
     });
 
+    const formattedUser = formatUser(res.user);
     localStorage.setItem('blood_network_token', res.token);
     setToken(res.token);
-    setUser(res.user);
-    return res.user;
+    setUser(formattedUser);
+    return formattedUser;
   };
 
   const logout = () => {
@@ -82,18 +92,19 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
       body: JSON.stringify(data),
     });
 
-    if (user && user.donor) {
+    const currentDonor = user?.donor || (user as any)?.donorProfile;
+    if (user && currentDonor) {
       setUser({
         ...user,
-        donor: { ...user.donor, ...res.donor },
+        donor: { ...currentDonor, ...res.donor },
       });
     }
   };
 
   const refreshUser = async () => {
     if (!token) return;
-    const res = await apiFetch<{ user: User }>('/auth/me');
-    setUser(res.user);
+    const res = await apiFetch<{ user: any }>('/auth/me');
+    setUser(formatUser(res.user));
   };
 
   return (
