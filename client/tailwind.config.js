@@ -68,22 +68,22 @@ export default {
           700: '#0369A1', // نصوص (تباين 5.57:1 على 50)
           800: '#075985', // نصوص بارزة (تباين 7.09:1 على 50)
         },
-        // ألوان النصوص والحياديات
-        text: {
-          main: '#0F172A',   // Slate 900 للنص الأساسي (تباين 17.85:1)
-          muted: '#475569',  // Slate 600 للعناوين الفرعية والملاحظات (تباين 7.58:1)
-          helper: '#64748B', // Slate 500 للنصوص المساعدة وتواريخ السجلات (تباين 4.76:1 - AA)
+        // ألوان النصوص والحياديات (Short naming tokens: ink, ink-muted, ink-helper)
+        ink: {
+          DEFAULT: '#0F172A', // Slate 900 للنص الأساسي (تباين 17.85:1) -> text-ink
+          muted: '#475569',   // Slate 600 للعناوين الفرعية والملاحظات (تباين 7.58:1) -> text-ink-muted
+          helper: '#64748B',  // Slate 500 للنصوص المساعدة وتواريخ السجلات (تباين 4.76:1) -> text-ink-helper
         },
         placeholder: '#94A3B8', // Slate 400 زخرفي فقط للحقول الفارغة
         // أسطح وخلفيات
-        app: {
-          bg: '#F8FAFC',     // Slate 50 خلفية الصفحة العامة
-          surface: '#FFFFFF',// أبيض نقي للبطاقات والحاويات
-          muted: '#F1F5F9',  // Slate 100 للخلفيات الخافتة والصفوف التفاعلية
+        app: '#F8FAFC',        // Slate 50 خلفية الصفحة العامة -> bg-app
+        surface: {
+          DEFAULT: '#FFFFFF',  // أبيض نقي للبطاقات والحاويات -> bg-surface
+          muted: '#F1F5F9',    // Slate 100 للخلفيات الخافتة والصفوف -> bg-surface-muted
         },
         border: {
-          subtle: '#E2E8F0', // Slate 200 للحدود الخفيفة
-          divider: '#F1F5F9',// Slate 100 لفواصل الجداول
+          subtle: '#E2E8F0',   // Slate 200 للحدود الخفيفة -> border-border-subtle
+          divider: '#F1F5F9',  // Slate 100 لفواصل الجداول -> border-border-divider
         },
       },
       fontFamily: {
