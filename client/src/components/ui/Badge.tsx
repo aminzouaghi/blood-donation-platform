@@ -83,7 +83,11 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
           <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${current.dotColor}`} />
         )}
         {icon && <span className="inline-flex shrink-0">{icon}</span>}
-        <span>{children}</span>
+        {variant === 'blood' ? (
+          <bdi dir="ltr" style={{ unicodeBidi: 'isolate' }}>{children}</bdi>
+        ) : (
+          <span>{children}</span>
+        )}
       </span>
     );
   }

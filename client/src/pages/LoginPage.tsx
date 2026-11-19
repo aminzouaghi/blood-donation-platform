@@ -221,7 +221,7 @@ export const LoginPage: FC = () => {
                   className="min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold rounded-xl bg-app hover:bg-surface-muted text-ink border border-border-subtle hover:border-primary-200 transition-all duration-150 text-start group active:scale-[0.99]"
                 >
                   <Droplet className="w-4 h-4 text-primary-600 fill-primary-600 shrink-0 group-hover:scale-110 transition-transform" />
-                  <span className="truncate">متبرع كريم (O-)</span>
+                  <span className="truncate">متبرع كريم (<bdi dir="ltr" style={{ unicodeBidi: 'isolate' }}>O-</bdi>)</span>
                 </button>
               </div>
             </div>

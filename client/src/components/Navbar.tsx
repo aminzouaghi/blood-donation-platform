@@ -94,7 +94,7 @@ export const Navbar: FC = () => {
         <div className="flex items-center gap-3">
           <Link
             to="/dashboard"
-            className="flex items-center gap-3 whitespace-nowrap group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-xl px-1 py-0.5"
+            className="flex items-center gap-3 whitespace-nowrap group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-offset-2 rounded-xl px-1 py-0.5"
           >
             <div className="w-10 h-10 rounded-xl bg-primary-50 border border-primary-200/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-sm">
               <Droplet className="w-5 h-5 text-primary-600 fill-primary-600" />
@@ -144,9 +144,7 @@ export const Navbar: FC = () => {
                 onClick={() => navigate('/register-donor')}
                 aria-current={isCurrent('/register-donor') ? 'page' : undefined}
                 icon={<Heart className="w-5 h-5" />}
-                className={`min-h-11 px-5 text-base font-semibold gap-2 shadow-primary ${
-                  isCurrent('/register-donor') ? 'ring-2 ring-primary-300 ring-offset-2' : ''
-                }`}
+                className="min-h-11 px-5 text-base font-semibold gap-2 shadow-primary"
               >
                 تسجيل متبرع
               </Button>
@@ -249,9 +247,7 @@ export const Navbar: FC = () => {
                 }}
                 aria-current={isCurrent('/register-donor') ? 'page' : undefined}
                 icon={<Heart className="w-5 h-5" />}
-                className={`w-full min-h-[48px] justify-center text-base font-semibold gap-2 shadow-primary ${
-                  isCurrent('/register-donor') ? 'ring-2 ring-primary-300 ring-offset-2' : ''
-                }`}
+                className="w-full min-h-[48px] justify-center text-base font-semibold gap-2 shadow-primary"
               >
                 تسجيل متبرع
               </Button>

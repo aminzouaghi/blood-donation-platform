@@ -152,12 +152,12 @@ export const DonorRegisterPage: FC = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] py-8 px-4 sm:px-6 lg:px-8 flex justify-center items-center">
+    <div className="min-h-[calc(100vh-5rem)] py-6 sm:py-10 px-4 sm:px-6 lg:px-8 flex justify-center items-center">
       <Card className="w-full max-w-2xl shadow-elevated border-border-subtle bg-surface">
-        <CardContent className="p-6 sm:p-10">
+        <CardContent className="p-5 sm:p-10 pt-7 sm:pt-10">
           {/* Header */}
           <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-primary-50 border border-primary-200/60 shadow-sm mb-4">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-primary-50 border border-primary-200/60 shadow-sm mb-4 mt-1">
               <Droplet className="w-6 h-6 text-primary-600 fill-primary-600" />
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight mb-2">
@@ -333,7 +333,7 @@ export const DonorRegisterPage: FC = () => {
                     >
                       {wilayas.map((w) => (
                         <option key={w.code} value={w.code}>
-                          {w.code} - {w.nameAr} ({w.name})
+                          {w.code} - {w.nameAr}
                         </option>
                       ))}
                     </select>
@@ -349,10 +349,10 @@ export const DonorRegisterPage: FC = () => {
               <div className="p-4 rounded-2xl bg-app border border-border-subtle space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h4 className="text-sm font-bold text-ink">
+                    <h4 className="text-sm font-bold text-ink mb-0.5">
                       الموقع الجغرافي للتنبيه الذكي
                     </h4>
-                    <p className="text-xs text-ink-muted">
+                    <p className="text-xs text-ink-muted leading-relaxed">
                       يُستعمل لتحديد نطاق الإشعارات حسب المسافة الفعلية بالكيلومتر
                     </p>
                   </div>
@@ -360,11 +360,11 @@ export const DonorRegisterPage: FC = () => {
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
+                    size="md"
                     onClick={handleDetectLocation}
                     isLoading={geoState === 'loading'}
-                    icon={<LocateFixed className="w-4 h-4 text-primary-600" />}
-                    className="shrink-0 bg-surface border-border-subtle hover:border-primary-300"
+                    icon={<LocateFixed className="w-4 h-4 text-primary-600 shrink-0" />}
+                    className="shrink-0 min-h-[44px] px-4 text-sm font-semibold bg-surface border-border-subtle hover:border-primary-300 shadow-sm"
                   >
                     استخدم موقعي الحالي
                   </Button>

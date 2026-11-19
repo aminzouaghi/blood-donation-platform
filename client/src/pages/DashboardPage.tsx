@@ -235,10 +235,10 @@ export const DashboardPage: FC = () => {
                   fontWeight: 'bold',
                 }}
               >
-                {donor.bloodType.replace('_POS', '+').replace('_NEG', '-')}
+                <bdi dir="ltr" style={{ unicodeBidi: 'isolate' }}>{donor.bloodType.replace('_POS', '+').replace('_NEG', '-')}</bdi>
               </div>
               <div>
-                <div style={{ fontWeight: 600, color: '#111827' }}>الزمرة: {donor.bloodType}</div>
+                <div style={{ fontWeight: 600, color: '#111827' }}>الزمرة: <bdi dir="ltr" style={{ unicodeBidi: 'isolate' }}>{donor.bloodType.replace('_POS', '+').replace('_NEG', '-')}</bdi></div>
                 <div style={{ fontSize: '0.85rem', color: '#6b7280' }}>الولاية: {donor.wilayaCode}</div>
               </div>
             </div>
