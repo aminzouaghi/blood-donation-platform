@@ -28,13 +28,13 @@ export const Navbar: FC = () => {
   const getRoleLabel = (role: string) => {
     switch (role) {
       case 'SUPER_ADMIN':
-        return 'مشرف عام (Super Admin)';
+        return 'مشرف عام';
       case 'ORG_MANAGER':
-        return 'مدير مؤسسة (Org Manager)';
+        return 'مدير مؤسسة';
       case 'ORG_STAFF':
-        return 'طاقم طبي (Org Staff)';
+        return 'طاقم طبي';
       case 'DONOR':
-        return 'متبرع (Donor)';
+        return 'متبرع';
       default:
         return role;
     }
