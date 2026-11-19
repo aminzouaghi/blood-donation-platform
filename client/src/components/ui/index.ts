@@ -5,3 +5,4 @@ export * from './Alert';
 export * from './Badge';
 export * from './BloodTypePicker';
 export * from './BloodTypeLabel';
+export * from './PasswordRequirements';

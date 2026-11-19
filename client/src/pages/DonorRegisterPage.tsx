@@ -9,8 +9,6 @@ import {
   Phone,
   MapPin,
   LocateFixed,
-  Check,
-  Circle,
   CheckCircle2,
   AlertTriangle,
   ChevronDown,
@@ -21,7 +19,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { BloodType, Wilaya } from '../types/auth';
 import { apiFetch } from '../lib/api';
-import { Button, Input, Alert, BloodTypePicker, Card, CardContent } from '../components/ui';
+import { Button, Input, Alert, BloodTypePicker, Card, CardContent, PasswordRequirements } from '../components/ui';
 
 export const DonorRegisterPage: FC = () => {
   const [email, setEmail] = useState('');
@@ -224,46 +222,7 @@ export const DonorRegisterPage: FC = () => {
                   }
                 />
 
-                {/* Password Requirements Checklist */}
-                <div className="mt-2.5 p-3 rounded-xl bg-app border border-border-subtle space-y-1.5">
-                  <p className="text-xs font-semibold text-ink-muted mb-1">
-                    شروط كلمة المرور:
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-xs">
-                    <div className="flex items-center gap-1.5">
-                      {hasMinLength ? (
-                        <Check className="w-3.5 h-3.5 text-success-700 shrink-0 font-bold" />
-                      ) : (
-                        <Circle className="w-3 h-3 text-ink-helper/60 shrink-0" />
-                      )}
-                      <span className={hasMinLength ? 'text-success-800 font-semibold' : 'text-ink-helper'}>
-                        8 أحرف على الأقل
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      {hasLetter ? (
-                        <Check className="w-3.5 h-3.5 text-success-700 shrink-0 font-bold" />
-                      ) : (
-                        <Circle className="w-3 h-3 text-ink-helper/60 shrink-0" />
-                      )}
-                      <span className={hasLetter ? 'text-success-800 font-semibold' : 'text-ink-helper'}>
-                        تحتوي حروفاً
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      {hasNumber ? (
-                        <Check className="w-3.5 h-3.5 text-success-700 shrink-0 font-bold" />
-                      ) : (
-                        <Circle className="w-3 h-3 text-ink-helper/60 shrink-0" />
-                      )}
-                      <span className={hasNumber ? 'text-success-800 font-semibold' : 'text-ink-helper'}>
-                        تحتوي أرقاماً
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                <PasswordRequirements password={password} />
               </div>
             </div>
 

@@ -1,8 +1,50 @@
-import { useState, useEffect, type FC, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FC, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import {
+  Building2,
+  Hospital,
+  Droplet,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  Phone,
+  MapPin,
+  LocateFixed,
+  Check,
+  CheckCircle2,
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { OrganizationType, Wilaya, AuthResponse } from '../types/auth';
 import { apiFetch } from '../lib/api';
+import { Button, Input, Alert, Card, CardContent, PasswordRequirements } from '../components/ui';
+
+interface OrgTypeOption {
+  value: OrganizationType;
+  title: string;
+  description: string;
+  icon: typeof Hospital;
+}
+
+const ORG_TYPE_OPTIONS: OrgTypeOption[] = [
+  {
+    value: 'HOSPITAL',
+    title: 'مستشفى',
+    description: 'مؤسسة استشفائية عمومية أو خاصة تقدم الرعاية للمرضى وتطلب وحدات الدم في الطوارئ.',
+    icon: Hospital,
+  },
+  {
+    value: 'CTS',
+    title: 'مركز حقن الدم (CTS)',
+    description: 'مركز متخصص في جمع وتحضير وحفظ وتوزيع أكياس الدم وتنسيق المخزون.',
+    icon: Droplet,
+  },
+];
 
 export const OrgRegisterPage: FC = () => {
   const [name, setName] = useState('');
@@ -12,15 +54,21 @@ export const OrgRegisterPage: FC = () => {
   const [phone, setPhone] = useState('031885000');
   const [lat, setLat] = useState<number>(36.3622);
   const [lng, setLng] = useState<number>(6.621);
-  const [geoStatus, setGeoStatus] = useState<string>('');
 
   // Manager credentials
   const [managerEmail, setManagerEmail] = useState('');
   const [managerPassword, setManagerPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Geolocation state
+  const [geoState, setGeoState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [geoMessage, setGeoMessage] = useState<string>('');
+  const [isManualCoordsOpen, setIsManualCoordsOpen] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const orgTypeContainerRef = useRef<HTMLDivElement>(null);
   const { refreshUser } = useAuth();
   const navigate = useNavigate();
 
@@ -46,26 +94,90 @@ export const OrgRegisterPage: FC = () => {
   // Browser Geolocation
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
-      setGeoStatus('خاصية تحديد الموقع غير مدعومة في متصفحك.');
+      setGeoState('error');
+      setGeoMessage('خاصية تحديد الموقع غير مدعومة في متصفحك. يرجى إدخال الإحداثيات يدوياً أو ترك القيم الافتراضية.');
+      setIsManualCoordsOpen(true);
       return;
     }
 
-    setGeoStatus('جاري تحديد الإحداثيات الجغرافية لمقر المؤسسة...');
+    setGeoState('loading');
+    setGeoMessage('جاري تحديد الإحداثيات الجغرافية لمقر المؤسسة عبر الأقمار الصناعية...');
+
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setLat(Number(pos.coords.latitude.toFixed(6)));
-        setLng(Number(pos.coords.longitude.toFixed(6)));
-        setGeoStatus('تم تحديد إحداثيات المؤسسة بنجاح! ✅');
+        const detectedLat = Number(pos.coords.latitude.toFixed(6));
+        const detectedLng = Number(pos.coords.longitude.toFixed(6));
+        setLat(detectedLat);
+        setLng(detectedLng);
+        setGeoState('success');
+        setGeoMessage(`تم تحديد إحداثيات المؤسسة بنجاح (${detectedLat}، ${detectedLng})`);
       },
-      () => {
-        setGeoStatus('تعذر الوصول للإحداثيات التلقائية؛ يرجى إدخالها يدويًا أو ترك القيم الافتراضية.');
-      }
+      (err) => {
+        setGeoState('error');
+        let msg = 'تعذر الوصول للإحداثيات التلقائية؛ يرجى إدخالها يدويًا أو ترك القيم الافتراضية.';
+        if (err.code === err.PERMISSION_DENIED) {
+          msg = 'تم رفض إذن الوصول للموقع. يمكنك السماح به من المتصفح أو فتح قسم "إدخال الإحداثيات يدويًا" أدناه.';
+        } else if (err.code === err.TIMEOUT) {
+          msg = 'استغرق تحديد الموقع وقتاً طويلاً. تم ضبط الإحداثيات الافتراضية.';
+        }
+        setGeoMessage(msg);
+        setIsManualCoordsOpen(true);
+      },
+      { timeout: 10000, enableHighAccuracy: true }
     );
+  };
+
+  // Keyboard navigation for Org Type Radiogroup
+  const handleOrgTypeKeyDown = (e: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    let targetIndex = -1;
+    const total = ORG_TYPE_OPTIONS.length;
+
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      targetIndex = (currentIndex + 1) % total;
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      targetIndex = (currentIndex - 1 + total) % total;
+    }
+
+    if (targetIndex >= 0) {
+      const nextType = ORG_TYPE_OPTIONS[targetIndex].value;
+      setType(nextType);
+      const buttons = orgTypeContainerRef.current?.querySelectorAll<HTMLButtonElement>('button[role="radio"]');
+      buttons?.[targetIndex]?.focus();
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    // Validate coordinates range
+    const parsedLat = Number(String(lat).replace(',', '.'));
+    const parsedLng = Number(String(lng).replace(',', '.'));
+
+    if (isNaN(parsedLat) || parsedLat < -90 || parsedLat > 90) {
+      setError('خط العرض يجب أن يكون رقماً عشرياً بين -90 و 90.');
+      setIsManualCoordsOpen(true);
+      return;
+    }
+
+    if (isNaN(parsedLng) || parsedLng < -180 || parsedLng > 180) {
+      setError('خط الطول يجب أن يكون رقماً عشرياً بين -180 و 180.');
+      setIsManualCoordsOpen(true);
+      return;
+    }
+
+    // Password validation rules
+    const hasMinLength = managerPassword.length >= 8;
+    const hasLetter = /[a-zA-Z]/.test(managerPassword) || /[\u0600-\u06FF]/.test(managerPassword);
+    const hasNumber = /[0-9]/.test(managerPassword);
+
+    if (!hasMinLength || !hasLetter || !hasNumber) {
+      setError('يرجى استيفاء شروط كلمة مرور المدير (8 أحرف على الأقل تحتوي حروفاً وأرقاماً).');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -75,8 +187,8 @@ export const OrgRegisterPage: FC = () => {
           name,
           type,
           wilayaCode: Number(wilayaCode),
-          lat: Number(lat),
-          lng: Number(lng),
+          lat: parsedLat,
+          lng: parsedLng,
           phone,
           managerEmail,
           managerPassword,
@@ -95,265 +207,372 @@ export const OrgRegisterPage: FC = () => {
   };
 
   return (
-    <div
-      style={{
-        maxWidth: '560px',
-        margin: '2rem auto',
-        padding: '2rem',
-        backgroundColor: '#ffffff',
-        borderRadius: '12px',
-        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-        direction: 'rtl',
-        fontFamily: 'system-ui, sans-serif',
-      }}
-    >
-      <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-        <span style={{ fontSize: '2.5rem' }}>🏥</span>
-        <h2 style={{ color: '#111827', margin: '0.5rem 0' }}>تسجيل مؤسسة صحية جديدة</h2>
-        <p style={{ color: '#6b7280', fontSize: '0.875rem', margin: 0 }}>
-          انضمام مستشفى أو مركز حقن دم (CTS) لشبكة التبرع وتنسيق الإمداد
-        </p>
-      </div>
-
-      <div
-        style={{
-          backgroundColor: '#fefce8',
-          border: '1px solid #fef08a',
-          color: '#854d0e',
-          padding: '0.75rem',
-          borderRadius: '8px',
-          marginBottom: '1.25rem',
-          fontSize: '0.85rem',
-        }}
-      >
-        ℹ️ <strong>ملاحظة للمدير:</strong> بعد إتمام التسجيل، تخضع المؤسسة لتدقيق المشرف العام
-        (Super Admin) قبل تفعيل صلاحيات طلب الدم وإدارة المخزون لضمان الرسمية والموثوقية.
-      </div>
-
-      {error && (
-        <div
-          style={{
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
-            color: '#b91c1c',
-            padding: '0.75rem',
-            borderRadius: '6px',
-            marginBottom: '1rem',
-            fontSize: '0.875rem',
-          }}
-        >
-          {error}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        {/* Section 1: Organization Data */}
-        <div style={{ borderBottom: '1px solid #f3f4f6', paddingBottom: '0.75rem' }}>
-          <h3 style={{ fontSize: '1rem', color: '#374151', margin: '0 0 0.75rem 0' }}>
-            1. بيانات المؤسسة الصحية
-          </h3>
-
-          <div style={{ marginBottom: '0.75rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>
-              اسم المؤسسة الرسمي
-            </label>
-            <input
-              type="text"
-              required
-              minLength={3}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="مثال: المؤسسة العمومية الاستشفائية ديدوش مراد"
-              style={{
-                width: '100%',
-                padding: '0.6rem 0.75rem',
-                borderRadius: '6px',
-                border: '1px solid #d1d5db',
-                boxSizing: 'border-box',
-              }}
-            />
+    <div className="min-h-[calc(100vh-5rem)] py-6 sm:py-10 px-4 sm:px-6 lg:px-8 flex justify-center items-center">
+      <Card className="w-full max-w-2xl shadow-elevated border-border-subtle bg-surface">
+        <CardContent className="p-5 sm:p-10 pt-7 sm:pt-10">
+          {/* Header */}
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-secondary-50 border border-secondary-200/60 shadow-sm mb-4 mt-1">
+              <Building2 className="w-6 h-6 text-secondary-700" />
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight mb-2">
+              تسجيل مؤسسة صحية جديدة
+            </h1>
+            <p className="text-sm text-ink-muted leading-relaxed max-w-md mx-auto text-balance">
+              انضمام مستشفى أو مركز حقن دم لشبكة التبرع وتنسيق الإمداد
+            </p>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '0.75rem' }}>
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>
-                نوع المؤسسة
-              </label>
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value as OrganizationType)}
-                style={{
-                  width: '100%',
-                  padding: '0.6rem 0.75rem',
-                  borderRadius: '6px',
-                  border: '1px solid #d1d5db',
-                  boxSizing: 'border-box',
-                  backgroundColor: '#fff',
-                }}
-              >
-                <option value="HOSPITAL">مستشفى (Hospital)</option>
-                <option value="CTS">مركز حقن الدم (CTS)</option>
-              </select>
-            </div>
+          {/* Official Verification Notice Banner */}
+          <Alert variant="info" className="mb-6">
+            بعد إتمام التسجيل، تخضع المؤسسة لتدقيق المشرف العام قبل تفعيل صلاحيات طلب الدم وإدارة المخزون، لضمان الرسمية والموثوقية.
+          </Alert>
 
-            <div>
-              <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>
-                الولاية
-              </label>
-              <select
-                value={wilayaCode}
-                onChange={(e) => setWilayaCode(Number(e.target.value))}
-                style={{
-                  width: '100%',
-                  padding: '0.6rem 0.75rem',
-                  borderRadius: '6px',
-                  border: '1px solid #d1d5db',
-                  boxSizing: 'border-box',
-                  backgroundColor: '#fff',
-                }}
-              >
-                {wilayas.map((w) => (
-                  <option key={w.code} value={w.code}>
-                    {w.code} - {w.nameAr} ({w.name})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          {/* Server Error Summary Banner */}
+          {error && (
+            <Alert variant="danger" role="alert" aria-live="polite" className="mb-6">
+              {error}
+            </Alert>
+          )}
 
-          <div style={{ marginBottom: '0.75rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>
-              رقم الهاتف الثابت أو الإداري للمؤسسة
-            </label>
-            <input
-              type="tel"
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="مثال: 031885000 أو 0550112233"
-              style={{
-                width: '100%',
-                padding: '0.6rem 0.75rem',
-                borderRadius: '6px',
-                border: '1px solid #d1d5db',
-                boxSizing: 'border-box',
-              }}
-            />
-          </div>
+          <form onSubmit={handleSubmit} className="space-y-7">
+            {/* 1. Organization Data Section */}
+            <div className="space-y-4">
+              <div className="pb-2 border-b border-border-divider">
+                <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-secondary-700" />
+                  بيانات المؤسسة
+                </h3>
+              </div>
 
-          <div style={{ backgroundColor: '#f9fafb', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 500, color: '#374151' }}>إحداثيات المؤسسة (Lat/Lng):</span>
-              <button
-                type="button"
-                onClick={handleDetectLocation}
-                style={{
-                  fontSize: '0.75rem',
-                  backgroundColor: '#e5e7eb',
-                  border: 'none',
-                  padding: '0.3rem 0.6rem',
-                  borderRadius: '4px',
-                  cursor: 'pointer',
-                }}
-              >
-                📍 تحديد الموقع الحالي
-              </button>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-              <input
-                type="number"
-                step="any"
-                value={lat}
-                onChange={(e) => setLat(parseFloat(e.target.value))}
-                placeholder="Latitude"
-                style={{ padding: '0.4rem', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #d1d5db' }}
+              <Input
+                id="org-name"
+                type="text"
+                label="اسم المؤسسة الرسمي"
+                required
+                minLength={3}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="مثال: المؤسسة العمومية الاستشفائية ديدوش مراد"
+                startIcon={<Building2 className="w-4 h-4" />}
               />
-              <input
-                type="number"
-                step="any"
-                value={lng}
-                onChange={(e) => setLng(parseFloat(e.target.value))}
-                placeholder="Longitude"
-                style={{ padding: '0.4rem', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #d1d5db' }}
-              />
+
+              {/* Organization Type Radiogroup Cards */}
+              <div className="w-full flex flex-col gap-2">
+                <label className="text-sm font-semibold text-ink flex items-center justify-between">
+                  <span>
+                    نوع المؤسسة الصحية
+                    <span className="text-secondary-700 ms-1 font-bold">*</span>
+                  </span>
+                  <span className="text-xs text-ink-muted font-normal">اختر تصنيف المنشأة</span>
+                </label>
+
+                <div
+                  ref={orgTypeContainerRef}
+                  role="radiogroup"
+                  aria-label="نوع المؤسسة الصحية"
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                >
+                  {ORG_TYPE_OPTIONS.map((opt, idx) => {
+                    const isSelected = type === opt.value;
+                    const Icon = opt.icon;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        tabIndex={isSelected ? 0 : -1}
+                        onClick={() => setType(opt.value)}
+                        onKeyDown={(e) => handleOrgTypeKeyDown(e, idx)}
+                        className={`min-h-[72px] p-4 rounded-2xl border text-start flex items-start gap-3 transition-all duration-150 outline-none select-none active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-2 ${
+                          isSelected
+                            ? 'bg-secondary-50 border-secondary-700 shadow-sm ring-1 ring-secondary-700'
+                            : 'bg-surface border-border-subtle hover:bg-app hover:border-secondary-300'
+                        }`}
+                      >
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                            isSelected
+                              ? 'bg-secondary-700 text-white shadow-sm'
+                              : 'bg-surface-muted text-ink-muted'
+                          }`}
+                        >
+                          <Icon className="w-5 h-5" />
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-1 mb-1">
+                            <span className="text-sm font-bold text-ink">
+                              {opt.title}
+                            </span>
+                            {isSelected && (
+                              <span className="w-4 h-4 rounded-full bg-secondary-700 text-white flex items-center justify-center shrink-0">
+                                <Check className="w-3 h-3 stroke-[3]" />
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-ink-muted leading-relaxed line-clamp-2">
+                            {opt.description}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Wilaya & Phone Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Wilaya Select */}
+                <div className="w-full flex flex-col gap-1.5">
+                  <label
+                    htmlFor="org-wilaya"
+                    className="text-sm font-semibold text-ink flex items-center justify-between"
+                  >
+                    <span>
+                      الولاية
+                      <span className="text-secondary-700 ms-1 font-bold">*</span>
+                    </span>
+                  </label>
+
+                  <div className="relative flex items-center">
+                    <div className="absolute start-3.5 pointer-events-none text-ink-muted flex items-center justify-center">
+                      <MapPin className="w-4 h-4" />
+                    </div>
+
+                    <select
+                      id="org-wilaya"
+                      required
+                      value={wilayaCode}
+                      onChange={(e) => setWilayaCode(Number(e.target.value))}
+                      className="w-full min-h-[44px] ps-10 pe-10 py-2.5 text-sm rounded-xl bg-surface text-ink border border-border-subtle focus:border-secondary-700 focus:ring-2 focus:ring-secondary-500/20 outline-none transition-all duration-150 appearance-none cursor-pointer"
+                    >
+                      {wilayas.map((w) => (
+                        <option key={w.code} value={w.code}>
+                          {w.code} - {w.nameAr}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="absolute end-3.5 pointer-events-none text-ink-muted flex items-center justify-center">
+                      <ChevronDown className="w-4 h-4" />
+                    </div>
+                  </div>
+                </div>
+
+                <Input
+                  id="org-phone"
+                  type="tel"
+                  inputMode="tel"
+                  label="رقم الهاتف الإداري"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="مثال: 031885000 أو 0550112233"
+                  helperText="رقم الهاتف الثابت أو الإداري للمؤسسة"
+                  startIcon={<Phone className="w-4 h-4" />}
+                />
+              </div>
             </div>
-            {geoStatus && <p style={{ fontSize: '0.75rem', color: '#4b5563', margin: '0.4rem 0 0 0' }}>{geoStatus}</p>}
+
+            {/* 2. Location Section */}
+            <div className="space-y-4 pt-2">
+              <div className="pb-2 border-b border-border-divider">
+                <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-secondary-700" />
+                  الموقع
+                </h3>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-app border border-border-subtle space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h4 className="text-sm font-bold text-ink mb-0.5">
+                      الموقع الجغرافي لمقر المؤسسة
+                    </h4>
+                    <p className="text-xs text-ink-muted leading-relaxed">
+                      يُستعمل لتحديد المسافة الفعلية بالكيلومتر عند إنشاء واستقبال طلبات الدم
+                    </p>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    onClick={handleDetectLocation}
+                    isLoading={geoState === 'loading'}
+                    icon={<LocateFixed className="w-4 h-4 text-secondary-700 shrink-0" />}
+                    className="shrink-0 min-h-[44px] px-4 text-sm font-semibold bg-surface border-border-subtle hover:border-secondary-300 shadow-sm"
+                  >
+                    استخدم موقع المؤسسة الحالي
+                  </Button>
+                </div>
+
+                {/* Geolocation feedback message */}
+                {geoMessage && (
+                  <div
+                    className={`flex items-start gap-2 p-2.5 rounded-xl text-xs font-medium ${
+                      geoState === 'success'
+                        ? 'bg-success-50 text-success-800 border border-success-200'
+                        : geoState === 'error'
+                        ? 'bg-amber-50 text-amber-900 border border-amber-200'
+                        : 'bg-info-50 text-info-800 border border-info-200'
+                    }`}
+                  >
+                    {geoState === 'success' ? (
+                      <CheckCircle2 className="w-4 h-4 text-success-600 shrink-0 mt-0.5" />
+                    ) : geoState === 'error' ? (
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <Loader2 className="w-4 h-4 text-info-600 shrink-0 animate-spin mt-0.5" />
+                    )}
+                    <span className="leading-relaxed">{geoMessage}</span>
+                  </div>
+                )}
+
+                {/* Collapsible Manual Coordinates Section */}
+                <div className="pt-2 border-t border-border-divider">
+                  <button
+                    type="button"
+                    onClick={() => setIsManualCoordsOpen((prev) => !prev)}
+                    className="flex items-center justify-between w-full text-xs font-bold text-ink-muted hover:text-ink transition-colors py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 rounded"
+                    aria-expanded={isManualCoordsOpen}
+                  >
+                    <span>إدخال الإحداثيات يدوياً (اختياري)</span>
+                    {isManualCoordsOpen ? (
+                      <ChevronUp className="w-4 h-4 text-ink-muted" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-ink-muted" />
+                    )}
+                  </button>
+
+                  {isManualCoordsOpen && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 animate-in fade-in duration-150">
+                      <div>
+                        <label htmlFor="org-lat" className="text-xs font-medium text-ink-muted mb-1 block">
+                          خط العرض (Latitude)
+                        </label>
+                        <input
+                          id="org-lat"
+                          type="number"
+                          step="any"
+                          min={-90}
+                          max={90}
+                          value={lat}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value.replace(',', '.'));
+                            setLat(isNaN(val) ? 0 : val);
+                          }}
+                          placeholder="36.3622"
+                          className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-surface text-ink border border-border-subtle focus:border-secondary-700 focus:ring-2 focus:ring-secondary-500/20 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="org-lng" className="text-xs font-medium text-ink-muted mb-1 block">
+                          خط الطول (Longitude)
+                        </label>
+                        <input
+                          id="org-lng"
+                          type="number"
+                          step="any"
+                          min={-180}
+                          max={180}
+                          value={lng}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value.replace(',', '.'));
+                            setLng(isNaN(val) ? 0 : val);
+                          }}
+                          placeholder="6.6210"
+                          className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-surface text-ink border border-border-subtle focus:border-secondary-700 focus:ring-2 focus:ring-secondary-500/20 outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Manager Account Section */}
+            <div className="space-y-4 pt-2">
+              <div className="pb-2 border-b border-border-divider">
+                <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-secondary-700" />
+                  حساب مدير المؤسسة
+                </h3>
+              </div>
+
+              <Input
+                id="manager-email"
+                type="email"
+                label="البريد الإلكتروني المهني للمدير"
+                autoComplete="email"
+                required
+                value={managerEmail}
+                onChange={(e) => setManagerEmail(e.target.value)}
+                placeholder="manager@hospital.dz"
+                helperText="سيكون هذا الحساب هو مدير المؤسسة ويستطيع إضافة الطاقم الطبي بعد التوثيق"
+                startIcon={<Mail className="w-4 h-4" />}
+              />
+
+              <div>
+                <Input
+                  id="manager-password"
+                  type={showPassword ? 'text' : 'password'}
+                  label="كلمة المرور"
+                  autoComplete="new-password"
+                  required
+                  value={managerPassword}
+                  onChange={(e) => setManagerPassword(e.target.value)}
+                  placeholder="••••••••"
+                  startIcon={<Lock className="w-4 h-4" />}
+                  endIcon={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                      className="p-1 rounded-lg hover:bg-surface-muted text-ink-muted hover:text-ink transition-colors"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  }
+                />
+
+                {/* Reusable Password Requirements Checklist */}
+                <PasswordRequirements password={managerPassword} />
+              </div>
+            </div>
+
+            {/* Submit Button (Secondary theme) */}
+            <Button
+              type="submit"
+              variant="secondary"
+              size="lg"
+              isLoading={isSubmitting}
+              className="w-full min-h-[48px] text-base font-bold shadow-secondary mt-2"
+              icon={<ShieldCheck className="w-5 h-5" />}
+            >
+              {isSubmitting ? 'جاري تسجيل المؤسسة...' : 'تسجيل المؤسسة وحساب المدير'}
+            </Button>
+          </form>
+
+          {/* Bottom Login Link */}
+          <div className="mt-8 pt-6 border-t border-border-divider text-center text-sm">
+            <span className="text-ink-muted">لديك حساب مدير بالفعل؟ </span>
+            <Link
+              to="/login"
+              className="text-secondary-700 hover:text-secondary-800 font-bold transition-colors hover:underline ms-1"
+            >
+              تسجيل الدخول
+            </Link>
           </div>
-        </div>
-
-        {/* Section 2: Manager Account Data */}
-        <div>
-          <h3 style={{ fontSize: '1rem', color: '#374151', margin: '0 0 0.75rem 0' }}>
-            2. حساب مدير المؤسسة (Org Manager)
-          </h3>
-
-          <div style={{ marginBottom: '0.75rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>
-              البريد الإلكتروني المهني للمدير
-            </label>
-            <input
-              type="email"
-              required
-              value={managerEmail}
-              onChange={(e) => setManagerEmail(e.target.value)}
-              placeholder="manager@hospital.dz"
-              style={{
-                width: '100%',
-                padding: '0.6rem 0.75rem',
-                borderRadius: '6px',
-                border: '1px solid #d1d5db',
-                boxSizing: 'border-box',
-              }}
-            />
-          </div>
-
-          <div>
-            <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>
-              كلمة المرور (8 خانات على الأقل تشمل أرقاماً وحروفاً)
-            </label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={managerPassword}
-              onChange={(e) => setManagerPassword(e.target.value)}
-              placeholder="••••••••"
-              style={{
-                width: '100%',
-                padding: '0.6rem 0.75rem',
-                borderRadius: '6px',
-                border: '1px solid #d1d5db',
-                boxSizing: 'border-box',
-              }}
-            />
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          style={{
-            backgroundColor: isSubmitting ? '#9ca3af' : '#0284c7',
-            color: '#ffffff',
-            padding: '0.75rem',
-            borderRadius: '6px',
-            border: 'none',
-            fontSize: '1rem',
-            fontWeight: 600,
-            cursor: isSubmitting ? 'not-allowed' : 'pointer',
-            marginTop: '0.5rem',
-          }}
-        >
-          {isSubmitting ? 'جاري تسجيل المؤسسة...' : 'تسجيل المؤسسة وحساب المدير'}
-        </button>
-      </form>
-
-      <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem' }}>
-        <span style={{ color: '#6b7280' }}>لديك حساب مدير بالفعل؟ </span>
-        <Link to="/login" style={{ color: '#0284c7', fontWeight: 600, textDecoration: 'none' }}>
-          تسجيل الدخول
-        </Link>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };
