@@ -149,11 +149,12 @@ export const DashboardPage: FC = () => {
   });
 
   return (
-    <div style={{ maxWidth: '1000px', margin: '2rem auto', padding: '0 1rem', direction: 'rtl', fontFamily: 'system-ui, sans-serif' }}>
+    <div className="max-w-5xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6">
       {/* Welcome Header */}
       <DashboardHeader user={user} />
 
-      {statusMessage && (
+      {/* Global Status Message for non-donor roles */}
+      {!isDonor && statusMessage && (
         <div
           style={{
             backgroundColor: '#f0fdf4',
@@ -161,7 +162,6 @@ export const DashboardPage: FC = () => {
             color: '#166534',
             padding: '0.75rem 1rem',
             borderRadius: '8px',
-            marginBottom: '1.5rem',
             fontSize: '0.9rem',
           }}
         >
@@ -177,6 +177,7 @@ export const DashboardPage: FC = () => {
           donor={donor}
           onToggleAvailability={handleToggleAvailability}
           isUpdating={isUpdating}
+          statusMessage={statusMessage}
         />
       )}
 
