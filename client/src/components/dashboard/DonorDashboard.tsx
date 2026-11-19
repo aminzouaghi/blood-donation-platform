@@ -21,7 +21,7 @@ import type { DonorProfile, Wilaya } from '../../types/auth';
 import { Card, Badge, Alert, BloodTypeLabel, Button } from '../ui';
 import { apiFetch } from '../../lib/api';
 
-// Platform recovery interval policy (in days)
+// TODO: قيمة افتراضية مبدئية، تُراجع مع الجهة الصحية المختصة أو المشرف الأكاديمي، ويجب أن يطبّقها الخادم عند قبول طلبات التبرع.
 export const DONOR_MIN_INTERVAL_DAYS = 90;
 
 interface DonorDashboardProps {
@@ -229,27 +229,27 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
       isEligible = false;
       daysRemaining = DONOR_MIN_INTERVAL_DAYS - daysPassed;
       eligibilityTitle = `فترة راحة بيولوجية (متبقي ${daysRemaining} يوماً)`;
-      eligibilityNote = `غير مؤهل مؤقتاً؛ مر ${daysPassed} يوماً من أصل ${DONOR_MIN_INTERVAL_DAYS} يوماً حسب سياسة المنصة لحماية صحتك.`;
+      eligibilityNote = `غير مؤهل مؤقتاً؛ مر ${daysPassed} يوماً من أصل ${DONOR_MIN_INTERVAL_DAYS} يوماً حسب سياسة المنصة.`;
       progressPercentage = Math.min(100, Math.max(0, Math.round((daysPassed / DONOR_MIN_INTERVAL_DAYS) * 100)));
     }
   }
 
-  // Determine feedback alert variant
+  // Determine feedback alert variant directly based on donor availability state
   let statusAlertVariant: 'success' | 'info' | 'danger' = 'info';
   if (statusMessage) {
-    if (statusMessage.includes('تفعيل')) {
-      statusAlertVariant = 'success';
-    } else if (statusMessage.includes('إيقاف')) {
-      statusAlertVariant = 'info';
-    } else if (statusMessage.includes('خطأ') || statusMessage.includes('فشل')) {
+    if (statusMessage.includes('خطأ') || statusMessage.includes('فشل')) {
       statusAlertVariant = 'danger';
+    } else if (donor.isAvailable) {
+      statusAlertVariant = 'success';
+    } else {
+      statusAlertVariant = 'info';
     }
   }
 
   return (
     <div className="space-y-5">
-      {/* Bento Grid: 2 columns on desktop, 1 on mobile */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
+      {/* Bento Grid: 2 columns on desktop, 1 on mobile with natural content height */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-start">
         {/* ========================================================= */}
         {/* Card A: Blood Group Card (Solid Crimson)                  */}
         {/* ========================================================= */}
@@ -463,7 +463,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
           </div>
 
           <div className="pt-4 border-t border-border-divider text-xs text-ink-helper leading-relaxed">
-            حسب سياسة المنصة، يُنصح بانقضاء {DONOR_MIN_INTERVAL_DAYS} يوماً كحد أدنى بين كل تبرعين متتاليين لضمان تجدد كريات الدم ومخزون الحديد.
+            حسب سياسة المنصة، يُشترط انقضاء {DONOR_MIN_INTERVAL_DAYS} يومًا بين كل تبرعين متتاليين.
           </div>
         </Card>
 
@@ -533,7 +533,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
           </div>
 
           <div className="pt-4 border-t border-border-divider text-xs text-ink-helper">
-            بياناتك الشخصية مصانة ومحمية وفق سياسة خصوصية المنصة.
+            رقم هاتفك وموقعك يُستعملان لتنسيق التبرع فقط.
           </div>
         </Card>
       </div>
