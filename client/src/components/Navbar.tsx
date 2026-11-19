@@ -8,6 +8,7 @@ import {
   LogOut,
   Menu,
   X,
+  User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button, Badge } from './ui';
@@ -53,6 +54,8 @@ export const Navbar: FC = () => {
     }
   };
 
+  const isCurrent = (path: string) => location.pathname === path;
+
   // Close menu on path change
   useEffect(() => {
     setIsMenuOpen(false);
@@ -86,75 +89,96 @@ export const Navbar: FC = () => {
 
   return (
     <header className="sticky top-0 z-50 w-full bg-surface/90 backdrop-blur-md border-b border-border-subtle shadow-sm transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 lg:h-auto lg:min-h-[72px] lg:py-3.5 flex items-center justify-between gap-4">
         {/* Brand Logo & Name */}
         <div className="flex items-center gap-3">
           <Link
             to="/dashboard"
-            className="flex items-center gap-2.5 whitespace-nowrap group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-xl px-1 py-0.5"
+            className="flex items-center gap-3 whitespace-nowrap group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-xl px-1 py-0.5"
           >
-            <div className="w-9 h-9 rounded-xl bg-primary-50 border border-primary-200/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-sm">
+            <div className="w-10 h-10 rounded-xl bg-primary-50 border border-primary-200/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-sm">
               <Droplet className="w-5 h-5 text-primary-600 fill-primary-600" />
             </div>
-            <span className="text-xl font-extrabold tracking-tight text-primary-600 whitespace-nowrap">
+            <span className="text-xl lg:text-2xl font-extrabold tracking-tight text-primary-600 whitespace-nowrap">
               شبكة الدم
             </span>
           </Link>
         </div>
 
-        {/* Desktop Navigation & Actions (hidden on mobile, visible md+) */}
-        <div className="hidden md:flex items-center gap-2.5">
+        {/* Desktop Navigation & Actions (Hidden below lg, visible on lg+ to prevent button squeeze) */}
+        <div className="hidden lg:flex items-center gap-3">
           {user ? (
-            <div className="flex items-center gap-3">
-              <div className="flex flex-col items-end text-end pe-3 border-e border-border-subtle">
-                <span className="text-sm font-bold text-ink leading-tight">
-                  {user.email}
-                </span>
-                <div className="mt-1">
-                  <Badge variant={getBadgeVariant(user.role)} size="sm" dot>
-                    {getRoleLabel(user.role)}
-                  </Badge>
+            <div className="flex items-center gap-4 whitespace-nowrap">
+              <div className="flex items-center gap-3 pe-4 border-e border-border-subtle">
+                <div className="w-10 h-10 rounded-xl bg-app border border-border-subtle flex items-center justify-center shrink-0 text-ink-muted shadow-sm">
+                  <User className="w-5 h-5 text-ink-helper" />
+                </div>
+                <div className="flex flex-col items-start text-start">
+                  <span className="text-sm font-bold text-ink leading-tight max-w-[220px] truncate" title={user.email}>
+                    {user.email}
+                  </span>
+                  <div className="mt-1">
+                    <Badge variant={getBadgeVariant(user.role)} size="sm" dot>
+                      {getRoleLabel(user.role)}
+                    </Badge>
+                  </div>
                 </div>
               </div>
 
               <Button
-                variant="ghost"
-                size="sm"
+                variant="outline"
+                size="md"
                 onClick={handleLogout}
-                icon={<LogOut className="w-4 h-4 text-ink-muted" />}
-                className="text-ink-muted hover:text-danger-700 hover:bg-danger-50 transition-colors"
+                icon={<LogOut className="w-5 h-5 text-ink-muted group-hover:text-danger-600 transition-colors" />}
+                className="min-h-11 px-5 text-base font-semibold gap-2 text-ink hover:text-danger-700 hover:bg-danger-50 hover:border-danger-200 transition-colors group"
               >
                 تسجيل الخروج
               </Button>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
+              {/* 1. Primary: تسجيل متبرع (The ONLY solid red button in the bar) */}
               <Button
-                variant={location.pathname === '/login' ? 'primary' : 'outline'}
-                size="sm"
-                onClick={() => navigate('/login')}
-                icon={<LogIn className="w-4 h-4" />}
-                className={location.pathname === '/login' ? 'shadow-primary' : ''}
-              >
-                تسجيل الدخول
-              </Button>
-
-              <Button
-                variant={location.pathname === '/register-donor' ? 'primary' : 'outline'}
-                size="sm"
+                variant="primary"
+                size="md"
                 onClick={() => navigate('/register-donor')}
-                icon={<Heart className="w-4 h-4" />}
-                className={location.pathname === '/register-donor' ? 'shadow-primary' : ''}
+                aria-current={isCurrent('/register-donor') ? 'page' : undefined}
+                icon={<Heart className="w-5 h-5" />}
+                className={`min-h-11 px-5 text-base font-semibold gap-2 shadow-primary ${
+                  isCurrent('/register-donor') ? 'ring-2 ring-primary-300 ring-offset-2' : ''
+                }`}
               >
                 تسجيل متبرع
               </Button>
 
+              {/* 2. Outline: تسجيل الدخول (Calm active state on /login, Outline on other pages) */}
               <Button
-                variant="secondary"
-                size="sm"
+                variant={isCurrent('/login') ? 'ghost' : 'outline'}
+                size="md"
+                onClick={() => navigate('/login')}
+                aria-current={isCurrent('/login') ? 'page' : undefined}
+                icon={<LogIn className="w-5 h-5" />}
+                className={`min-h-11 px-5 text-base font-semibold gap-2 transition-all ${
+                  isCurrent('/login')
+                    ? 'bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100 hover:text-primary-800 hover:border-primary-300'
+                    : 'bg-surface border border-border-subtle text-ink hover:bg-app hover:text-primary-600 hover:border-primary-200'
+                }`}
+              >
+                تسجيل الدخول
+              </Button>
+
+              {/* 3. Secondary: تسجيل مؤسسة صحية (Teal #0F766E with white text) */}
+              <Button
+                variant={isCurrent('/register-org') ? 'ghost' : 'secondary'}
+                size="md"
                 onClick={() => navigate('/register-org')}
-                icon={<Building2 className="w-4 h-4" />}
-                className="shadow-secondary"
+                aria-current={isCurrent('/register-org') ? 'page' : undefined}
+                icon={<Building2 className="w-5 h-5" />}
+                className={`min-h-11 px-5 text-base font-semibold gap-2 transition-all ${
+                  isCurrent('/register-org')
+                    ? 'bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100'
+                    : 'shadow-secondary'
+                }`}
               >
                 تسجيل مؤسسة صحية
               </Button>
@@ -162,8 +186,8 @@ export const Navbar: FC = () => {
           )}
         </div>
 
-        {/* Mobile Menu Button (visible on mobile, hidden md+) */}
-        <div className="flex md:hidden items-center">
+        {/* Mobile Menu Button (Visible below lg, strictly <= 64px bar height) */}
+        <div className="flex lg:hidden items-center">
           <button
             type="button"
             onClick={() => setIsMenuOpen((prev) => !prev)}
@@ -181,12 +205,12 @@ export const Navbar: FC = () => {
         </div>
       </div>
 
-      {/* Mobile Dropdown Panel */}
+      {/* Mobile Dropdown Drawer */}
       {isMenuOpen && (
         <div
           id="mobile-nav-menu"
           ref={menuRef}
-          className="md:hidden border-b border-border-subtle bg-surface/98 backdrop-blur-lg px-4 py-4 space-y-3 shadow-elevated animate-in fade-in slide-in-from-top-2 duration-150"
+          className="lg:hidden border-b border-border-subtle bg-surface/98 backdrop-blur-lg px-4 py-4 space-y-3 shadow-elevated animate-in fade-in slide-in-from-top-2 duration-150"
         >
           {user ? (
             <div className="space-y-3">
@@ -202,54 +226,70 @@ export const Navbar: FC = () => {
 
               <Button
                 variant="outline"
-                size="md"
+                size="lg"
                 onClick={() => {
                   setIsMenuOpen(false);
                   handleLogout();
                 }}
-                icon={<LogOut className="w-4 h-4 text-danger-600" />}
-                className="w-full min-h-[44px] justify-center text-danger-700 hover:bg-danger-50 border-danger-200"
+                icon={<LogOut className="w-5 h-5 text-danger-600" />}
+                className="w-full min-h-[48px] justify-center text-base font-semibold text-danger-700 hover:bg-danger-50 border-danger-200"
               >
                 تسجيل الخروج
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col gap-2">
-              <Button
-                variant={location.pathname === '/login' ? 'primary' : 'outline'}
-                size="md"
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  navigate('/login');
-                }}
-                icon={<LogIn className="w-4 h-4" />}
-                className="w-full min-h-[44px] justify-center"
-              >
-                تسجيل الدخول
-              </Button>
-
+            <div className="flex flex-col gap-2.5">
+              {/* 1. Primary: تسجيل متبرع */}
               <Button
                 variant="primary"
-                size="md"
+                size="lg"
                 onClick={() => {
                   setIsMenuOpen(false);
                   navigate('/register-donor');
                 }}
-                icon={<Heart className="w-4 h-4" />}
-                className="w-full min-h-[44px] justify-center"
+                aria-current={isCurrent('/register-donor') ? 'page' : undefined}
+                icon={<Heart className="w-5 h-5" />}
+                className={`w-full min-h-[48px] justify-center text-base font-semibold gap-2 shadow-primary ${
+                  isCurrent('/register-donor') ? 'ring-2 ring-primary-300 ring-offset-2' : ''
+                }`}
               >
                 تسجيل متبرع
               </Button>
 
+              {/* 2. Outline: تسجيل الدخول */}
               <Button
-                variant="secondary"
-                size="md"
+                variant={isCurrent('/login') ? 'ghost' : 'outline'}
+                size="lg"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  navigate('/login');
+                }}
+                aria-current={isCurrent('/login') ? 'page' : undefined}
+                icon={<LogIn className="w-5 h-5" />}
+                className={`w-full min-h-[48px] justify-center text-base font-semibold gap-2 ${
+                  isCurrent('/login')
+                    ? 'bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100'
+                    : 'bg-surface border border-border-subtle text-ink hover:bg-app hover:text-primary-600'
+                }`}
+              >
+                تسجيل الدخول
+              </Button>
+
+              {/* 3. Secondary: تسجيل مؤسسة صحية */}
+              <Button
+                variant={isCurrent('/register-org') ? 'ghost' : 'secondary'}
+                size="lg"
                 onClick={() => {
                   setIsMenuOpen(false);
                   navigate('/register-org');
                 }}
-                icon={<Building2 className="w-4 h-4" />}
-                className="w-full min-h-[44px] justify-center"
+                aria-current={isCurrent('/register-org') ? 'page' : undefined}
+                icon={<Building2 className="w-5 h-5" />}
+                className={`w-full min-h-[48px] justify-center text-base font-semibold gap-2 ${
+                  isCurrent('/register-org')
+                    ? 'bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100'
+                    : 'shadow-secondary'
+                }`}
               >
                 تسجيل مؤسسة صحية
               </Button>
