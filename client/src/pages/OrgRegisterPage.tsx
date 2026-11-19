@@ -35,13 +35,13 @@ const ORG_TYPE_OPTIONS: OrgTypeOption[] = [
   {
     value: 'HOSPITAL',
     title: 'مستشفى',
-    description: 'مؤسسة استشفائية عمومية أو خاصة تقدم الرعاية للمرضى وتطلب وحدات الدم في الطوارئ.',
+    description: 'منشأة استشفائية لرعاية المرضى وطلب أكياس الدم في الحالات الطارئة.',
     icon: Hospital,
   },
   {
     value: 'CTS',
     title: 'مركز حقن الدم (CTS)',
-    description: 'مركز متخصص في جمع وتحضير وحفظ وتوزيع أكياس الدم وتنسيق المخزون.',
+    description: 'مركز متخصص في جمع وتحضير وحفظ وتوزيع وحدات الدم وتنسيق المخزون.',
     icon: Droplet,
   },
 ];
@@ -105,12 +105,10 @@ export const OrgRegisterPage: FC = () => {
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const detectedLat = Number(pos.coords.latitude.toFixed(6));
-        const detectedLng = Number(pos.coords.longitude.toFixed(6));
-        setLat(detectedLat);
-        setLng(detectedLng);
+        // Save original full-precision coordinates directly
+        setLat(pos.coords.latitude);
+        setLng(pos.coords.longitude);
         setGeoState('success');
-        setGeoMessage(`تم تحديد إحداثيات المؤسسة بنجاح (${detectedLat}، ${detectedLng})`);
       },
       (err) => {
         setGeoState('error');
@@ -152,9 +150,9 @@ export const OrgRegisterPage: FC = () => {
     e.preventDefault();
     setError(null);
 
-    // Validate coordinates range
-    const parsedLat = Number(String(lat).replace(',', '.'));
-    const parsedLng = Number(String(lng).replace(',', '.'));
+    // Validate coordinates range and ensure full precision numbers
+    const parsedLat = typeof lat === 'number' ? lat : Number(String(lat).replace(',', '.'));
+    const parsedLng = typeof lng === 'number' ? lng : Number(String(lng).replace(',', '.'));
 
     if (isNaN(parsedLat) || parsedLat < -90 || parsedLat > 90) {
       setError('خط العرض يجب أن يكون رقماً عشرياً بين -90 و 90.');
@@ -312,7 +310,7 @@ export const OrgRegisterPage: FC = () => {
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-ink-muted leading-relaxed line-clamp-2">
+                          <p className="text-xs text-ink-muted leading-relaxed">
                             {opt.description}
                           </p>
                         </div>
@@ -391,7 +389,7 @@ export const OrgRegisterPage: FC = () => {
                     <h4 className="text-sm font-bold text-ink mb-0.5">
                       الموقع الجغرافي لمقر المؤسسة
                     </h4>
-                    <p className="text-xs text-ink-muted leading-relaxed">
+                    <p className="text-xs text-ink-helper leading-relaxed">
                       يُستعمل لتحديد المسافة الفعلية بالكيلومتر عند إنشاء واستقبال طلبات الدم
                     </p>
                   </div>
@@ -410,47 +408,50 @@ export const OrgRegisterPage: FC = () => {
                 </div>
 
                 {/* Geolocation feedback message */}
-                {geoMessage && (
+                {geoState === 'success' ? (
+                  <div className="flex items-start gap-2 p-2.5 rounded-xl text-xs font-medium bg-success-50 text-success-800 border border-success-200">
+                    <CheckCircle2 className="w-4 h-4 text-success-600 shrink-0 mt-0.5" />
+                    <span className="leading-relaxed">
+                      تم تحديد إحداثيات المؤسسة بنجاح (خط العرض <bdi dir="ltr">{lat.toFixed(4)}</bdi> · خط الطول <bdi dir="ltr">{lng.toFixed(4)}</bdi>)
+                    </span>
+                  </div>
+                ) : geoMessage ? (
                   <div
                     className={`flex items-start gap-2 p-2.5 rounded-xl text-xs font-medium ${
-                      geoState === 'success'
-                        ? 'bg-success-50 text-success-800 border border-success-200'
-                        : geoState === 'error'
+                      geoState === 'error'
                         ? 'bg-amber-50 text-amber-900 border border-amber-200'
                         : 'bg-info-50 text-info-800 border border-info-200'
                     }`}
                   >
-                    {geoState === 'success' ? (
-                      <CheckCircle2 className="w-4 h-4 text-success-600 shrink-0 mt-0.5" />
-                    ) : geoState === 'error' ? (
+                    {geoState === 'error' ? (
                       <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     ) : (
                       <Loader2 className="w-4 h-4 text-info-600 shrink-0 animate-spin mt-0.5" />
                     )}
                     <span className="leading-relaxed">{geoMessage}</span>
                   </div>
-                )}
+                ) : null}
 
                 {/* Collapsible Manual Coordinates Section */}
                 <div className="pt-2 border-t border-border-divider">
                   <button
                     type="button"
                     onClick={() => setIsManualCoordsOpen((prev) => !prev)}
-                    className="flex items-center justify-between w-full text-xs font-bold text-ink-muted hover:text-ink transition-colors py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 rounded"
+                    className="flex items-center justify-between w-full text-xs font-bold text-ink-helper hover:text-ink transition-colors py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 rounded"
                     aria-expanded={isManualCoordsOpen}
                   >
                     <span>إدخال الإحداثيات يدوياً (اختياري)</span>
                     {isManualCoordsOpen ? (
-                      <ChevronUp className="w-4 h-4 text-ink-muted" />
+                      <ChevronUp className="w-4 h-4 text-ink-helper" />
                     ) : (
-                      <ChevronDown className="w-4 h-4 text-ink-muted" />
+                      <ChevronDown className="w-4 h-4 text-ink-helper" />
                     )}
                   </button>
 
                   {isManualCoordsOpen && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 animate-in fade-in duration-150">
                       <div>
-                        <label htmlFor="org-lat" className="text-xs font-medium text-ink-muted mb-1 block">
+                        <label htmlFor="org-lat" className="text-xs font-medium text-ink-helper mb-1 block">
                           خط العرض (Latitude)
                         </label>
                         <input
@@ -470,7 +471,7 @@ export const OrgRegisterPage: FC = () => {
                       </div>
 
                       <div>
-                        <label htmlFor="org-lng" className="text-xs font-medium text-ink-muted mb-1 block">
+                        <label htmlFor="org-lng" className="text-xs font-medium text-ink-helper mb-1 block">
                           خط الطول (Longitude)
                         </label>
                         <input

@@ -76,12 +76,10 @@ export const DonorRegisterPage: FC = () => {
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const detectedLat = Number(pos.coords.latitude.toFixed(6));
-        const detectedLng = Number(pos.coords.longitude.toFixed(6));
-        setLat(detectedLat);
-        setLng(detectedLng);
+        // Save original full-precision coordinates directly
+        setLat(pos.coords.latitude);
+        setLng(pos.coords.longitude);
         setGeoState('success');
-        setGeoMessage(`تم تحديد موقعك بدقة بنجاح (${detectedLat}، ${detectedLng})`);
       },
       (err) => {
         setGeoState('error');
@@ -107,9 +105,9 @@ export const DonorRegisterPage: FC = () => {
     e.preventDefault();
     setError(null);
 
-    // Validate coordinates range
-    const parsedLat = Number(String(lat).replace(',', '.'));
-    const parsedLng = Number(String(lng).replace(',', '.'));
+    // Validate coordinates range and ensure full precision numbers
+    const parsedLat = typeof lat === 'number' ? lat : Number(String(lat).replace(',', '.'));
+    const parsedLng = typeof lng === 'number' ? lng : Number(String(lng).replace(',', '.'));
 
     if (isNaN(parsedLat) || parsedLat < -90 || parsedLat > 90) {
       setError('خط العرض الجغرافي يجب أن يكون رقماً عشرياً بين -90 و 90.');
@@ -311,7 +309,7 @@ export const DonorRegisterPage: FC = () => {
                     <h4 className="text-sm font-bold text-ink mb-0.5">
                       الموقع الجغرافي للتنبيه الذكي
                     </h4>
-                    <p className="text-xs text-ink-muted leading-relaxed">
+                    <p className="text-xs text-ink-helper leading-relaxed">
                       يُستعمل لتحديد نطاق الإشعارات حسب المسافة الفعلية بالكيلومتر
                     </p>
                   </div>
@@ -330,47 +328,50 @@ export const DonorRegisterPage: FC = () => {
                 </div>
 
                 {/* Geolocation feedback message */}
-                {geoMessage && (
+                {geoState === 'success' ? (
+                  <div className="flex items-start gap-2 p-2.5 rounded-xl text-xs font-medium bg-success-50 text-success-800 border border-success-200">
+                    <CheckCircle2 className="w-4 h-4 text-success-600 shrink-0 mt-0.5" />
+                    <span className="leading-relaxed">
+                      تم تحديد موقعك بدقة بنجاح (خط العرض <bdi dir="ltr">{lat.toFixed(4)}</bdi> · خط الطول <bdi dir="ltr">{lng.toFixed(4)}</bdi>)
+                    </span>
+                  </div>
+                ) : geoMessage ? (
                   <div
                     className={`flex items-start gap-2 p-2.5 rounded-xl text-xs font-medium ${
-                      geoState === 'success'
-                        ? 'bg-success-50 text-success-800 border border-success-200'
-                        : geoState === 'error'
+                      geoState === 'error'
                         ? 'bg-amber-50 text-amber-900 border border-amber-200'
                         : 'bg-info-50 text-info-800 border border-info-200'
                     }`}
                   >
-                    {geoState === 'success' ? (
-                      <CheckCircle2 className="w-4 h-4 text-success-600 shrink-0 mt-0.5" />
-                    ) : geoState === 'error' ? (
+                    {geoState === 'error' ? (
                       <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     ) : (
                       <Loader2 className="w-4 h-4 text-info-600 shrink-0 animate-spin mt-0.5" />
                     )}
                     <span className="leading-relaxed">{geoMessage}</span>
                   </div>
-                )}
+                ) : null}
 
                 {/* Collapsible Manual Coordinates Section */}
                 <div className="pt-2 border-t border-border-divider">
                   <button
                     type="button"
                     onClick={() => setIsManualCoordsOpen((prev) => !prev)}
-                    className="flex items-center justify-between w-full text-xs font-bold text-ink-muted hover:text-ink transition-colors py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
+                    className="flex items-center justify-between w-full text-xs font-bold text-ink-helper hover:text-ink transition-colors py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
                     aria-expanded={isManualCoordsOpen}
                   >
                     <span>إدخال الإحداثيات يدوياً (اختياري)</span>
                     {isManualCoordsOpen ? (
-                      <ChevronUp className="w-4 h-4 text-ink-muted" />
+                      <ChevronUp className="w-4 h-4 text-ink-helper" />
                     ) : (
-                      <ChevronDown className="w-4 h-4 text-ink-muted" />
+                      <ChevronDown className="w-4 h-4 text-ink-helper" />
                     )}
                   </button>
 
                   {isManualCoordsOpen && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 animate-in fade-in duration-150">
                       <div>
-                        <label htmlFor="manual-lat" className="text-xs font-medium text-ink-muted mb-1 block">
+                        <label htmlFor="manual-lat" className="text-xs font-medium text-ink-helper mb-1 block">
                           خط العرض (Latitude)
                         </label>
                         <input
@@ -390,7 +391,7 @@ export const DonorRegisterPage: FC = () => {
                       </div>
 
                       <div>
-                        <label htmlFor="manual-lng" className="text-xs font-medium text-ink-muted mb-1 block">
+                        <label htmlFor="manual-lng" className="text-xs font-medium text-ink-helper mb-1 block">
                           خط الطول (Longitude)
                         </label>
                         <input
