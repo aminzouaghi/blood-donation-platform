@@ -1,10 +1,23 @@
-import { type FC } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef, type FC } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import {
+  Droplet,
+  LogIn,
+  Heart,
+  Building2,
+  LogOut,
+  Menu,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { Button, Badge } from './ui';
 
 export const Navbar: FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const handleLogout = () => {
     logout();
@@ -26,100 +39,224 @@ export const Navbar: FC = () => {
     }
   };
 
+  const getBadgeVariant = (role: string): 'warning' | 'secondary' | 'primary-soft' | 'info' => {
+    switch (role) {
+      case 'SUPER_ADMIN':
+        return 'warning';
+      case 'ORG_MANAGER':
+      case 'ORG_STAFF':
+        return 'secondary';
+      case 'DONOR':
+        return 'primary-soft';
+      default:
+        return 'info';
+    }
+  };
+
+  // Close menu on path change
+  useEffect(() => {
+    setIsMenuOpen(false);
+  }, [location.pathname]);
+
+  // Handle escape key to close menu
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMenuOpen(false);
+      }
+    };
+    if (isMenuOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMenuOpen]);
+
+  // Handle click outside to close menu
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+    if (isMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isMenuOpen]);
+
   return (
-    <nav style={{
-      backgroundColor: '#ffffff',
-      borderBottom: '1px solid #e5e7eb',
-      padding: '0.75rem 1.5rem',
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      direction: 'rtl',
-      fontFamily: 'system-ui, sans-serif'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-        <Link to="/dashboard" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontSize: '1.5rem' }}>🩸</span>
-          <span style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#dc2626' }}>شبكة الدم</span>
-        </Link>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-        {user ? (
-          <>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', fontSize: '0.875rem' }}>
-              <span style={{ fontWeight: 600, color: '#1f2937' }}>{user.email}</span>
-              <span style={{
-                fontSize: '0.75rem',
-                backgroundColor: '#fee2e2',
-                color: '#991b1b',
-                padding: '0.1rem 0.5rem',
-                borderRadius: '9999px',
-                marginTop: '0.2rem'
-              }}>
-                {getRoleLabel(user.role)}
-              </span>
+    <header className="sticky top-0 z-50 w-full bg-surface/90 backdrop-blur-md border-b border-border-subtle shadow-sm transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        {/* Brand Logo & Name */}
+        <div className="flex items-center gap-3">
+          <Link
+            to="/dashboard"
+            className="flex items-center gap-2.5 whitespace-nowrap group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-xl px-1 py-0.5"
+          >
+            <div className="w-9 h-9 rounded-xl bg-primary-50 border border-primary-200/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-sm">
+              <Droplet className="w-5 h-5 text-primary-600 fill-primary-600" />
             </div>
+            <span className="text-xl font-extrabold tracking-tight text-primary-600 whitespace-nowrap">
+              شبكة الدم
+            </span>
+          </Link>
+        </div>
 
-            <button
-              onClick={handleLogout}
-              style={{
-                backgroundColor: '#f3f4f6',
-                border: '1px solid #d1d5db',
-                padding: '0.4rem 0.8rem',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontSize: '0.875rem',
-                color: '#374151'
-              }}
-            >
-              تسجيل الخروج
-            </button>
-          </>
-        ) : (
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <Link
-              to="/login"
-              style={{
-                textDecoration: 'none',
-                color: '#dc2626',
-                padding: '0.4rem 0.8rem',
-                borderRadius: '6px',
-                border: '1px solid #dc2626',
-                fontSize: '0.85rem'
-              }}
-            >
-              تسجيل الدخول
-            </Link>
-            <Link
-              to="/register-donor"
-              style={{
-                textDecoration: 'none',
-                backgroundColor: '#dc2626',
-                color: '#ffffff',
-                padding: '0.4rem 0.8rem',
-                borderRadius: '6px',
-                fontSize: '0.85rem'
-              }}
-            >
-              تسجيل متبرع
-            </Link>
-            <Link
-              to="/register-org"
-              style={{
-                textDecoration: 'none',
-                backgroundColor: '#0284c7',
-                color: '#ffffff',
-                padding: '0.4rem 0.8rem',
-                borderRadius: '6px',
-                fontSize: '0.85rem'
-              }}
-            >
-              🏥 تسجيل مؤسسة صحية
-            </Link>
-          </div>
-        )}
+        {/* Desktop Navigation & Actions (hidden on mobile, visible md+) */}
+        <div className="hidden md:flex items-center gap-2.5">
+          {user ? (
+            <div className="flex items-center gap-3">
+              <div className="flex flex-col items-end text-end pe-3 border-e border-border-subtle">
+                <span className="text-sm font-bold text-ink leading-tight">
+                  {user.email}
+                </span>
+                <div className="mt-1">
+                  <Badge variant={getBadgeVariant(user.role)} size="sm" dot>
+                    {getRoleLabel(user.role)}
+                  </Badge>
+                </div>
+              </div>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleLogout}
+                icon={<LogOut className="w-4 h-4 text-ink-muted" />}
+                className="text-ink-muted hover:text-danger-700 hover:bg-danger-50 transition-colors"
+              >
+                تسجيل الخروج
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Button
+                variant={location.pathname === '/login' ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => navigate('/login')}
+                icon={<LogIn className="w-4 h-4" />}
+                className={location.pathname === '/login' ? 'shadow-primary' : ''}
+              >
+                تسجيل الدخول
+              </Button>
+
+              <Button
+                variant={location.pathname === '/register-donor' ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => navigate('/register-donor')}
+                icon={<Heart className="w-4 h-4" />}
+                className={location.pathname === '/register-donor' ? 'shadow-primary' : ''}
+              >
+                تسجيل متبرع
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => navigate('/register-org')}
+                icon={<Building2 className="w-4 h-4" />}
+                className="shadow-secondary"
+              >
+                تسجيل مؤسسة صحية
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {/* Mobile Menu Button (visible on mobile, hidden md+) */}
+        <div className="flex md:hidden items-center">
+          <button
+            type="button"
+            onClick={() => setIsMenuOpen((prev) => !prev)}
+            aria-label="قائمة التنقل الرئيسية"
+            aria-expanded={isMenuOpen}
+            aria-controls="mobile-nav-menu"
+            className="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 transition-colors"
+          >
+            {isMenuOpen ? (
+              <X className="w-6 h-6 text-ink" />
+            ) : (
+              <Menu className="w-6 h-6 text-ink" />
+            )}
+          </button>
+        </div>
       </div>
-    </nav>
+
+      {/* Mobile Dropdown Panel */}
+      {isMenuOpen && (
+        <div
+          id="mobile-nav-menu"
+          ref={menuRef}
+          className="md:hidden border-b border-border-subtle bg-surface/98 backdrop-blur-lg px-4 py-4 space-y-3 shadow-elevated animate-in fade-in slide-in-from-top-2 duration-150"
+        >
+          {user ? (
+            <div className="space-y-3">
+              <div className="p-3.5 rounded-xl bg-app border border-border-subtle flex flex-col gap-1.5">
+                <span className="text-xs text-ink-helper font-medium">الحساب الحالي:</span>
+                <span className="text-sm font-bold text-ink truncate">{user.email}</span>
+                <div className="mt-1">
+                  <Badge variant={getBadgeVariant(user.role)} size="sm" dot>
+                    {getRoleLabel(user.role)}
+                  </Badge>
+                </div>
+              </div>
+
+              <Button
+                variant="outline"
+                size="md"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  handleLogout();
+                }}
+                icon={<LogOut className="w-4 h-4 text-danger-600" />}
+                className="w-full min-h-[44px] justify-center text-danger-700 hover:bg-danger-50 border-danger-200"
+              >
+                تسجيل الخروج
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <Button
+                variant={location.pathname === '/login' ? 'primary' : 'outline'}
+                size="md"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  navigate('/login');
+                }}
+                icon={<LogIn className="w-4 h-4" />}
+                className="w-full min-h-[44px] justify-center"
+              >
+                تسجيل الدخول
+              </Button>
+
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  navigate('/register-donor');
+                }}
+                icon={<Heart className="w-4 h-4" />}
+                className="w-full min-h-[44px] justify-center"
+              >
+                تسجيل متبرع
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  navigate('/register-org');
+                }}
+                icon={<Building2 className="w-4 h-4" />}
+                className="w-full min-h-[44px] justify-center"
+              >
+                تسجيل مؤسسة صحية
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+    </header>
   );
 };

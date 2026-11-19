@@ -66,7 +66,7 @@ export const LoginPage: FC = () => {
               <Droplet className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 text-white fill-white/80" />
             </div>
             <div>
-              <h1 className="text-lg sm:text-xl lg:text-3xl font-extrabold tracking-tight text-white mb-0.5 lg:mb-2 text-balance">
+              <h1 className="hidden lg:block text-2xl lg:text-3xl font-extrabold tracking-tight text-white mb-2 text-balance">
                 شبكة الدم
               </h1>
               <p className="text-xs sm:text-sm text-[#FFF1F2] font-medium leading-tight lg:leading-relaxed text-balance">
