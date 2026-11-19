@@ -11,9 +11,9 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', direction: 'rtl' }}>
+        <div className="min-h-screen bg-app text-ink font-sans">
           <Navbar />
-          <main style={{ paddingBottom: '3rem' }}>
+          <main className="pb-12">
             <Routes>
               {/* Public Routes */}
               <Route path="/login" element={<LoginPage />} />
