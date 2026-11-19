@@ -77,11 +77,6 @@ export const DashboardHeader: FC<DashboardHeaderProps> = ({ user }) => {
             </p>
           </div>
         </div>
-
-        <div className="text-xs text-ink-helper font-medium bg-app px-3.5 py-1.5 rounded-xl border border-border-subtle self-start sm:self-auto">
-          <span className="text-ink-muted ms-1 font-semibold">الحساب:</span>
-          <bdi dir="ltr">{user.email}</bdi>
-        </div>
       </div>
     </Card>
   );

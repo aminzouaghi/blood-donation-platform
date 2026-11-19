@@ -73,8 +73,8 @@ export const DashboardPage: FC = () => {
       await updateDonorProfile({ isAvailable: nextAvailability });
       setStatusMessage(
         nextAvailability
-          ? 'تم تفعيل جاهزيتك للتبرع بنجاح! ستصلك التنبيهات عند وجود حاجة مطابقة. ✅'
-          : 'تم إيقاف جاهزيتك للتبرع مؤقتاً. لن تتلقى تنبيهات حتى تعيد تفعيلها. ⏸️'
+          ? 'تم تفعيل جاهزيتك للتبرع. ستصلك التنبيهات عند وجود حاجة مطابقة.'
+          : 'تم إيقاف جاهزيتك مؤقتًا، ولن تصلك تنبيهات حتى تعيد تفعيلها.'
       );
     } catch {
       setStatusMessage('حدث خطأ أثناء تحديث حالة الجاهزية.');
@@ -100,8 +100,8 @@ export const DashboardPage: FC = () => {
 
       setStatusMessage(
         nextStatus
-          ? 'تم توثيق المؤسسة الصحية بنجاح، وتهيئة سجلات المخزون لجميع الزمر! ✅'
-          : 'تم تعليق توثيق المؤسسة الصحية. ⚠️'
+          ? 'تم توثيق المؤسسة الصحية بنجاح، وتهيئة سجلات المخزون لجميع الزمر.'
+          : 'تم تعليق توثيق المؤسسة الصحية.'
       );
     } catch (err: any) {
       setStatusMessage(err.message || 'حدث خطأ أثناء تعديل حالة التوثيق.');
@@ -131,7 +131,7 @@ export const DashboardPage: FC = () => {
       );
 
       setStaffList((prev) => [...prev, res.staff]);
-      setStaffSuccess(`تمت إضافة عضو الطاقم الطبي (${res.staff.email}) بنجاح! ✅`);
+      setStaffSuccess(`تمت إضافة عضو الطاقم الطبي (${res.staff.email}) بنجاح.`);
       setNewStaffEmail('');
       setNewStaffPassword('');
     } catch (err: any) {
@@ -190,7 +190,7 @@ export const DashboardPage: FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
               <div>
                 <h2 style={{ fontSize: '1.25rem', color: '#111827', margin: 0 }}>
-                  🏛️ إدارة وتوثيق المؤسسات الصحية (Hospital & CTS Verification)
+                  إدارة وتوثيق المؤسسات الصحية (Hospital & CTS Verification)
                 </h2>
                 <p style={{ color: '#6b7280', fontSize: '0.85rem', margin: '0.25rem 0 0 0' }}>
                   مراجعة طلبات الانضمام واعتماد المستشفيات ومراكز حقن الدم في شبكة التبرع
@@ -214,7 +214,7 @@ export const DashboardPage: FC = () => {
                     boxShadow: filterVerified === 'pending' ? '0 1px 2px rgba(0,0,0,0.1)' : 'none',
                   }}
                 >
-                  ⏳ قيد الانتظار ({organizations.filter((o) => !o.isVerified).length})
+                  قيد الانتظار ({organizations.filter((o) => !o.isVerified).length})
                 </button>
                 <button
                   type="button"
@@ -231,7 +231,7 @@ export const DashboardPage: FC = () => {
                     boxShadow: filterVerified === 'verified' ? '0 1px 2px rgba(0,0,0,0.1)' : 'none',
                   }}
                 >
-                  ✅ موثقة ({organizations.filter((o) => o.isVerified).length})
+                  موثقة ({organizations.filter((o) => o.isVerified).length})
                 </button>
                 <button
                   type="button"
@@ -260,7 +260,7 @@ export const DashboardPage: FC = () => {
               <div style={{ textAlign: 'center', padding: '2.5rem 1rem', backgroundColor: '#f9fafb', borderRadius: '8px', border: '1px dashed #d1d5db' }}>
                 <p style={{ color: '#6b7280', margin: 0 }}>
                   {filterVerified === 'pending'
-                    ? '🎉 لا توجد مؤسسات تنتظر التوثيق حالياً! جميع المؤسسات معتمدة.'
+                    ? 'لا توجد مؤسسات تنتظر التوثيق حالياً. جميع المؤسسات معتمدة.'
                     : 'لا توجد مؤسسات مطابقة لهذا التصنيف.'}
                 </p>
               </div>
@@ -285,7 +285,9 @@ export const DashboardPage: FC = () => {
                     >
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <span style={{ fontSize: '1.2rem' }}>{org.type === 'CTS' ? '🩸' : '🏥'}</span>
+                          <span style={{ fontSize: '0.85rem', fontWeight: 'bold', color: org.type === 'CTS' ? '#991b1b' : '#0369a1' }}>
+                            {org.type === 'CTS' ? 'مركز' : 'مستشفى'}
+                          </span>
                           <strong style={{ fontSize: '1rem', color: '#111827' }}>{org.name}</strong>
                           <span
                             style={{
@@ -300,13 +302,13 @@ export const DashboardPage: FC = () => {
                           </span>
                         </div>
                         <div style={{ display: 'flex', gap: '1rem', fontSize: '0.8rem', color: '#4b5563', marginTop: '0.4rem', flexWrap: 'wrap' }}>
-                          <span>📍 ولاية {org.wilayaCode} {org.wilaya?.nameAr ? `(${org.wilaya.nameAr})` : ''}</span>
-                          <span>📞 {org.phone}</span>
-                          <span>👥 الطاقم: {org._count?.users || 0}</span>
+                          <span>ولاية {org.wilayaCode} {org.wilaya?.nameAr ? `(${org.wilaya.nameAr})` : ''}</span>
+                          <span>الهاتف: {org.phone}</span>
+                          <span>الطاقم: {org._count?.users || 0}</span>
                           <span>
                             الحالة:{' '}
                             <strong style={{ color: org.isVerified ? '#15803d' : '#b45309' }}>
-                              {org.isVerified ? 'معتمدة وموثقة ✅' : 'قيد المراجعة ⏳'}
+                              {org.isVerified ? 'معتمدة وموثقة' : 'قيد المراجعة'}
                             </strong>
                           </span>
                         </div>
@@ -332,7 +334,7 @@ export const DashboardPage: FC = () => {
                             ? 'جاري المعالجة...'
                             : org.isVerified
                             ? 'تعليق / إلغاء التوثيق'
-                            : 'اعتماد وتوثيق المؤسسة ✅'}
+                            : 'اعتماد وتوثيق المؤسسة'}
                         </button>
                       </div>
                     </div>
@@ -370,18 +372,18 @@ export const DashboardPage: FC = () => {
                   fontSize: '0.8rem',
                 }}
               >
-                {user.organization.isVerified ? 'موثقة رسمياً ومفعلة ✅' : 'قيد التدقيق من المشرف العام ⏳'}
+                {user.organization.isVerified ? 'موثقة رسمياً ومفعلة' : 'قيد التدقيق من المشرف العام'}
               </span>
             </div>
 
             {/* Verification Status Alert */}
             {!user.organization.isVerified ? (
               <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fef3c7', padding: '0.85rem', borderRadius: '8px', color: '#92400e', fontSize: '0.85rem' }}>
-                ⚠️ <strong>تنبيه:</strong> مؤسستك مسجلة لكنها قيد التدقيق من قبل المشرف العام. صلاحيات إنشاء طلبات الدم وتعديل المخزون ستُتاح فور اعتماد المؤسسة رسمياً.
+                <strong>تنبيه:</strong> مؤسستك مسجلة لكنها قيد التدقيق من قبل المشرف العام. صلاحيات إنشاء طلبات الدم وتعديل المخزون ستُتاح فور اعتماد المؤسسة رسمياً.
               </div>
             ) : (
               <div style={{ backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', padding: '0.85rem', borderRadius: '8px', color: '#166534', fontSize: '0.85rem' }}>
-                ✅ <strong>المؤسسة معتمدة:</strong> يمكنك إدارة الطاقم الطبي، وفي الخطوات القادمة ستتمكن من إدارة مخزون الدم وإنشاء طلبات الاستغاثة.
+                <strong>المؤسسة معتمدة:</strong> يمكنك إدارة الطاقم الطبي، وفي الخطوات القادمة ستتمكن من إدارة مخزون الدم وإنشاء طلبات الاستغاثة.
               </div>
             )}
           </div>
@@ -392,7 +394,7 @@ export const DashboardPage: FC = () => {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                 <div>
                   <h3 style={{ fontSize: '1.1rem', color: '#111827', margin: 0 }}>
-                    👥 إدارة الطاقم الطبي للمؤسسة (Medical Staff)
+                    إدارة الطاقم الطبي للمؤسسة (Medical Staff)
                   </h3>
                   <p style={{ color: '#6b7280', fontSize: '0.85rem', margin: '0.25rem 0 0 0' }}>
                     إضافة الموظفين والأطباء المصرح لهم بإدارة المخزون والتأكيد
@@ -418,7 +420,7 @@ export const DashboardPage: FC = () => {
               {/* Add Staff Form */}
               <form onSubmit={handleAddStaff} style={{ backgroundColor: '#f9fafb', padding: '1rem', borderRadius: '8px', border: '1px solid #e5e7eb', marginBottom: '1.5rem' }}>
                 <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.9rem', color: '#374151' }}>
-                  ➕ إضافة عضو طاقم جديد (Org Staff)
+                  إضافة عضو طاقم جديد (Org Staff)
                 </h4>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '0.75rem', alignItems: 'flex-end' }}>
                   <div>

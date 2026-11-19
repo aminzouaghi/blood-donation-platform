@@ -21,6 +21,9 @@ import type { DonorProfile, Wilaya } from '../../types/auth';
 import { Card, Badge, Alert, BloodTypeLabel, Button } from '../ui';
 import { apiFetch } from '../../lib/api';
 
+// Platform recovery interval policy (in days)
+export const DONOR_MIN_INTERVAL_DAYS = 90;
+
 interface DonorDashboardProps {
   donor: DonorProfile;
   onToggleAvailability: () => Promise<void>;
@@ -94,7 +97,7 @@ const ALGERIA_WILAYAS: Record<number, string> = {
 
 const BLOOD_INFO: Record<string, { note: string; summary: string }> = {
   O_NEG: {
-    note: 'معطي عام لكافة الفصائل (Universal Donor)',
+    note: 'معطي عام لكافة الفصائل',
     summary: 'فصيلة نادرة وحيوية تنقذ المصابين في حالات الطوارئ القصوى قبل إجراء فحوص التطابق.',
   },
   O_POS: {
@@ -118,7 +121,7 @@ const BLOOD_INFO: Record<string, { note: string; summary: string }> = {
     summary: 'فصيلة قليلة الانتشار تحظى بأولوية عالية عند حدوث نقص في المخزون.',
   },
   AB_POS: {
-    note: 'مستقبل عام من كافة الفصائل (Universal Recipient)',
+    note: 'مستقبل عام من كافة الفصائل',
     summary: 'تستقبل من جميع الزمر، وبلازما دم هذه الفصيلة معطية عامة لجميع المرضى.',
   },
   AB_NEG: {
@@ -206,41 +209,53 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
   const wilayaName = wilayaMap[donor.wilayaCode] || 'غير محددة';
   const wilayaDisplay = `${donor.wilayaCode} - ${wilayaName}`;
 
-  // 90 days Medical Eligibility calculation
+  // Medical recovery interval calculation (based on platform policy: DONOR_MIN_INTERVAL_DAYS = 90)
   let isEligible = true;
   let eligibilityTitle = 'مؤهل للتبرع فوراً';
   let eligibilityNote = 'لا يوجد سجل تبرع سابق مسجل في حسابك؛ صحتك مؤهلة للمشاركة في التبرع.';
-  let daysPassed = 90;
+  let daysPassed = DONOR_MIN_INTERVAL_DAYS;
   let daysRemaining = 0;
   let progressPercentage = 100;
 
   if (donor.lastDonationDate) {
     const lastDate = new Date(donor.lastDonationDate);
     daysPassed = Math.floor((Date.now() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
-    if (daysPassed >= 90) {
+    if (daysPassed >= DONOR_MIN_INTERVAL_DAYS) {
       isEligible = true;
       eligibilityTitle = 'مؤهل للتبرع الآن';
-      eligibilityNote = `انقضت فترة الأمان الصحية (مر ${daysPassed} يوماً على آخر عملية تبرع).`;
+      eligibilityNote = `انقضت فترة الأمان (مر ${daysPassed} يوماً على آخر عملية تبرع).`;
       progressPercentage = 100;
     } else {
       isEligible = false;
-      daysRemaining = 90 - daysPassed;
+      daysRemaining = DONOR_MIN_INTERVAL_DAYS - daysPassed;
       eligibilityTitle = `فترة راحة بيولوجية (متبقي ${daysRemaining} يوماً)`;
-      eligibilityNote = `غير مؤهل مؤقتاً؛ مر ${daysPassed} يوماً فقط من أصل 90 يوماً لحماية صحتك وتجديد مخزونك.`;
-      progressPercentage = Math.min(100, Math.max(0, Math.round((daysPassed / 90) * 100)));
+      eligibilityNote = `غير مؤهل مؤقتاً؛ مر ${daysPassed} يوماً من أصل ${DONOR_MIN_INTERVAL_DAYS} يوماً حسب سياسة المنصة لحماية صحتك.`;
+      progressPercentage = Math.min(100, Math.max(0, Math.round((daysPassed / DONOR_MIN_INTERVAL_DAYS) * 100)));
+    }
+  }
+
+  // Determine feedback alert variant
+  let statusAlertVariant: 'success' | 'info' | 'danger' = 'info';
+  if (statusMessage) {
+    if (statusMessage.includes('تفعيل')) {
+      statusAlertVariant = 'success';
+    } else if (statusMessage.includes('إيقاف')) {
+      statusAlertVariant = 'info';
+    } else if (statusMessage.includes('خطأ') || statusMessage.includes('فشل')) {
+      statusAlertVariant = 'danger';
     }
   }
 
   return (
     <div className="space-y-5">
       {/* Bento Grid: 2 columns on desktop, 1 on mobile */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
         {/* ========================================================= */}
         {/* Card A: Blood Group Card (Solid Crimson)                  */}
         {/* ========================================================= */}
-        <div className="bg-primary-600 text-white rounded-2xl p-6 sm:p-7 shadow-sm border border-primary-700 flex flex-col justify-between relative overflow-hidden">
-          <div className="relative z-10">
-            <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-white/20">
+        <div className="bg-primary-600 text-white rounded-2xl p-6 sm:p-7 shadow-sm border border-primary-700 flex flex-col justify-between gap-6 relative overflow-hidden">
+          <div className="relative z-10 space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/20">
               <div className="flex items-center gap-2">
                 <Droplet className="w-5 h-5 text-white/90 fill-white/20" />
                 <h3 className="text-base font-bold text-white tracking-wide">
@@ -248,33 +263,31 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
                 </h3>
               </div>
               <span className="text-xs bg-white/20 text-white px-2.5 py-0.5 rounded-full font-semibold">
-                رسمية
+                مسجّلة
               </span>
             </div>
 
-            <div className="flex items-baseline justify-between gap-4 my-2">
-              <div className="flex items-center gap-3">
-                <div className="inline-flex items-center justify-center min-w-[70px] h-[70px] rounded-2xl bg-white text-primary-700 shadow-md">
-                  <BloodTypeLabel
-                    value={donor.bloodType}
-                    className="text-4xl sm:text-5xl font-black tracking-tight"
-                  />
-                </div>
-                <div>
-                  <span className="text-xs text-white/80 block font-medium">الرمز المعتمد</span>
-                  <span className="text-base font-bold text-white block">
-                    {bloodDetails.note}
-                  </span>
-                </div>
+            <div className="flex items-center gap-4">
+              <div className="inline-flex items-center justify-center min-w-[70px] h-[70px] rounded-2xl bg-white text-primary-700 shadow-md shrink-0">
+                <BloodTypeLabel
+                  value={donor.bloodType}
+                  className="text-4xl sm:text-5xl font-black tracking-tight"
+                />
+              </div>
+              <div className="space-y-1">
+                <span className="text-xs text-white/80 block font-medium">الرمز المعتمد</span>
+                <span className="text-base font-bold text-white block">
+                  {bloodDetails.note}
+                </span>
               </div>
             </div>
 
-            <p className="text-xs sm:text-sm text-white/90 mt-4 leading-relaxed font-normal">
+            <p className="text-xs sm:text-sm text-white/90 leading-relaxed font-normal">
               {bloodDetails.summary}
             </p>
           </div>
 
-          <div className="pt-4 mt-4 border-t border-white/15 text-xs text-white/80 flex items-center gap-1.5 relative z-10">
+          <div className="pt-4 border-t border-white/15 text-xs text-white/80 flex items-center gap-1.5 relative z-10">
             <Sparkles className="w-4 h-4 shrink-0 text-white/90" />
             <span>قطرة دم واحدة كفيلة بإحياء نفس وإنقاذ حياة.</span>
           </div>
@@ -283,7 +296,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
         {/* ========================================================= */}
         {/* Card B: Availability Switch Card                          */}
         {/* ========================================================= */}
-        <Card className="p-6 sm:p-7 bg-surface border-border-subtle shadow-card flex flex-col justify-between">
+        <Card className="p-6 sm:p-7 bg-surface border-border-subtle shadow-card flex flex-col justify-between gap-6">
           <div>
             <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-border-divider">
               <div className="flex items-center gap-2">
@@ -302,61 +315,67 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
                   )
                 }
               >
-                {donor.isAvailable ? 'جاهز للتبرع' : 'غير جاهز مؤقتاً'}
+                {donor.isAvailable ? 'جاهز للتبرع' : 'غير جاهز مؤقتًا'}
               </Badge>
             </div>
 
-            <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-app border border-border-subtle mb-4">
+            {/* Interactive Switch Row (entire row >= 44px) */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={donor.isAvailable}
+              aria-label="تبديل الجاهزية للتبرع بالدم"
+              disabled={isUpdating}
+              onClick={onToggleAvailability}
+              className={`w-full text-start flex items-center justify-between gap-4 p-4 rounded-2xl bg-app border border-border-subtle hover:border-secondary-300 transition-all duration-150 min-h-[56px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-2 ${
+                isUpdating ? 'opacity-60 cursor-wait' : 'cursor-pointer active:scale-[0.99]'
+              }`}
+            >
               <div className="space-y-0.5">
-                <span className="text-sm font-bold text-ink block">
-                  {donor.isAvailable ? 'حالة الاستعداد مفعلة' : 'حالة الاستعداد متوقفة'}
+                <span className="text-sm font-bold text-ink flex items-center gap-2">
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      donor.isAvailable ? 'bg-secondary-700' : 'bg-slate-500'
+                    }`}
+                  />
+                  {donor.isAvailable ? 'جاهز للتبرع' : 'غير جاهز مؤقتًا'}
                 </span>
                 <span className="text-xs text-ink-helper block leading-relaxed">
                   {donor.isAvailable
-                    ? 'يظهر حسابك في عمليات البحث الطارئة لاستقبال نداءات الاستغاثة.'
-                    : 'حسابك متوقف مؤقتاً عن استقبال التنبيهات ولا يظهر للمستشفيات.'}
+                    ? 'اضغط للإيقاف المؤقت (في حال السفر أو المرض)'
+                    : 'اضغط للتفعيل لاستقبال نداءات الاستغاثة'}
                 </span>
               </div>
 
-              {/* Accessible Toggle Switch */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={donor.isAvailable}
-                aria-label="تبديل الجاهزية للتبرع بالدم"
-                disabled={isUpdating}
-                onClick={onToggleAvailability}
-                className={`relative inline-flex h-9 w-16 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 items-center p-0.5 ${
-                  donor.isAvailable ? 'bg-success-600' : 'bg-slate-300'
-                } ${isUpdating ? 'opacity-60 cursor-wait' : ''}`}
+              {/* Visual Switch Track (56px x 32px) */}
+              <div
+                className={`relative inline-flex h-8 w-14 shrink-0 rounded-full transition-colors duration-200 ease-in-out items-center p-1 ${
+                  donor.isAvailable ? 'bg-secondary-700' : 'bg-slate-500'
+                }`}
               >
                 <span
-                  className={`pointer-events-none inline-flex items-center justify-center h-7 w-7 rounded-full bg-white shadow-md transition-all duration-200 ease-in-out ${
-                    donor.isAvailable ? 'me-7' : 'ms-0'
+                  className={`inline-flex items-center justify-center h-6 w-6 rounded-full bg-white shadow-md transition-all duration-200 ease-in-out ${
+                    donor.isAvailable ? 'me-6' : 'ms-0'
                   }`}
                 >
                   {isUpdating ? (
-                    <Loader2 className="w-4 h-4 text-ink-muted animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 text-slate-500 animate-spin" />
                   ) : donor.isAvailable ? (
-                    <Check className="w-4 h-4 text-success-700 stroke-[3]" />
+                    <Check className="w-3.5 h-3.5 text-secondary-700 stroke-[3]" />
                   ) : (
-                    <X className="w-4 h-4 text-slate-400 stroke-[3]" />
+                    <X className="w-3.5 h-3.5 text-slate-500 stroke-[3]" />
                   )}
                 </span>
-              </button>
-            </div>
+              </div>
+            </button>
 
             {/* Status Feedback Alert */}
             {statusMessage && (
               <Alert
-                variant={
-                  statusMessage.includes('خطأ') || statusMessage.includes('فشل')
-                    ? 'danger'
-                    : 'success'
-                }
+                variant={statusAlertVariant}
                 role="status"
                 aria-live="polite"
-                className="text-xs mb-3"
+                className="text-xs mt-3"
               >
                 {statusMessage}
               </Alert>
@@ -374,7 +393,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
         {/* ========================================================= */}
         {/* Card C: Time Eligibility Card                            */}
         {/* ========================================================= */}
-        <Card className="p-6 sm:p-7 bg-surface border-border-subtle shadow-card flex flex-col justify-between">
+        <Card className="p-6 sm:p-7 bg-surface border-border-subtle shadow-card flex flex-col justify-between gap-6">
           <div>
             <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-border-divider">
               <div className="flex items-center gap-2">
@@ -397,16 +416,27 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
                 </p>
               </div>
 
-              {/* Progress Bar (90 days interval) */}
+              {/* Progress Bar (Accessible with secondary-700 when complete) */}
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs text-ink-muted font-medium">
-                  <span>اكتمال فترة الأمان (90 يوماً)</span>
+                  <span>اكتمال فترة الأمان ({DONOR_MIN_INTERVAL_DAYS} يوماً)</span>
                   <span className="font-bold text-ink">{progressPercentage}%</span>
                 </div>
-                <div className="w-full h-2.5 bg-surface-muted rounded-full overflow-hidden border border-border-subtle">
+                <div
+                  role="progressbar"
+                  aria-valuenow={progressPercentage}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="اكتمال فترة الأمان للتبرع"
+                  className="w-full h-2.5 bg-surface-muted rounded-full overflow-hidden border border-border-subtle"
+                >
                   <div
                     className={`h-full transition-all duration-500 rounded-full ${
-                      isEligible ? 'bg-success-600' : 'bg-warning-500'
+                      progressPercentage === 100
+                        ? 'bg-secondary-700'
+                        : isEligible
+                        ? 'bg-success-600'
+                        : 'bg-amber-500'
                     }`}
                     style={{ width: `${progressPercentage}%` }}
                   />
@@ -432,15 +462,15 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
             </div>
           </div>
 
-          <div className="pt-4 mt-4 border-t border-border-divider text-xs text-ink-helper leading-relaxed">
-            وفق البروتوكولات الطبية المعتمدة، يُشترط انقضاء 90 يوماً بين كل تبرعين متتاليين لضمان استعادة كريات الدم ومخزون الحديد.
+          <div className="pt-4 border-t border-border-divider text-xs text-ink-helper leading-relaxed">
+            حسب سياسة المنصة، يُنصح بانقضاء {DONOR_MIN_INTERVAL_DAYS} يوماً كحد أدنى بين كل تبرعين متتاليين لضمان تجدد كريات الدم ومخزون الحديد.
           </div>
         </Card>
 
         {/* ========================================================= */}
-        {/* Card D: Profile & Security Card                           */}
+        {/* Card D: Profile & Privacy Card                            */}
         {/* ========================================================= */}
-        <Card className="p-6 sm:p-7 bg-surface border-border-subtle shadow-card flex flex-col justify-between">
+        <Card className="p-6 sm:p-7 bg-surface border-border-subtle shadow-card flex flex-col justify-between gap-6">
           <div>
             <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-border-divider">
               <div className="flex items-center gap-2">
@@ -449,7 +479,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
               </div>
 
               <span className="text-xs text-secondary-700 bg-secondary-50 font-bold px-2.5 py-0.5 rounded-full border border-secondary-100">
-                بيانات آمنة
+                خصوصية محمية
               </span>
             </div>
 
@@ -476,7 +506,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
                 </div>
                 <p className="text-[11px] text-ink-helper leading-relaxed flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-secondary-700 shrink-0" />
-                  رقم هاتفك محمي وسري؛ لا يظهر للمستشفى إلا بعد موافقتك على طلب التبرع.
+                  رقم هاتفك لا يظهر للمستشفى إلا بعد موافقتك على طلب التبرع.
                 </p>
               </div>
 
@@ -502,8 +532,8 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
             </div>
           </div>
 
-          <div className="pt-4 mt-4 border-t border-border-divider text-xs text-ink-helper">
-            بياناتك الشخصية مشفرة ومحمية وفق معايير الخصوصية وحماية بيانات المتبرعين.
+          <div className="pt-4 border-t border-border-divider text-xs text-ink-helper">
+            بياناتك الشخصية مصانة ومحمية وفق سياسة خصوصية المنصة.
           </div>
         </Card>
       </div>
