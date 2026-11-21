@@ -32,19 +32,23 @@ export const DashboardPage: FC = () => {
   const isOrgMember = isOrgManager || isOrgStaff;
 
   // 1. Super Admin: Load organizations
+  const loadOrganizations = () => {
+    setIsLoadingOrgs(true);
+    apiFetch<{ organizations: OrganizationDetail[] }>('/organizations')
+      .then((res) => {
+        setOrganizations(res.organizations || []);
+      })
+      .catch((err) => {
+        console.error('Failed to load organizations:', err);
+      })
+      .finally(() => {
+        setIsLoadingOrgs(false);
+      });
+  };
+
   useEffect(() => {
     if (isSuperAdmin) {
-      setIsLoadingOrgs(true);
-      apiFetch<{ organizations: OrganizationDetail[] }>('/organizations')
-        .then((res) => {
-          setOrganizations(res.organizations || []);
-        })
-        .catch((err) => {
-          console.error('Failed to load organizations:', err);
-        })
-        .finally(() => {
-          setIsLoadingOrgs(false);
-        });
+      loadOrganizations();
     }
   }, [isSuperAdmin]);
 
@@ -146,8 +150,8 @@ export const DashboardPage: FC = () => {
       {/* Welcome Header */}
       <DashboardHeader user={user} />
 
-      {/* Global Status Message for non-donor roles */}
-      {!isDonor && statusMessage && (
+      {/* Global Status Message for non-donor and non-admin roles */}
+      {!isDonor && !isSuperAdmin && statusMessage && (
         <div
           style={{
             backgroundColor: '#f0fdf4',
@@ -184,6 +188,7 @@ export const DashboardPage: FC = () => {
           actionOrgId={actionOrgId}
           statusMessage={statusMessage}
           onToggleVerification={handleToggleVerification}
+          onRefreshOrgs={loadOrganizations}
         />
       )}
 

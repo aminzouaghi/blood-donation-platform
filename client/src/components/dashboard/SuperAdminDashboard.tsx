@@ -1,5 +1,22 @@
-import { useState, type FC } from 'react';
+import { useState, useRef, useEffect, type FC, type KeyboardEvent } from 'react';
+import {
+  Building2,
+  Hospital,
+  Droplet,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  Phone,
+  MapPin,
+  Users,
+  ShieldCheck,
+  XCircle,
+  Loader2,
+  Inbox,
+  RotateCcw,
+} from 'lucide-react';
 import type { OrganizationDetail } from '../../types/auth';
+import { Card, Badge, Button } from '../ui';
 
 interface SuperAdminDashboardProps {
   organizations: OrganizationDetail[];
@@ -7,181 +24,614 @@ interface SuperAdminDashboardProps {
   actionOrgId: string | null;
   statusMessage?: string | null;
   onToggleVerification: (orgId: string, currentStatus: boolean) => Promise<void>;
+  onRefreshOrgs?: () => void;
+}
+
+const ALGERIA_WILAYAS: Record<number, string> = {
+  1: 'أدرار',
+  2: 'الشلف',
+  3: 'الأغواط',
+  4: 'أم البواقي',
+  5: 'باتنة',
+  6: 'بجاية',
+  7: 'بسكرة',
+  8: 'بشار',
+  9: 'البليدة',
+  10: 'البويرة',
+  11: 'تمنراست',
+  12: 'تبسة',
+  13: 'تلمسان',
+  14: 'تيارت',
+  15: 'تيزي وزو',
+  16: 'الجزائر',
+  17: 'الجلفة',
+  18: 'جيجل',
+  19: 'سطيف',
+  20: 'سعيدة',
+  21: 'سكيكدة',
+  22: 'سيدي بلعباس',
+  23: 'عنابة',
+  24: 'قالمة',
+  25: 'قسنطينة',
+  26: 'المدية',
+  27: 'مستغانم',
+  28: 'المسيلة',
+  29: 'معسكر',
+  30: 'ورقلة',
+  31: 'وهران',
+  32: 'البيض',
+  33: 'إليزي',
+  34: 'برج بوعريريج',
+  35: 'بومرداس',
+  36: 'الطارف',
+  37: 'تندوف',
+  38: 'تيسمسيلت',
+  39: 'الوادي',
+  40: 'خنشلة',
+  41: 'سوق أهراس',
+  42: 'تيبازة',
+  43: 'ميلة',
+  44: 'عين الدفلى',
+  45: 'النعامة',
+  46: 'عين تموشنت',
+  47: 'غرداية',
+  48: 'غليزان',
+  49: 'تيميمون',
+  50: 'برج باجي مختار',
+  51: 'أولاد جلال',
+  52: 'بني عباس',
+  53: 'إن صالح',
+  54: 'إن قزام',
+  55: 'تقرت',
+  56: 'جانت',
+  57: 'المغير',
+  58: 'المنيعة',
+};
+
+type TabKey = 'pending' | 'verified' | 'all';
+
+interface ConfirmDialogState {
+  isOpen: boolean;
+  org: OrganizationDetail | null;
+  targetStatus: boolean;
 }
 
 export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
   organizations,
   isLoadingOrgs,
   actionOrgId,
+  statusMessage,
   onToggleVerification,
+  onRefreshOrgs,
 }) => {
-  const [filterVerified, setFilterVerified] = useState<'all' | 'pending' | 'verified'>('pending');
+  // Statistics derived directly from existing organizations list
+  const totalCount = organizations.length;
+  const verifiedCount = organizations.filter((o) => o.isVerified).length;
+  const pendingCount = organizations.filter((o) => !o.isVerified).length;
 
+  // Active tab selection (Default to pending if items exist, otherwise all)
+  const [activeTab, setActiveTab] = useState<TabKey>(pendingCount > 0 ? 'pending' : 'all');
+
+  // Confirmation modal state
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState>({
+    isOpen: false,
+    org: null,
+    targetStatus: false,
+  });
+
+  // Accessibility refs for focus management
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const confirmButtonRef = useRef<HTMLButtonElement | null>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
+  const tabsListRef = useRef<HTMLDivElement>(null);
+
+  // Tabs definition with counts
+  const tabs: { key: TabKey; label: string; count: number }[] = [
+    { key: 'pending', label: 'قيد الانتظار', count: pendingCount },
+    { key: 'verified', label: 'موثقة', count: verifiedCount },
+    { key: 'all', label: 'الكل', count: totalCount },
+  ];
+
+  // Filter organizations according to active tab
   const filteredOrganizations = organizations.filter((org) => {
-    if (filterVerified === 'pending') return !org.isVerified;
-    if (filterVerified === 'verified') return org.isVerified;
+    if (activeTab === 'pending') return !org.isVerified;
+    if (activeTab === 'verified') return org.isVerified;
     return true;
   });
 
+  // Focus trap and keyboard handling for accessible confirmation dialog
+  useEffect(() => {
+    if (!confirmDialog.isOpen) return;
+
+    // Focus cancel button on open for safe default action
+    cancelButtonRef.current?.focus();
+
+    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeDialog();
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        const confirmBtn = confirmButtonRef.current;
+        const cancelBtn = cancelButtonRef.current;
+        if (!confirmBtn || !cancelBtn) return;
+
+        if (e.shiftKey && document.activeElement === confirmBtn) {
+          e.preventDefault();
+          cancelBtn.focus();
+        } else if (!e.shiftKey && document.activeElement === cancelBtn) {
+          e.preventDefault();
+          confirmBtn.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [confirmDialog.isOpen]);
+
+  const openConfirmDialog = (
+    org: OrganizationDetail,
+    targetStatus: boolean,
+    buttonEl: HTMLButtonElement
+  ) => {
+    triggerRef.current = buttonEl;
+    setConfirmDialog({
+      isOpen: true,
+      org,
+      targetStatus,
+    });
+  };
+
+  const closeDialog = () => {
+    setConfirmDialog({ isOpen: false, org: null, targetStatus: false });
+    // Restore focus to triggering button
+    setTimeout(() => {
+      triggerRef.current?.focus();
+    }, 50);
+  };
+
+  const handleExecuteAction = async () => {
+    if (!confirmDialog.org) return;
+    const { org } = confirmDialog;
+    closeDialog();
+    await onToggleVerification(org.id, org.isVerified);
+  };
+
+  // Keyboard navigation for tablist (RTL arrow keys)
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    let nextIndex = currentIndex;
+    const total = tabs.length;
+
+    // In RTL: ArrowLeft moves to next item, ArrowRight moves to previous item
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      nextIndex = (currentIndex + 1) % total;
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      nextIndex = (currentIndex - 1 + total) % total;
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      nextIndex = 0;
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      nextIndex = total - 1;
+    }
+
+    if (nextIndex !== currentIndex) {
+      const nextTab = tabs[nextIndex].key;
+      setActiveTab(nextTab);
+      const tabButtons = tabsListRef.current?.querySelectorAll<HTMLButtonElement>('button[role="tab"]');
+      tabButtons?.[nextIndex]?.focus();
+    }
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+    <div className="space-y-6">
+      {/* 1. Statistics Cards (Derived directly from list) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Total Organizations */}
+        <Card className="p-5 bg-surface border-border-subtle shadow-card flex items-center justify-between gap-4">
+          <div className="space-y-1">
+            <span className="text-xs text-ink-muted font-medium block">إجمالي المؤسسات</span>
+            <span className="text-2xl sm:text-3xl font-extrabold text-ink block tracking-tight">
+              {totalCount}
+            </span>
+            <span className="text-[11px] text-ink-helper block">مستشفيات ومراكز حقن الدم</span>
+          </div>
+          <div className="w-12 h-12 rounded-2xl bg-surface-muted text-ink-muted flex items-center justify-center shrink-0 border border-border-subtle">
+            <Building2 className="w-6 h-6" />
+          </div>
+        </Card>
+
+        {/* Verified Organizations */}
+        <Card className="p-5 bg-surface border-border-subtle shadow-card flex items-center justify-between gap-4">
+          <div className="space-y-1">
+            <span className="text-xs text-ink-muted font-medium block">مؤسسات معتمدة</span>
+            <span className="text-2xl sm:text-3xl font-extrabold text-secondary-700 block tracking-tight">
+              {verifiedCount}
+            </span>
+            <span className="text-[11px] text-ink-helper block">مفعلة وتدير المخزون والطلبات</span>
+          </div>
+          <div className="w-12 h-12 rounded-2xl bg-secondary-50 text-secondary-700 flex items-center justify-center shrink-0 border border-secondary-200">
+            <CheckCircle2 className="w-6 h-6" />
+          </div>
+        </Card>
+
+        {/* Pending Verification */}
+        <Card className="p-5 bg-surface border-border-subtle shadow-card flex items-center justify-between gap-4">
+          <div className="space-y-1">
+            <span className="text-xs text-ink-muted font-medium block">بانتظار الاعتماد</span>
+            <span className="text-2xl sm:text-3xl font-extrabold text-amber-800 block tracking-tight">
+              {pendingCount}
+            </span>
+            <span className="text-[11px] text-ink-helper block">طلبات تسجيل جديدة قيد التدقيق</span>
+          </div>
+          <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-800 flex items-center justify-center shrink-0 border border-amber-200">
+            <Clock className="w-6 h-6" />
+          </div>
+        </Card>
+      </div>
+
+      {/* 2. Feedback Alert Banner (Role status) */}
+      {statusMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`p-4 rounded-xl border text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-all duration-200 ${
+            statusMessage.includes('خطأ') || statusMessage.includes('فشل')
+              ? 'bg-danger-50 border-danger-200 text-danger-800'
+              : 'bg-success-50 border-success-200 text-success-800'
+          }`}
+        >
+          {statusMessage.includes('خطأ') || statusMessage.includes('فشل') ? (
+            <AlertTriangle className="w-4 h-4 shrink-0 text-danger-600" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-success-600" />
+          )}
+          <span className="leading-relaxed">{statusMessage}</span>
+        </div>
+      )}
+
+      {/* 3. Section Card with Accessible Tablist */}
+      <Card className="p-5 sm:p-7 bg-surface border-border-subtle shadow-card space-y-6">
+        {/* Header & Tabs */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-border-divider">
           <div>
-            <h2 style={{ fontSize: '1.25rem', color: '#111827', margin: 0 }}>
-              إدارة وتوثيق المؤسسات الصحية (Hospital & CTS Verification)
+            <h2 className="text-lg sm:text-xl font-bold text-ink">
+              إدارة وتوثيق المؤسسات الصحية
             </h2>
-            <p style={{ color: '#6b7280', fontSize: '0.85rem', margin: '0.25rem 0 0 0' }}>
+            <p className="text-xs sm:text-sm text-ink-muted mt-0.5 leading-relaxed">
               مراجعة طلبات الانضمام واعتماد المستشفيات ومراكز حقن الدم في شبكة التبرع
             </p>
           </div>
 
-          {/* Filter Tabs */}
-          <div style={{ display: 'flex', gap: '0.5rem', backgroundColor: '#f3f4f6', padding: '0.25rem', borderRadius: '8px' }}>
-            <button
-              type="button"
-              onClick={() => setFilterVerified('pending')}
-              style={{
-                padding: '0.4rem 0.8rem',
-                borderRadius: '6px',
-                border: 'none',
-                fontSize: '0.85rem',
-                cursor: 'pointer',
-                fontWeight: filterVerified === 'pending' ? 600 : 400,
-                backgroundColor: filterVerified === 'pending' ? '#ffffff' : 'transparent',
-                color: filterVerified === 'pending' ? '#b45309' : '#4b5563',
-                boxShadow: filterVerified === 'pending' ? '0 1px 2px rgba(0,0,0,0.1)' : 'none',
-              }}
-            >
-              قيد الانتظار ({organizations.filter((o) => !o.isVerified).length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterVerified('verified')}
-              style={{
-                padding: '0.4rem 0.8rem',
-                borderRadius: '6px',
-                border: 'none',
-                fontSize: '0.85rem',
-                cursor: 'pointer',
-                fontWeight: filterVerified === 'verified' ? 600 : 400,
-                backgroundColor: filterVerified === 'verified' ? '#ffffff' : 'transparent',
-                color: filterVerified === 'verified' ? '#15803d' : '#4b5563',
-                boxShadow: filterVerified === 'verified' ? '0 1px 2px rgba(0,0,0,0.1)' : 'none',
-              }}
-            >
-              موثقة ({organizations.filter((o) => o.isVerified).length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterVerified('all')}
-              style={{
-                padding: '0.4rem 0.8rem',
-                borderRadius: '6px',
-                border: 'none',
-                fontSize: '0.85rem',
-                cursor: 'pointer',
-                fontWeight: filterVerified === 'all' ? 600 : 400,
-                backgroundColor: filterVerified === 'all' ? '#ffffff' : 'transparent',
-                color: filterVerified === 'all' ? '#111827' : '#4b5563',
-                boxShadow: filterVerified === 'all' ? '0 1px 2px rgba(0,0,0,0.1)' : 'none',
-              }}
-            >
-              الكل ({organizations.length})
-            </button>
-          </div>
-        </div>
-
-        {/* Organizations List */}
-        {isLoadingOrgs ? (
-          <p style={{ textAlign: 'center', color: '#6b7280', padding: '2rem 0' }}>جاري تحميل قائمة المؤسسات...</p>
-        ) : filteredOrganizations.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '2.5rem 1rem', backgroundColor: '#f9fafb', borderRadius: '8px', border: '1px dashed #d1d5db' }}>
-            <p style={{ color: '#6b7280', margin: 0 }}>
-              {filterVerified === 'pending'
-                ? 'لا توجد مؤسسات تنتظر التوثيق حالياً. جميع المؤسسات معتمدة.'
-                : 'لا توجد مؤسسات مطابقة لهذا التصنيف.'}
-            </p>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            {filteredOrganizations.map((org) => {
-              const isActionLoading = actionOrgId === org.id;
+          {/* Accessible Tablist */}
+          <div
+            ref={tabsListRef}
+            role="tablist"
+            aria-label="تصنيف المؤسسات الصحية"
+            className="inline-flex items-center p-1 rounded-xl bg-app border border-border-subtle self-start md:self-auto shrink-0"
+          >
+            {tabs.map((tab, idx) => {
+              const isSelected = activeTab === tab.key;
               return (
-                <div
-                  key={org.id}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '1rem',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '8px',
-                    backgroundColor: org.isVerified ? '#ffffff' : '#fffbeb',
-                    flexWrap: 'wrap',
-                    gap: '0.75rem',
-                  }}
+                <button
+                  key={tab.key}
+                  id={`tab-${tab.key}`}
+                  role="tab"
+                  type="button"
+                  aria-selected={isSelected}
+                  aria-controls={`panel-${tab.key}`}
+                  tabIndex={isSelected ? 0 : -1}
+                  onClick={() => setActiveTab(tab.key)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-1 select-none ${
+                    isSelected
+                      ? 'bg-surface text-ink shadow-sm'
+                      : 'text-ink-muted hover:text-ink hover:bg-surface-muted/60'
+                  }`}
                 >
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 'bold', color: org.type === 'CTS' ? '#991b1b' : '#0369a1' }}>
-                        {org.type === 'CTS' ? 'مركز' : 'مستشفى'}
-                      </span>
-                      <strong style={{ fontSize: '1rem', color: '#111827' }}>{org.name}</strong>
-                      <span
-                        style={{
-                          fontSize: '0.75rem',
-                          backgroundColor: org.type === 'CTS' ? '#fee2e2' : '#e0f2fe',
-                          color: org.type === 'CTS' ? '#991b1b' : '#0369a1',
-                          padding: '0.1rem 0.5rem',
-                          borderRadius: '9999px',
-                        }}
-                      >
-                        {org.type === 'CTS' ? 'مركز حقن دم (CTS)' : 'مستشفى (Hospital)'}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', gap: '1rem', fontSize: '0.8rem', color: '#4b5563', marginTop: '0.4rem', flexWrap: 'wrap' }}>
-                      <span>ولاية {org.wilayaCode} {org.wilaya?.nameAr ? `(${org.wilaya.nameAr})` : ''}</span>
-                      <span>الهاتف: {org.phone}</span>
-                      <span>الطاقم: {org._count?.users || 0}</span>
-                      <span>
-                        الحالة:{' '}
-                        <strong style={{ color: org.isVerified ? '#15803d' : '#b45309' }}>
-                          {org.isVerified ? 'معتمدة وموثقة' : 'قيد المراجعة'}
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => onToggleVerification(org.id, org.isVerified)}
-                      disabled={isActionLoading}
-                      style={{
-                        padding: '0.5rem 1rem',
-                        borderRadius: '6px',
-                        border: 'none',
-                        fontSize: '0.85rem',
-                        fontWeight: 600,
-                        cursor: isActionLoading ? 'wait' : 'pointer',
-                        backgroundColor: org.isVerified ? '#fee2e2' : '#15803d',
-                        color: org.isVerified ? '#b91c1c' : '#ffffff',
-                      }}
-                    >
-                      {isActionLoading
-                        ? 'جاري المعالجة...'
-                        : org.isVerified
-                        ? 'تعليق / إلغاء التوثيق'
-                        : 'اعتماد وتوثيق المؤسسة'}
-                    </button>
-                  </div>
-                </div>
+                  <span>{tab.label}</span>
+                  <span
+                    className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+                      isSelected
+                        ? tab.key === 'pending'
+                          ? 'bg-amber-100 text-amber-900'
+                          : tab.key === 'verified'
+                          ? 'bg-secondary-100 text-secondary-800'
+                          : 'bg-surface-muted text-ink'
+                        : 'bg-border-subtle/80 text-ink-muted'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
               );
             })}
           </div>
-        )}
-      </div>
+        </div>
+
+        {/* 4. Tabpanel Content */}
+        <div
+          role="tabpanel"
+          id={`panel-${activeTab}`}
+          aria-labelledby={`tab-${activeTab}`}
+          className="outline-none"
+        >
+          {/* A. Loading Skeleton State */}
+          {isLoadingOrgs ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse">
+              {[1, 2, 3, 4].map((i) => (
+                <div
+                  key={i}
+                  className="p-5 rounded-2xl bg-surface border border-border-subtle space-y-4 min-h-[190px]"
+                >
+                  <div className="flex justify-between items-center gap-2">
+                    <div className="h-5 bg-surface-muted rounded-lg w-1/4" />
+                    <div className="h-5 bg-surface-muted rounded-full w-1/5" />
+                  </div>
+                  <div className="h-6 bg-surface-muted rounded-lg w-3/4" />
+                  <div className="h-4 bg-surface-muted rounded w-1/2" />
+                  <div className="h-10 bg-surface-muted rounded-xl w-full mt-2" />
+                </div>
+              ))}
+            </div>
+          ) : filteredOrganizations.length === 0 ? (
+            /* B. Empty State */
+            <div className="p-10 text-center rounded-2xl bg-app border border-dashed border-border-subtle space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-surface text-ink-muted flex items-center justify-center mx-auto border border-border-subtle">
+                <Inbox className="w-6 h-6" />
+              </div>
+              <h3 className="text-sm font-bold text-ink">
+                {activeTab === 'pending'
+                  ? 'لا توجد طلبات مؤسسات بانتظار الاعتماد حالياً.'
+                  : activeTab === 'verified'
+                  ? 'لا توجد مؤسسات معتمدة حتى الآن.'
+                  : 'لا توجد مؤسسات صحية مسجلة في هذا القسم.'}
+              </h3>
+              <p className="text-xs text-ink-helper max-w-sm mx-auto leading-relaxed">
+                {activeTab === 'pending'
+                  ? 'جميع المستشفيات ومراكز حقن الدم المسجلة تم البت فيها وتوثيقها رسمياً.'
+                  : 'يمكنك متابعة وتوثيق المؤسسات بمجرد انضمامها للمنصة.'}
+              </p>
+              {onRefreshOrgs && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onRefreshOrgs}
+                  icon={<RotateCcw className="w-3.5 h-3.5" />}
+                  className="mt-2 text-xs"
+                >
+                  تحديث القائمة
+                </Button>
+              )}
+            </div>
+          ) : (
+            /* C. Organizations Grid (Clean white cards) */
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+              {filteredOrganizations.map((org) => {
+                const isActionLoading = actionOrgId === org.id;
+                const isCTS = org.type === 'CTS';
+                const wilayaName = org.wilaya?.nameAr || ALGERIA_WILAYAS[org.wilayaCode] || 'غير محددة';
+                const wilayaText = `${org.wilayaCode} - ${wilayaName}`;
+
+                return (
+                  <div
+                    key={org.id}
+                    className="p-5 sm:p-6 rounded-2xl bg-surface border border-border-subtle hover:border-border-muted shadow-card transition-all duration-200 flex flex-col justify-between gap-5"
+                  >
+                    {/* Top Row: Type & Verification Badges */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        {/* Type Badge */}
+                        <Badge
+                          variant={isCTS ? 'blood' : 'secondary'}
+                          size="sm"
+                          icon={
+                            isCTS ? (
+                              <Droplet className="w-3 h-3 text-white" />
+                            ) : (
+                              <Hospital className="w-3 h-3 text-secondary-700" />
+                            )
+                          }
+                        >
+                          {isCTS ? 'مركز حقن الدم' : 'مستشفى'}
+                        </Badge>
+
+                        {/* Status Badge (Text + Icon) */}
+                        {org.isVerified ? (
+                          <Badge
+                            variant="secondary"
+                            size="sm"
+                            icon={<CheckCircle2 className="w-3.5 h-3.5 text-secondary-700" />}
+                          >
+                            معتمدة وموثقة
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="warning"
+                            size="sm"
+                            icon={<Clock className="w-3.5 h-3.5 text-amber-800" />}
+                          >
+                            بانتظار الاعتماد
+                          </Badge>
+                        )}
+                      </div>
+
+                      {/* Organization Name */}
+                      <div>
+                        <h3 className="text-base sm:text-lg font-bold text-ink leading-snug tracking-tight">
+                          {org.name}
+                        </h3>
+                      </div>
+
+                      {/* Metadata Rows in Arabic */}
+                      <div className="space-y-2 pt-2 border-t border-border-divider text-xs text-ink-muted">
+                        {/* Wilaya */}
+                        <div className="flex items-center gap-2">
+                          <MapPin className="w-4 h-4 text-primary-600 shrink-0" />
+                          <span className="font-medium text-ink">الولاية:</span>
+                          <span className="font-semibold text-ink">{wilayaText}</span>
+                        </div>
+
+                        {/* Phone */}
+                        {org.phone && (
+                          <div className="flex items-center gap-2">
+                            <Phone className="w-4 h-4 text-secondary-700 shrink-0" />
+                            <span className="font-medium text-ink">الهاتف:</span>
+                            <span className="font-semibold text-ink">
+                              <bdi dir="ltr">{org.phone}</bdi>
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Staff count */}
+                        <div className="flex items-center gap-2">
+                          <Users className="w-4 h-4 text-ink-muted shrink-0" />
+                          <span className="font-medium text-ink">الطاقم الطبي المسجل:</span>
+                          <span className="font-bold text-ink">
+                            {org._count?.users ?? 0} أعضاء
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bottom Action Button (Triggers Accessible Modal) */}
+                    <div className="pt-3 border-t border-border-divider">
+                      {org.isVerified ? (
+                        <button
+                          type="button"
+                          onClick={(e) => openConfirmDialog(org, false, e.currentTarget)}
+                          disabled={isActionLoading}
+                          className="w-full min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-danger-200 text-danger-700 hover:bg-danger-50 transition-colors duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-500 focus-visible:ring-offset-1 disabled:opacity-60 disabled:cursor-wait"
+                        >
+                          {isActionLoading ? (
+                            <>
+                              <Loader2 className="w-4 h-4 text-danger-700 animate-spin" />
+                              <span>جارٍ المعالجة...</span>
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="w-4 h-4 text-danger-700" />
+                              <span>تعليق التوثيق</span>
+                            </>
+                          )}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => openConfirmDialog(org, true, e.currentTarget)}
+                          disabled={isActionLoading}
+                          className="w-full min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-secondary-700 hover:bg-secondary-800 text-white shadow-sm transition-colors duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-1 disabled:opacity-60 disabled:cursor-wait"
+                        >
+                          {isActionLoading ? (
+                            <>
+                              <Loader2 className="w-4 h-4 text-white animate-spin" />
+                              <span>جارٍ المعالجة...</span>
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 className="w-4 h-4 text-white" />
+                              <span>اعتماد المؤسسة وتفعيلها</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {/* 5. Accessible Confirmation Modal (Role dialog, Focus Trap, Escape key) */}
+      {confirmDialog.isOpen && confirmDialog.org && (
+        <div
+          role="presentation"
+          className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in-0 duration-150"
+          onClick={closeDialog}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-dialog-title"
+            aria-describedby="confirm-dialog-desc"
+            className="w-full max-w-md bg-surface border border-border-subtle rounded-2xl p-6 sm:p-7 shadow-elevated space-y-5 animate-in zoom-in-95 duration-150 text-start"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header Icon + Title */}
+            <div className="flex items-start gap-3">
+              <div
+                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
+                  confirmDialog.targetStatus
+                    ? 'bg-secondary-50 border-secondary-200 text-secondary-700'
+                    : 'bg-danger-50 border-danger-200 text-danger-700'
+                }`}
+              >
+                {confirmDialog.targetStatus ? (
+                  <ShieldCheck className="w-6 h-6" />
+                ) : (
+                  <AlertTriangle className="w-6 h-6" />
+                )}
+              </div>
+              <div className="space-y-1">
+                <h3 id="confirm-dialog-title" className="text-base sm:text-lg font-bold text-ink">
+                  {confirmDialog.targetStatus
+                    ? 'تأكيد اعتماد المؤسسة الصحية'
+                    : 'تأكيد تعليق توثيق المؤسسة'}
+                </h3>
+                <span className="text-xs text-ink-muted block font-semibold">
+                  {confirmDialog.org.name}
+                </span>
+              </div>
+            </div>
+
+            {/* Description & Impact Summary */}
+            <p id="confirm-dialog-desc" className="text-xs sm:text-sm text-ink-helper leading-relaxed">
+              {confirmDialog.targetStatus ? (
+                <>
+                  سيؤدي اعتماد المؤسسة إلى تفعيل حسابها رسميًا في شبكة الدم، وتهيئة سجلات مخزون أكياس الدم لكافة الفصائل، والسماح للمدير بإضافة الطاقم الطبي وطلب وحدات الدم الطارئة.
+                </>
+              ) : (
+                <>
+                  سيؤدي تعليق التوثيق إلى إيقاف صلاحيات المؤسسة في إنشاء طلبات الدم وإدارة المخزون مؤقتًا، مع الاحتفاظ الكامل بكافة بياناتها وسجلاتها في المنصة.
+                </>
+              )}
+            </p>
+
+            {/* Action Buttons */}
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-border-divider">
+              <button
+                ref={cancelButtonRef}
+                type="button"
+                onClick={closeDialog}
+                className="min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-surface border border-border-subtle hover:bg-surface-muted text-ink transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
+              >
+                إلغاء
+              </button>
+
+              <button
+                ref={confirmButtonRef}
+                type="button"
+                onClick={handleExecuteAction}
+                className={`min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white shadow-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${
+                  confirmDialog.targetStatus
+                    ? 'bg-secondary-700 hover:bg-secondary-800 focus-visible:ring-secondary-500'
+                    : 'bg-danger-600 hover:bg-danger-700 focus-visible:ring-danger-500'
+                }`}
+              >
+                {confirmDialog.targetStatus ? 'تأكيد الاعتماد' : 'تأكيد التعليق'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
