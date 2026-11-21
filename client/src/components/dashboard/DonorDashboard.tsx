@@ -15,13 +15,30 @@ import {
   X,
   Loader2,
   Sparkles,
+  Info,
 } from 'lucide-react';
 import type { DonorProfile, Wilaya } from '../../types/auth';
-import { Card, Badge, Alert, BloodTypeLabel, Button } from '../ui';
+import { Card, Badge, BloodTypeLabel, Button } from '../ui';
 import { apiFetch } from '../../lib/api';
 
 // TODO: قيمة افتراضية مبدئية، تُراجع مع الجهة الصحية المختصة أو المشرف الأكاديمي، ويجب أن يطبّقها الخادم عند قبول طلبات التبرع.
 export const DONOR_MIN_INTERVAL_DAYS = 90;
+
+/**
+ * دالة مساعدة لتطبيق قواعد العدد والمعدود بدقة في اللغة العربية لكل ذكر للأيام:
+ * 0: "أقل من يوم"
+ * 1: "يوم واحد"
+ * 2: "يومان"
+ * 3-10: "n أيام"
+ * 11+: "n يومًا"
+ */
+export function formatDays(n: number): string {
+  if (n <= 0) return 'أقل من يوم';
+  if (n === 1) return 'يوم واحد';
+  if (n === 2) return 'يومان';
+  if (n >= 3 && n <= 10) return `${n} أيام`;
+  return `${n} يومًا`;
+}
 
 interface DonorDashboardProps {
   donor: DonorProfile;
@@ -240,8 +257,8 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
     } else {
       // Case C: Less than 90 days
       daysRemaining = DONOR_MIN_INTERVAL_DAYS - daysPassed;
-      eligibilityTitle = `متبقٍ ${daysRemaining} يومًا على اكتمال الفاصل الزمني`;
-      eligibilityNote = `غير مؤهل مؤقتًا؛ مر ${daysPassed} يومًا من أصل ${DONOR_MIN_INTERVAL_DAYS} يومًا حسب سياسة المنصة.`;
+      eligibilityTitle = `متبقٍ ${formatDays(daysRemaining)} على اكتمال الفاصل الزمني`;
+      eligibilityNote = `المدة المنقضية: ${formatDays(daysPassed)} من أصل ${formatDays(DONOR_MIN_INTERVAL_DAYS)} حسب سياسة المنصة.`;
       badgeText = 'ضمن الفاصل الزمني';
       badgeVariant = 'warning';
       showProgressBar = true;
@@ -252,22 +269,42 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
     }
   }
 
-  // Determine feedback alert variant directly based on donor availability state
-  let statusAlertVariant: 'success' | 'info' | 'danger' = 'info';
-  if (statusMessage) {
-    if (statusMessage.includes('خطأ') || statusMessage.includes('فشل')) {
-      statusAlertVariant = 'danger';
-    } else if (donor.isAvailable) {
-      statusAlertVariant = 'success';
-    } else {
-      statusAlertVariant = 'info';
-    }
+  // Permanent availability banner state derived directly from donor.isAvailable
+  const isError = Boolean(
+    statusMessage && (statusMessage.includes('خطأ') || statusMessage.includes('فشل'))
+  );
+
+  let bannerVariant: 'success' | 'info' | 'danger' = 'info';
+  let bannerText = '';
+  let bannerRole: 'status' | 'alert' = 'status';
+  let BannerIcon = CheckCircle2;
+
+  if (isError) {
+    bannerVariant = 'danger';
+    bannerRole = 'alert';
+    BannerIcon = AlertTriangle;
+    bannerText = statusMessage || 'حدث خطأ أثناء تحديث حالة الجاهزية. يرجى إعادة المحاولة.';
+  } else if (isUpdating) {
+    bannerVariant = 'info';
+    bannerRole = 'status';
+    BannerIcon = Loader2;
+    bannerText = 'جارٍ حفظ التغيير...';
+  } else if (donor.isAvailable) {
+    bannerVariant = 'success';
+    bannerRole = 'status';
+    BannerIcon = CheckCircle2;
+    bannerText = 'جاهزيتك مفعّلة. ستصلك التنبيهات عند وجود حاجة مطابقة.';
+  } else {
+    bannerVariant = 'info';
+    bannerRole = 'status';
+    BannerIcon = Info;
+    bannerText = 'جاهزيتك موقوفة مؤقتًا. لن تصلك تنبيهات حتى تعيد تفعيلها.';
   }
 
   return (
     <div className="space-y-5">
-      {/* Bento Grid: 2 columns on desktop, 1 on mobile with natural content height */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-start">
+      {/* Bento Grid: 2 columns on desktop, 1 on mobile with stretched height for balance */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
         {/* ========================================================= */}
         {/* Card A: Blood Group Card (Solid Crimson)                  */}
         {/* ========================================================= */}
@@ -387,17 +424,29 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
               </div>
             </button>
 
-            {/* Status Feedback Alert */}
-            {statusMessage && (
-              <Alert
-                variant={statusAlertVariant}
-                role="status"
-                aria-live="polite"
-                className="text-xs mt-3"
-              >
-                {statusMessage}
-              </Alert>
-            )}
+            {/* Permanent Availability Status Banner (Derived directly from isAvailable) */}
+            <div
+              role={bannerRole}
+              aria-live={bannerRole === 'alert' ? 'assertive' : 'polite'}
+              className={`w-full min-h-[44px] flex items-center gap-2.5 p-3 rounded-xl border text-xs leading-relaxed font-medium transition-all duration-300 motion-reduce:transition-none mt-3 ${
+                bannerVariant === 'success'
+                  ? 'bg-success-50 border-success-200 text-success-800'
+                  : bannerVariant === 'danger'
+                  ? 'bg-danger-50 border-danger-200 text-danger-800'
+                  : 'bg-sky-50 border-sky-200 text-sky-800'
+              }`}
+            >
+              <BannerIcon
+                className={`w-4 h-4 shrink-0 ${
+                  bannerVariant === 'success'
+                    ? 'text-success-600'
+                    : bannerVariant === 'danger'
+                    ? 'text-danger-600'
+                    : 'text-sky-600'
+                } ${isUpdating ? 'animate-spin' : ''}`}
+              />
+              <span className="flex-1">{bannerText}</span>
+            </div>
           </div>
         </Card>
 
@@ -431,7 +480,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
               {showProgressBar && (
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs text-ink-muted font-medium">
-                    <span>اكتمال الفاصل الزمني ({DONOR_MIN_INTERVAL_DAYS} يومًا)</span>
+                    <span>اكتمال الفاصل الزمني ({formatDays(DONOR_MIN_INTERVAL_DAYS)})</span>
                     <span className="font-bold text-ink">{progressPercentage}%</span>
                   </div>
                   <div
@@ -443,7 +492,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
                     className="w-full h-2.5 bg-surface-muted rounded-full overflow-hidden border border-border-subtle"
                   >
                     <div
-                      className="h-full transition-all duration-500 rounded-full bg-amber-500"
+                      className="h-full transition-all duration-500 rounded-full bg-amber-700"
                       style={{ width: `${progressPercentage}%` }}
                     />
                   </div>
@@ -470,7 +519,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
           </div>
 
           <div className="pt-4 border-t border-border-divider text-xs text-ink-helper leading-relaxed">
-            حسب سياسة المنصة، يُشترط انقضاء {DONOR_MIN_INTERVAL_DAYS} يومًا بين كل تبرعين متتاليين.
+            حسب سياسة المنصة، يُشترط انقضاء {formatDays(DONOR_MIN_INTERVAL_DAYS)} بين كل تبرعين متتاليين.
           </div>
         </Card>
 
