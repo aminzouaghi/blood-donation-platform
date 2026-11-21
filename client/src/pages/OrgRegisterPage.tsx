@@ -22,6 +22,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { OrganizationType, Wilaya, AuthResponse } from '../types/auth';
 import { apiFetch } from '../lib/api';
+import { toArabicError } from '../lib/errors';
 import { Button, Input, Alert, Card, CardContent, PasswordRequirements } from '../components/ui';
 
 interface OrgTypeOption {
@@ -218,7 +219,7 @@ export const OrgRegisterPage: FC = () => {
       await refreshUser();
       navigate('/dashboard');
     } catch (err: any) {
-      setError(err.message || 'حدث خطأ أثناء تسجيل المؤسسة الصحية.');
+      setError(toArabicError(err, 'حدث خطأ أثناء تسجيل المؤسسة الصحية.'));
     } finally {
       setIsSubmitting(false);
     }

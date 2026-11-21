@@ -303,7 +303,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Bento Grid: 2 columns on desktop, 1 on mobile with stretched height for balance */}
+      {/* Row 1: Equal height (items-stretch) for Blood Group & Availability Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
         {/* ========================================================= */}
         {/* Card A: Blood Group Card (Solid Crimson)                  */}
@@ -409,8 +409,8 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
                 }`}
               >
                 <span
-                  className={`inline-flex items-center justify-center h-6 w-6 rounded-full bg-white shadow-md transition-all duration-200 ease-in-out ${
-                    donor.isAvailable ? 'me-6' : 'ms-0'
+                  className={`inline-flex items-center justify-center h-6 w-6 rounded-full bg-white shadow-md transform transition-transform duration-200 ease-in-out ${
+                    donor.isAvailable ? 'rtl:-translate-x-6 ltr:translate-x-6' : 'translate-x-0'
                   }`}
                 >
                   {isUpdating ? (
@@ -449,7 +449,10 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
             </div>
           </div>
         </Card>
+      </div>
 
+      {/* Row 2: Natural content height (items-start) for Time Eligibility & Profile Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-start">
         {/* ========================================================= */}
         {/* Card C: Time Eligibility Card                            */}
         {/* ========================================================= */}

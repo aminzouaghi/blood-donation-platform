@@ -19,6 +19,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { BloodType, Wilaya } from '../types/auth';
 import { apiFetch } from '../lib/api';
+import { toArabicError } from '../lib/errors';
 import { Button, Input, Alert, BloodTypePicker, Card, CardContent, PasswordRequirements } from '../components/ui';
 
 export const DonorRegisterPage: FC = () => {
@@ -156,7 +157,7 @@ export const DonorRegisterPage: FC = () => {
 
       navigate('/dashboard');
     } catch (err: any) {
-      setError(err.message || 'حدث خطأ أثناء تسجيل حساب المتبرع.');
+      setError(toArabicError(err, 'حدث خطأ أثناء تسجيل حساب المتبرع.'));
     } finally {
       setIsSubmitting(false);
     }

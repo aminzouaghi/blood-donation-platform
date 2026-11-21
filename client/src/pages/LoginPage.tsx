@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Input, Button, Alert } from '../components/ui';
+import { toArabicError } from '../lib/errors';
 
 export const LoginPage: FC = () => {
   const [email, setEmail] = useState('');
@@ -37,7 +38,7 @@ export const LoginPage: FC = () => {
       await login(email, password);
       navigate(from, { replace: true });
     } catch (err: any) {
-      setError(err.message || 'فشل تسجيل الدخول. تحقق من البريد أو كلمة المرور.');
+      setError(toArabicError(err, 'فشل تسجيل الدخول. تحقق من البريد أو كلمة المرور.'));
     } finally {
       setIsSubmitting(false);
     }

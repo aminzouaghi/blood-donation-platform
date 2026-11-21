@@ -1,3 +1,5 @@
+import { toArabicError } from './errors';
+
 const API_BASE = '/api';
 
 export class ApiError extends Error {
@@ -35,8 +37,9 @@ export async function apiFetch<T>(
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const errorMessage = data?.error || data?.message || 'An unexpected error occurred';
-    throw new ApiError(errorMessage, response.status, data?.details);
+    const rawError = data?.error || data?.message || 'An unexpected error occurred';
+    const translatedMessage = toArabicError(data || rawError);
+    throw new ApiError(translatedMessage, response.status, data?.details);
   }
 
   return data as T;

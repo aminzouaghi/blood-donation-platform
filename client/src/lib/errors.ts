@@ -1,0 +1,107 @@
+/**
+ * قاموس ترجمة رسائل أخطاء الخادم إلى نصوص عربية واضحة وموثوقة
+ * دون تغيير الخادم أو المساس بالمنطق الأصلي.
+ */
+
+const SERVER_ERROR_MAP: Record<string, string> = {
+  // 1. أخطاء التحقق ومخططات Zod
+  'Validation failed': 'بيانات غير صحيحة، يرجى مراجعة الحقول المطلوبة.',
+  'Latitude must be within Algerian territory': 'خط العرض يجب أن يكون ضمن النطاق الجغرافي للجزائر (بين 18 و 38).',
+  'Latitude must be within Algerian territory (18-38)': 'خط العرض يجب أن يكون ضمن النطاق الجغرافي للجزائر (بين 18 و 38).',
+  'Longitude must be within Algerian territory': 'خط الطول يجب أن يكون ضمن النطاق الجغرافي للجزائر (بين -9 و 12).',
+  'Longitude must be within Algerian territory (-9 to 12)': 'خط الطول يجب أن يكون ضمن النطاق الجغرافي للجزائر (بين -9 و 12).',
+  'Invalid email address': 'البريد الإلكتروني المدخل غير صالح.',
+  'Invalid manager email address': 'البريد الإلكتروني لمدير المؤسسة غير صالح.',
+  'Invalid staff email address': 'البريد الإلكتروني لعضو الطاقم الطبي غير صالح.',
+  'Password must be at least 8 characters': 'كلمة المرور يجب أن تكون 8 أحرف على الأقل.',
+  'Password must be at least 6 characters': 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.',
+  'Password must contain at least one letter': 'كلمة المرور يجب أن تحتوي على حرف واحد على الأقل.',
+  'Password must contain at least one number': 'كلمة المرور يجب أن تحتوي على رقم واحد على الأقل.',
+  'Invalid Algerian mobile number. Format: 05/06/07XXXXXXXX or +2135/6/7XXXXXXXX': 'رقم هاتف نقال جزائري غير صالح (مثال: 0550112233).',
+  'Invalid Algerian mobile number': 'رقم هاتف نقال جزائري غير صالح (مثال: 0550112233).',
+  'Invalid Algerian phone number. Format: 0XXXXXXXX or +213XXXXXXXX': 'رقم هاتف جزائري غير صالح (مثال: 031885000 أو 0550112233).',
+  'Wilaya code must be between 1 and 58': 'رمز الولاية يجب أن يكون بين 1 و 58.',
+  'Organization name must be at least 3 characters': 'اسم المؤسسة يجب أن يتكون من 3 أحرف على الأقل.',
+  'Organization type must be HOSPITAL or CTS': 'نوع المنشأة يجب أن يكون مستشفى أو مركز حقن دم.',
+  'Invalid blood type': 'فصيلة الدم المحددة غير صالحة.',
+  'isVerified boolean is required': 'حقل حالة التوثيق مطلوب.',
+
+  // 2. أخطاء المصادقة والحسابات
+  'Invalid email or password.': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+  'This email is already registered.': 'هذا البريد الإلكتروني مسجل مسبقًا في المنصة.',
+  'Authentication required.': 'جلسة الدخول منتهية أو يلزم تسجيل الدخول مجددًا.',
+  'Authentication required. Missing Bearer token.': 'جلسة الدخول منتهية، يرجى تسجيل الدخول مجددًا.',
+  'Invalid or expired token.': 'انتهت صلاحية جلسة الدخول، يرجى تسجيل الدخول مجددًا.',
+  'User profile not found.': 'تعذر العثور على ملف المستخدم.',
+  'Donor record not found.': 'تعذر العثور على سجل المتبرع في النظام.',
+
+  // 3. أخطاء الصلاحيات والوصول (RBAC)
+  'Forbidden: You do not have permission to access this resource.': 'ليس لديك الصلاحية للوصول إلى هذا الإجراء أو المورد.',
+  'Access restricted to organization members.': 'الوصول مقتصر على مسؤولي وأطقم المؤسسات الصحية المعتمدة.',
+  'Only donors can update their donor profile.': 'تعديل هذا الملف مقتصر على حسابات المتبرعين فقط.',
+  'Only organization managers can add staff members.': 'إضافة الطاقم الطبي مقتصرة على مدير المؤسسة فقط.',
+  'You are not authorized to view this organization’s staff.': 'غير مصرح لك بالاطلاع على طاقم هذه المؤسسة الصحية.',
+  'You are not authorized to update this organization.': 'غير مصرح لك بتعديل بيانات هذه المؤسسة الصحية.',
+  'User is not linked to any organization.': 'حسابك غير مرتبط بأي مؤسسة صحية معتمدة.',
+
+  // 4. أخطاء المؤسسات والمخزون
+  'Organization not found.': 'لم يتم العثور على المؤسسة الصحية المطلوبة.',
+  'This organization is pending verification and is not publicly accessible.': 'هذه المؤسسة قيد التدقيق الإداري وليست معتمدة للعموم بعد.',
+
+  // 5. حدود الطلبات والشبكة
+  'Too many requests from this IP, please try again after 15 minutes': 'تم تجاوز الحد المسموح به من الطلبات، يرجى الانتظار 15 دقيقة ثم المحاولة مجددًا.',
+  'Failed to fetch': 'تعذر الاتصال بالخادم، يرجى التحقق من اتصال الإنترنت.',
+  'NetworkError when attempting to fetch resource.': 'تعذر الاتصال بالخادم، يرجى التحقق من اتصال الإنترنت.',
+};
+
+/**
+ * دالة استخراج وترجمة رسالة الخطأ القادمة من الخادم أو الاستثناء
+ * تبحث أولاً في التفاصيل (Zod Details) إن وجدت، ثم في الرسالة العامة،
+ * وتعتمد على رسالة عربية احتياطية عامة عند عدم التطابق.
+ */
+export function toArabicError(
+  error: unknown,
+  fallbackMessage = 'حدث خطأ غير متوقع، يرجى إعادة المحاولة.'
+): string {
+  if (!error) return fallbackMessage;
+
+  // 1. إذا كان الكائن يحتوي على تفاصيل Zod مصفوفة
+  const errObj = error as any;
+  if (Array.isArray(errObj?.details) && errObj.details.length > 0) {
+    const firstDetail = errObj.details[0];
+    const detailMsg = firstDetail?.message;
+    if (typeof detailMsg === 'string' && SERVER_ERROR_MAP[detailMsg]) {
+      return SERVER_ERROR_MAP[detailMsg];
+    }
+  }
+
+  // 2. استخراج الرسالة النصية الأولية
+  let rawMsg = '';
+  if (typeof error === 'string') {
+    rawMsg = error.trim();
+  } else if (errObj?.error && typeof errObj.error === 'string') {
+    rawMsg = errObj.error.trim();
+  } else if (errObj?.message && typeof errObj.message === 'string') {
+    rawMsg = errObj.message.trim();
+  }
+
+  if (!rawMsg) return fallbackMessage;
+
+  // 3. مطابقة مباشرة من القاموس
+  if (SERVER_ERROR_MAP[rawMsg]) {
+    return SERVER_ERROR_MAP[rawMsg];
+  }
+
+  // 4. مطابقة الأنماط الديناميكية (Regex Patterns)
+  if (/Wilaya code \d+ is not valid in the system/i.test(rawMsg)) {
+    return 'رمز الولاية غير معتمد في النظام حاليًا.';
+  }
+
+  // 5. إذا كانت الرسالة بالفعل باللغة العربية، نعيدها كما هي
+  if (/[\u0600-\u06FF]/.test(rawMsg)) {
+    return rawMsg;
+  }
+
+  // 6. الاحتياطي العام
+  return fallbackMessage;
+}
