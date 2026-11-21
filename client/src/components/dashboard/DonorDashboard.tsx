@@ -15,7 +15,6 @@ import {
   X,
   Loader2,
   Sparkles,
-  Info,
 } from 'lucide-react';
 import type { DonorProfile, Wilaya } from '../../types/auth';
 import { Card, Badge, Alert, BloodTypeLabel, Button } from '../ui';
@@ -98,35 +97,35 @@ const ALGERIA_WILAYAS: Record<number, string> = {
 const BLOOD_INFO: Record<string, { note: string; summary: string }> = {
   O_NEG: {
     note: 'معطي عام لكافة الفصائل',
-    summary: 'فصيلة نادرة وحيوية تنقذ المصابين في حالات الطوارئ القصوى قبل إجراء فحوص التطابق.',
+    summary: 'فصيلة حيوية تسهم في إنقاذ المصابين في حالات الطوارئ قبل إجراء فحوص التطابق.',
   },
   O_POS: {
-    note: 'الفصيلة الأكثر شيوعاً وطلباً',
+    note: 'من أكثر الفصائل شيوعاً',
     summary: 'تغطي احتياجات شريحة واسعة من المرضى، ويُعتمد عليها أساسياً في بنوك الدم.',
   },
   A_POS: {
     note: 'متوافقة مع فصائل A+ و AB+',
-    summary: 'فصيلة مطلوبة تسهم بكفاءة في إمداد غرف العمليات ووحدات العناية المركزة.',
+    summary: 'فصيلة تسهم في إمداد غرف العمليات ووحدات الرعاية الطبية.',
   },
   A_NEG: {
     note: 'معطي لفصائل A و AB (موجب وسالب)',
-    summary: 'فصيلة مهمة يمكن نقلها لأصحاب الزمر السالبة والموجبة من نفس الفئة.',
+    summary: 'فصيلة يمكن نقلها لأصحاب الزمر السالبة والموجبة من نفس الفئة.',
   },
   B_POS: {
     note: 'متوافقة مع فصائل B+ و AB+',
-    summary: 'فصيلة أساسية لدعم المرضى وأصحاب الحالات الجراحية المزمنة والطارئة.',
+    summary: 'فصيلة تسهم في دعم المرضى وأصحاب الحالات الجراحية المختلفة.',
   },
   B_NEG: {
     note: 'معطي لفصائل B و AB (موجب وسالب)',
-    summary: 'فصيلة قليلة الانتشار تحظى بأولوية عالية عند حدوث نقص في المخزون.',
+    summary: 'فصيلة تحظى بأهمية عالية عند تنظيم مخزون بنوك الدم.',
   },
   AB_POS: {
     note: 'مستقبل عام من كافة الفصائل',
-    summary: 'تستقبل من جميع الزمر، وبلازما دم هذه الفصيلة معطية عامة لجميع المرضى.',
+    summary: 'تستقبل كريات الدم من جميع الزمر، وبلازما هذه الفصيلة معطية عامة.',
   },
   AB_NEG: {
-    note: 'أندر فصائل الدم على الإطلاق',
-    summary: 'فصيلة نادرة جداً تمثل صمام أمان حاسم للحالات الطارئة الخاصة.',
+    note: 'فصيلة نادرة',
+    summary: 'فصيلة قليلة الانتشار تمثل عنصر دعم مهم للحالات الخاصة.',
   },
 };
 
@@ -210,27 +209,46 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
   const wilayaDisplay = `${donor.wilayaCode} - ${wilayaName}`;
 
   // Medical recovery interval calculation (based on platform policy: DONOR_MIN_INTERVAL_DAYS = 90)
-  let isEligible = true;
-  let eligibilityTitle = 'مؤهل للتبرع فوراً';
-  let eligibilityNote = 'لا يوجد سجل تبرع سابق مسجل في حسابك؛ صحتك مؤهلة للمشاركة في التبرع.';
-  let daysPassed = DONOR_MIN_INTERVAL_DAYS;
+  let eligibilityTitle = '';
+  let eligibilityNote = '';
+  let badgeText = '';
+  let badgeVariant: 'success' | 'warning' = 'success';
+  let showProgressBar = false;
+  let daysPassed = 0;
   let daysRemaining = 0;
-  let progressPercentage = 100;
+  let progressPercentage = 0;
 
-  if (donor.lastDonationDate) {
+  if (!donor.lastDonationDate) {
+    // Case A: No previous donation
+    eligibilityTitle = 'لا يوجد ما يمنع التبرع من ناحية الفاصل الزمني';
+    eligibilityNote =
+      'لا يوجد تبرع سابق مسجل في حسابك. يحدد الفريق الطبي أهليتك الكاملة عند الفحص قبل التبرع.';
+    badgeText = 'الفاصل الزمني مكتمل';
+    badgeVariant = 'success';
+    showProgressBar = false;
+  } else {
     const lastDate = new Date(donor.lastDonationDate);
     daysPassed = Math.floor((Date.now() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
     if (daysPassed >= DONOR_MIN_INTERVAL_DAYS) {
-      isEligible = true;
-      eligibilityTitle = 'مؤهل للتبرع الآن';
-      eligibilityNote = `انقضت فترة الأمان (مر ${daysPassed} يوماً على آخر عملية تبرع).`;
-      progressPercentage = 100;
+      // Case B: 90 days or more
+      eligibilityTitle = 'الفاصل الزمني مكتمل';
+      eligibilityNote =
+        'انقضى الفاصل الزمني المحدد في سياسة المنصة منذ آخر تبرع. يحدد الفريق الطبي أهليتك الكاملة عند الفحص.';
+      badgeText = 'الفاصل الزمني مكتمل';
+      badgeVariant = 'success';
+      showProgressBar = false;
     } else {
-      isEligible = false;
+      // Case C: Less than 90 days
       daysRemaining = DONOR_MIN_INTERVAL_DAYS - daysPassed;
-      eligibilityTitle = `فترة راحة بيولوجية (متبقي ${daysRemaining} يوماً)`;
-      eligibilityNote = `غير مؤهل مؤقتاً؛ مر ${daysPassed} يوماً من أصل ${DONOR_MIN_INTERVAL_DAYS} يوماً حسب سياسة المنصة.`;
-      progressPercentage = Math.min(100, Math.max(0, Math.round((daysPassed / DONOR_MIN_INTERVAL_DAYS) * 100)));
+      eligibilityTitle = `متبقٍ ${daysRemaining} يومًا على اكتمال الفاصل الزمني`;
+      eligibilityNote = `غير مؤهل مؤقتًا؛ مر ${daysPassed} يومًا من أصل ${DONOR_MIN_INTERVAL_DAYS} يومًا حسب سياسة المنصة.`;
+      badgeText = 'ضمن الفاصل الزمني';
+      badgeVariant = 'warning';
+      showProgressBar = true;
+      progressPercentage = Math.min(
+        100,
+        Math.max(0, Math.round((daysPassed / DONOR_MIN_INTERVAL_DAYS) * 100))
+      );
     }
   }
 
@@ -381,13 +399,6 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
               </Alert>
             )}
           </div>
-
-          <div className="pt-3 border-t border-border-divider text-xs text-ink-helper flex items-start gap-1.5">
-            <Info className="w-4 h-4 shrink-0 text-secondary-700 mt-0.5" />
-            <span>
-              يمكنك إيقاف الجاهزية في أي وقت عند السفر أو المرض أو عدم القدرة المؤقتة على التبرع.
-            </span>
-          </div>
         </Card>
 
         {/* ========================================================= */}
@@ -401,8 +412,8 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
                 <h3 className="text-base font-bold text-ink">الأهلية الزمنية للتبرع</h3>
               </div>
 
-              <Badge variant={isEligible ? 'success' : 'warning'} size="md">
-                {isEligible ? 'مؤهل حالياً' : 'فترة أمان'}
+              <Badge variant={badgeVariant} size="md">
+                {badgeText}
               </Badge>
             </div>
 
@@ -416,32 +427,28 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
                 </p>
               </div>
 
-              {/* Progress Bar (Accessible with secondary-700 when complete) */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs text-ink-muted font-medium">
-                  <span>اكتمال فترة الأمان ({DONOR_MIN_INTERVAL_DAYS} يوماً)</span>
-                  <span className="font-bold text-ink">{progressPercentage}%</span>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-valuenow={progressPercentage}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label="اكتمال فترة الأمان للتبرع"
-                  className="w-full h-2.5 bg-surface-muted rounded-full overflow-hidden border border-border-subtle"
-                >
+              {/* Progress Bar (Only shown when within interval: Case C) */}
+              {showProgressBar && (
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs text-ink-muted font-medium">
+                    <span>اكتمال الفاصل الزمني ({DONOR_MIN_INTERVAL_DAYS} يومًا)</span>
+                    <span className="font-bold text-ink">{progressPercentage}%</span>
+                  </div>
                   <div
-                    className={`h-full transition-all duration-500 rounded-full ${
-                      progressPercentage === 100
-                        ? 'bg-secondary-700'
-                        : isEligible
-                        ? 'bg-success-600'
-                        : 'bg-amber-500'
-                    }`}
-                    style={{ width: `${progressPercentage}%` }}
-                  />
+                    role="progressbar"
+                    aria-valuenow={progressPercentage}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label="اكتمال فترة الأمان للتبرع"
+                    className="w-full h-2.5 bg-surface-muted rounded-full overflow-hidden border border-border-subtle"
+                  >
+                    <div
+                      className="h-full transition-all duration-500 rounded-full bg-amber-500"
+                      style={{ width: `${progressPercentage}%` }}
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Last Donation Date Record */}
               <div className="p-3 rounded-xl bg-app border border-border-subtle flex items-center justify-between gap-2 text-xs">

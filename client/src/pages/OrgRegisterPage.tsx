@@ -49,11 +49,11 @@ const ORG_TYPE_OPTIONS: OrgTypeOption[] = [
 export const OrgRegisterPage: FC = () => {
   const [name, setName] = useState('');
   const [type, setType] = useState<OrganizationType>('HOSPITAL');
-  const [wilayaCode, setWilayaCode] = useState<number>(25);
+  const [wilayaCode, setWilayaCode] = useState<number | ''>('');
   const [wilayas, setWilayas] = useState<Wilaya[]>([]);
-  const [phone, setPhone] = useState('031885000');
-  const [lat, setLat] = useState<number>(36.3622);
-  const [lng, setLng] = useState<number>(6.621);
+  const [phone, setPhone] = useState('');
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
 
   // Manager credentials
   const [managerEmail, setManagerEmail] = useState('');
@@ -78,7 +78,6 @@ export const OrgRegisterPage: FC = () => {
       .then((res) => {
         if (res.wilayas && res.wilayas.length > 0) {
           setWilayas(res.wilayas);
-          setWilayaCode(res.wilayas[0].code);
         }
       })
       .catch((err) => {
@@ -95,7 +94,7 @@ export const OrgRegisterPage: FC = () => {
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
       setGeoState('error');
-      setGeoMessage('خاصية تحديد الموقع غير مدعومة في متصفحك. يرجى إدخال الإحداثيات يدوياً أو ترك القيم الافتراضية.');
+      setGeoMessage('خاصية تحديد الموقع غير مدعومة في متصفحك. يرجى إدخال الإحداثيات يدوياً عبر القسم أدناه.');
       setIsManualCoordsOpen(true);
       return;
     }
@@ -112,11 +111,11 @@ export const OrgRegisterPage: FC = () => {
       },
       (err) => {
         setGeoState('error');
-        let msg = 'تعذر الوصول للإحداثيات التلقائية؛ يرجى إدخالها يدويًا أو ترك القيم الافتراضية.';
+        let msg = 'تعذر الوصول للإحداثيات التلقائية؛ يرجى إدخالها يدويًا عبر قسم "إدخال الإحداثيات يدوياً" أدناه.';
         if (err.code === err.PERMISSION_DENIED) {
           msg = 'تم رفض إذن الوصول للموقع. يمكنك السماح به من المتصفح أو فتح قسم "إدخال الإحداثيات يدويًا" أدناه.';
         } else if (err.code === err.TIMEOUT) {
-          msg = 'استغرق تحديد الموقع وقتاً طويلاً. تم ضبط الإحداثيات الافتراضية.';
+          msg = 'استغرق تحديد الموقع وقتاً طويلاً. يرجى إعادة المحاولة أو إدخال الإحداثيات يدوياً.';
         }
         setGeoMessage(msg);
         setIsManualCoordsOpen(true);
@@ -150,18 +149,39 @@ export const OrgRegisterPage: FC = () => {
     e.preventDefault();
     setError(null);
 
-    // Validate coordinates range and ensure full precision numbers
-    const parsedLat = typeof lat === 'number' ? lat : Number(String(lat).replace(',', '.'));
-    const parsedLng = typeof lng === 'number' ? lng : Number(String(lng).replace(',', '.'));
+    if (!name.trim() || name.trim().length < 3) {
+      setError('اسم المؤسسة يجب أن يكون 3 أحرف على الأقل.');
+      return;
+    }
 
-    if (isNaN(parsedLat) || parsedLat < -90 || parsedLat > 90) {
-      setError('خط العرض يجب أن يكون رقماً عشرياً بين -90 و 90.');
+    if (!wilayaCode || Number(wilayaCode) === 0) {
+      setError('يرجى اختيار الولاية من القائمة.');
+      return;
+    }
+
+    if (!phone.trim()) {
+      setError('يرجى إدخال رقم الهاتف الإداري للمؤسسة.');
+      return;
+    }
+
+    // Coordinates are required by the system
+    if (lat === null || lng === null || isNaN(Number(lat)) || isNaN(Number(lng))) {
+      setError('الموقع الجغرافي إلزامي لتحديد مسافة تنسيق الإمداد؛ يرجى الضغط على "استخدم موقع المؤسسة الحالي" أو إدخال الإحداثيات يدوياً.');
       setIsManualCoordsOpen(true);
       return;
     }
 
-    if (isNaN(parsedLng) || parsedLng < -180 || parsedLng > 180) {
-      setError('خط الطول يجب أن يكون رقماً عشرياً بين -180 و 180.');
+    const parsedLat = Number(lat);
+    const parsedLng = Number(lng);
+
+    if (parsedLat < 18 || parsedLat > 38) {
+      setError('خط العرض يجب أن يكون ضمن النطاق الجغرافي للجزائر (بين 18 و 38).');
+      setIsManualCoordsOpen(true);
+      return;
+    }
+
+    if (parsedLng < -9 || parsedLng > 12) {
+      setError('خط الطول يجب أن يكون ضمن النطاق الجغرافي للجزائر (بين -9 و 12).');
       setIsManualCoordsOpen(true);
       return;
     }
@@ -182,13 +202,13 @@ export const OrgRegisterPage: FC = () => {
       const res = await apiFetch<AuthResponse>('/organizations/register', {
         method: 'POST',
         body: JSON.stringify({
-          name,
+          name: name.trim(),
           type,
           wilayaCode: Number(wilayaCode),
           lat: parsedLat,
           lng: parsedLng,
-          phone,
-          managerEmail,
+          phone: phone.trim(),
+          managerEmail: managerEmail.trim(),
           managerPassword,
         }),
       });
@@ -343,9 +363,10 @@ export const OrgRegisterPage: FC = () => {
                       id="org-wilaya"
                       required
                       value={wilayaCode}
-                      onChange={(e) => setWilayaCode(Number(e.target.value))}
+                      onChange={(e) => setWilayaCode(e.target.value === '' ? '' : Number(e.target.value))}
                       className="w-full min-h-[44px] ps-10 pe-10 py-2.5 text-sm rounded-xl bg-surface text-ink border border-border-subtle focus:border-secondary-700 focus:ring-2 focus:ring-secondary-500/20 outline-none transition-all duration-150 appearance-none cursor-pointer"
                     >
+                      <option value="">اختر الولاية</option>
                       {wilayas.map((w) => (
                         <option key={w.code} value={w.code}>
                           {w.code} - {w.nameAr}
@@ -408,7 +429,7 @@ export const OrgRegisterPage: FC = () => {
                 </div>
 
                 {/* Geolocation feedback message */}
-                {geoState === 'success' ? (
+                {geoState === 'success' && lat !== null && lng !== null ? (
                   <div className="flex items-start gap-2 p-2.5 rounded-xl text-xs font-medium bg-success-50 text-success-800 border border-success-200">
                     <CheckCircle2 className="w-4 h-4 text-success-600 shrink-0 mt-0.5" />
                     <span className="leading-relaxed">
@@ -460,10 +481,10 @@ export const OrgRegisterPage: FC = () => {
                           step="any"
                           min={-90}
                           max={90}
-                          value={lat}
+                          value={lat ?? ''}
                           onChange={(e) => {
-                            const val = parseFloat(e.target.value.replace(',', '.'));
-                            setLat(isNaN(val) ? 0 : val);
+                            const val = e.target.value === '' ? null : parseFloat(e.target.value.replace(',', '.'));
+                            setLat(val === null || isNaN(val) ? null : val);
                           }}
                           placeholder="36.3622"
                           className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-surface text-ink border border-border-subtle focus:border-secondary-700 focus:ring-2 focus:ring-secondary-500/20 outline-none"
@@ -480,10 +501,10 @@ export const OrgRegisterPage: FC = () => {
                           step="any"
                           min={-180}
                           max={180}
-                          value={lng}
+                          value={lng ?? ''}
                           onChange={(e) => {
-                            const val = parseFloat(e.target.value.replace(',', '.'));
-                            setLng(isNaN(val) ? 0 : val);
+                            const val = e.target.value === '' ? null : parseFloat(e.target.value.replace(',', '.'));
+                            setLng(val === null || isNaN(val) ? null : val);
                           }}
                           placeholder="6.6210"
                           className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-surface text-ink border border-border-subtle focus:border-secondary-700 focus:ring-2 focus:ring-secondary-500/20 outline-none"

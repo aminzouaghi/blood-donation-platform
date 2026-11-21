@@ -26,11 +26,11 @@ export const DonorRegisterPage: FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [bloodType, setBloodType] = useState<BloodType>('O_POS');
-  const [wilayaCode, setWilayaCode] = useState<number>(25);
+  const [wilayaCode, setWilayaCode] = useState<number | ''>('');
   const [wilayas, setWilayas] = useState<Wilaya[]>([]);
-  const [phone, setPhone] = useState('0550123456');
-  const [lat, setLat] = useState<number>(36.365);
-  const [lng, setLng] = useState<number>(6.6147);
+  const [phone, setPhone] = useState('');
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
 
   // Geolocation state
   const [geoState, setGeoState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -49,7 +49,6 @@ export const DonorRegisterPage: FC = () => {
       .then((res) => {
         if (res.wilayas && res.wilayas.length > 0) {
           setWilayas(res.wilayas);
-          setWilayaCode(res.wilayas[0].code);
         }
       })
       .catch((err) => {
@@ -83,11 +82,11 @@ export const DonorRegisterPage: FC = () => {
       },
       (err) => {
         setGeoState('error');
-        let msg = 'تعذر الوصول للإحداثيات التلقائية؛ تم ضبط الإحداثيات الافتراضية لقسنطينة.';
+        let msg = 'تعذر الوصول للإحداثيات التلقائية؛ يرجى فتح قسم "إدخال الإحداثيات يدوياً" أدناه وإدخالها.';
         if (err.code === err.PERMISSION_DENIED) {
           msg = 'تم رفض إذن الوصول للموقع. يمكنك السماح به من شريط العنوان أو استخدام قسم "إدخال الإحداثيات يدوياً" أدناه.';
         } else if (err.code === err.TIMEOUT) {
-          msg = 'استغرق تحديد الموقع وقتاً طويلاً. تم ضبط الإحداثيات الافتراضية للولاية.';
+          msg = 'استغرق تحديد الموقع وقتاً طويلاً. يرجى إعادة المحاولة أو إدخال الإحداثيات يدوياً.';
         }
         setGeoMessage(msg);
         setIsManualCoordsOpen(true);
@@ -105,18 +104,34 @@ export const DonorRegisterPage: FC = () => {
     e.preventDefault();
     setError(null);
 
-    // Validate coordinates range and ensure full precision numbers
-    const parsedLat = typeof lat === 'number' ? lat : Number(String(lat).replace(',', '.'));
-    const parsedLng = typeof lng === 'number' ? lng : Number(String(lng).replace(',', '.'));
+    if (!wilayaCode || Number(wilayaCode) === 0) {
+      setError('يرجى اختيار الولاية من القائمة.');
+      return;
+    }
 
-    if (isNaN(parsedLat) || parsedLat < -90 || parsedLat > 90) {
-      setError('خط العرض الجغرافي يجب أن يكون رقماً عشرياً بين -90 و 90.');
+    if (!phone.trim()) {
+      setError('يرجى إدخال رقم الهاتف النقال.');
+      return;
+    }
+
+    // Coordinates are required by the system to locate nearest emergency requests
+    if (lat === null || lng === null || isNaN(Number(lat)) || isNaN(Number(lng))) {
+      setError('الموقع الجغرافي إلزامي لتحديد نطاق الإشعارات؛ يرجى الضغط على "استخدم موقعي الحالي" أو إدخال الإحداثيات يدوياً.');
       setIsManualCoordsOpen(true);
       return;
     }
 
-    if (isNaN(parsedLng) || parsedLng < -180 || parsedLng > 180) {
-      setError('خط الطول الجغرافي يجب أن يكون رقماً عشرياً بين -180 و 180.');
+    const parsedLat = Number(lat);
+    const parsedLng = Number(lng);
+
+    if (parsedLat < 18 || parsedLat > 38) {
+      setError('خط العرض يجب أن يكون ضمن النطاق الجغرافي للجزائر (بين 18 و 38).');
+      setIsManualCoordsOpen(true);
+      return;
+    }
+
+    if (parsedLng < -9 || parsedLng > 12) {
+      setError('خط الطول يجب أن يكون ضمن النطاق الجغرافي للجزائر (بين -9 و 12).');
       setIsManualCoordsOpen(true);
       return;
     }
@@ -285,9 +300,10 @@ export const DonorRegisterPage: FC = () => {
                       id="donor-wilaya"
                       required
                       value={wilayaCode}
-                      onChange={(e) => setWilayaCode(Number(e.target.value))}
+                      onChange={(e) => setWilayaCode(e.target.value === '' ? '' : Number(e.target.value))}
                       className="w-full min-h-[44px] ps-10 pe-10 py-2.5 text-sm rounded-xl bg-surface text-ink border border-border-subtle focus:border-primary-600 focus:ring-2 focus:ring-primary-500/20 outline-none transition-all duration-150 appearance-none cursor-pointer"
                     >
+                      <option value="">اختر الولاية</option>
                       {wilayas.map((w) => (
                         <option key={w.code} value={w.code}>
                           {w.code} - {w.nameAr}
@@ -328,7 +344,7 @@ export const DonorRegisterPage: FC = () => {
                 </div>
 
                 {/* Geolocation feedback message */}
-                {geoState === 'success' ? (
+                {geoState === 'success' && lat !== null && lng !== null ? (
                   <div className="flex items-start gap-2 p-2.5 rounded-xl text-xs font-medium bg-success-50 text-success-800 border border-success-200">
                     <CheckCircle2 className="w-4 h-4 text-success-600 shrink-0 mt-0.5" />
                     <span className="leading-relaxed">
@@ -380,10 +396,10 @@ export const DonorRegisterPage: FC = () => {
                           step="any"
                           min={-90}
                           max={90}
-                          value={lat}
+                          value={lat ?? ''}
                           onChange={(e) => {
-                            const val = parseFloat(e.target.value.replace(',', '.'));
-                            setLat(isNaN(val) ? 0 : val);
+                            const val = e.target.value === '' ? null : parseFloat(e.target.value.replace(',', '.'));
+                            setLat(val === null || isNaN(val) ? null : val);
                           }}
                           placeholder="36.3650"
                           className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-surface text-ink border border-border-subtle focus:border-primary-600 focus:ring-2 focus:ring-primary-500/20 outline-none"
@@ -400,10 +416,10 @@ export const DonorRegisterPage: FC = () => {
                           step="any"
                           min={-180}
                           max={180}
-                          value={lng}
+                          value={lng ?? ''}
                           onChange={(e) => {
-                            const val = parseFloat(e.target.value.replace(',', '.'));
-                            setLng(isNaN(val) ? 0 : val);
+                            const val = e.target.value === '' ? null : parseFloat(e.target.value.replace(',', '.'));
+                            setLng(val === null || isNaN(val) ? null : val);
                           }}
                           placeholder="6.6147"
                           className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-surface text-ink border border-border-subtle focus:border-primary-600 focus:ring-2 focus:ring-primary-500/20 outline-none"
