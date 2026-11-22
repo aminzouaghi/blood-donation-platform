@@ -14,9 +14,11 @@ import {
   Loader2,
   Inbox,
   RotateCcw,
+  Calendar,
 } from 'lucide-react';
 import type { OrganizationDetail } from '../../types/auth';
 import { Card, Badge, Button } from '../ui';
+import { formatStaffCount, formatDate } from '../../lib/formatters';
 
 interface SuperAdminDashboardProps {
   organizations: OrganizationDetail[];
@@ -104,6 +106,9 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
   onToggleVerification,
   onRefreshOrgs,
 }) => {
+  // Track organizations suspended during this session to reflect the "معلّقة" state
+  const [suspendedOrgIds, setSuspendedOrgIds] = useState<Set<string>>(new Set());
+
   // Statistics derived directly from existing organizations list
   const totalCount = organizations.length;
   const verifiedCount = organizations.filter((o) => o.isVerified).length;
@@ -125,9 +130,9 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
   const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
   const tabsListRef = useRef<HTMLDivElement>(null);
 
-  // Tabs definition with counts
+  // Tabs definition with unified terminology
   const tabs: { key: TabKey; label: string; count: number }[] = [
-    { key: 'pending', label: 'قيد الانتظار', count: pendingCount },
+    { key: 'pending', label: 'قيد التدقيق', count: pendingCount },
     { key: 'verified', label: 'موثقة', count: verifiedCount },
     { key: 'all', label: 'الكل', count: totalCount },
   ];
@@ -195,9 +200,22 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
 
   const handleExecuteAction = async () => {
     if (!confirmDialog.org) return;
-    const { org } = confirmDialog;
+    const { org, targetStatus } = confirmDialog;
     closeDialog();
     await onToggleVerification(org.id, org.isVerified);
+
+    // Update suspended set depending on action outcome
+    setSuspendedOrgIds((prev) => {
+      const next = new Set(prev);
+      if (!targetStatus) {
+        // Was verified, now suspended
+        next.add(org.id);
+      } else {
+        // Was unverified/suspended, now verified
+        next.delete(org.id);
+      }
+      return next;
+    });
   };
 
   // Keyboard navigation for tablist (RTL arrow keys)
@@ -230,7 +248,7 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* 1. Statistics Cards (Derived directly from list) */}
+      {/* 1. Statistics Cards (Accurate counts and strictly grounded descriptions) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Total Organizations */}
         <Card className="p-5 bg-surface border-border-subtle shadow-card flex items-center justify-between gap-4">
@@ -249,11 +267,11 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
         {/* Verified Organizations */}
         <Card className="p-5 bg-surface border-border-subtle shadow-card flex items-center justify-between gap-4">
           <div className="space-y-1">
-            <span className="text-xs text-ink-muted font-medium block">مؤسسات معتمدة</span>
+            <span className="text-xs text-ink-muted font-medium block">مؤسسات موثقة</span>
             <span className="text-2xl sm:text-3xl font-extrabold text-secondary-700 block tracking-tight">
               {verifiedCount}
             </span>
-            <span className="text-[11px] text-ink-helper block">مفعلة وتدير المخزون والطلبات</span>
+            <span className="text-[11px] text-ink-helper block">مؤسسات موثقة على المنصة</span>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-secondary-50 text-secondary-700 flex items-center justify-center shrink-0 border border-secondary-200">
             <CheckCircle2 className="w-6 h-6" />
@@ -263,11 +281,11 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
         {/* Pending Verification */}
         <Card className="p-5 bg-surface border-border-subtle shadow-card flex items-center justify-between gap-4">
           <div className="space-y-1">
-            <span className="text-xs text-ink-muted font-medium block">بانتظار الاعتماد</span>
+            <span className="text-xs text-ink-muted font-medium block">قيد التدقيق</span>
             <span className="text-2xl sm:text-3xl font-extrabold text-amber-800 block tracking-tight">
               {pendingCount}
             </span>
-            <span className="text-[11px] text-ink-helper block">طلبات تسجيل جديدة قيد التدقيق</span>
+            <span className="text-[11px] text-ink-helper block">طلبات تسجيل جديدة بانتظار المراجعة</span>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-800 flex items-center justify-center shrink-0 border border-amber-200">
             <Clock className="w-6 h-6" />
@@ -387,15 +405,15 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
               </div>
               <h3 className="text-sm font-bold text-ink">
                 {activeTab === 'pending'
-                  ? 'لا توجد طلبات مؤسسات بانتظار الاعتماد حالياً.'
+                  ? 'لا توجد طلبات مؤسسات قيد التدقيق حالياً.'
                   : activeTab === 'verified'
-                  ? 'لا توجد مؤسسات معتمدة حتى الآن.'
+                  ? 'لا توجد مؤسسات موثقة حتى الآن.'
                   : 'لا توجد مؤسسات صحية مسجلة في هذا القسم.'}
               </h3>
               <p className="text-xs text-ink-helper max-w-sm mx-auto leading-relaxed">
                 {activeTab === 'pending'
-                  ? 'جميع المستشفيات ومراكز حقن الدم المسجلة تم البت فيها وتوثيقها رسمياً.'
-                  : 'يمكنك متابعة وتوثيق المؤسسات بمجرد انضمامها للمنصة.'}
+                  ? 'جميع طلبات تسجيل المؤسسات تمت مراجعتها والبت فيها.'
+                  : 'يمكنك توثيق المؤسسات بمجرد مراجعة طلبات انضمامها.'}
               </p>
               {onRefreshOrgs && (
                 <Button
@@ -416,6 +434,7 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
               {filteredOrganizations.map((org) => {
                 const isActionLoading = actionOrgId === org.id;
                 const isCTS = org.type === 'CTS';
+                const isSuspendedInSession = !org.isVerified && suspendedOrgIds.has(org.id);
                 const wilayaName = org.wilaya?.nameAr || ALGERIA_WILAYAS[org.wilayaCode] || 'غير محددة';
                 const wilayaText = `${org.wilayaCode} - ${wilayaName}`;
 
@@ -427,45 +446,57 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                     {/* Top Row: Type & Verification Badges */}
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        {/* Type Badge */}
-                        <Badge
-                          variant={isCTS ? 'blood' : 'secondary'}
-                          size="sm"
-                          icon={
-                            isCTS ? (
-                              <Droplet className="w-3 h-3 text-white" />
-                            ) : (
-                              <Hospital className="w-3 h-3 text-secondary-700" />
-                            )
-                          }
-                        >
-                          {isCTS ? 'مركز حقن الدم' : 'مستشفى'}
-                        </Badge>
+                        {/* Type Badge: Soft secondary for hospital, soft primary for CTS (no solid red) */}
+                        {isCTS ? (
+                          <span className="inline-flex items-center justify-center select-none whitespace-nowrap text-xs px-2.5 py-1 rounded-full gap-1.5 bg-primary-50 text-primary-700 border border-primary-200 font-semibold">
+                            <Droplet className="w-3.5 h-3.5 text-primary-700" />
+                            <span>مركز حقن الدم</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center justify-center select-none whitespace-nowrap text-xs px-2.5 py-1 rounded-full gap-1.5 bg-secondary-50 text-secondary-700 border border-secondary-200 font-semibold">
+                            <Hospital className="w-3.5 h-3.5 text-secondary-700" />
+                            <span>مستشفى</span>
+                          </span>
+                        )}
 
-                        {/* Status Badge (Text + Icon) */}
+                        {/* Status Badge (Unified terminology: موثقة / معلّقة / قيد التدقيق) */}
                         {org.isVerified ? (
                           <Badge
                             variant="secondary"
                             size="sm"
+                            className="bg-secondary-50 text-secondary-700 border border-secondary-200 font-semibold"
                             icon={<CheckCircle2 className="w-3.5 h-3.5 text-secondary-700" />}
                           >
-                            معتمدة وموثقة
+                            موثقة
+                          </Badge>
+                        ) : isSuspendedInSession ? (
+                          <Badge
+                            variant="danger"
+                            size="sm"
+                            className="bg-danger-50 text-danger-700 border border-danger-200 font-semibold"
+                            icon={<XCircle className="w-3.5 h-3.5 text-danger-700" />}
+                          >
+                            معلّقة
                           </Badge>
                         ) : (
                           <Badge
                             variant="warning"
                             size="sm"
+                            className="bg-amber-50 text-amber-800 border border-amber-200 font-semibold"
                             icon={<Clock className="w-3.5 h-3.5 text-amber-800" />}
                           >
-                            بانتظار الاعتماد
+                            قيد التدقيق
                           </Badge>
                         )}
                       </div>
 
-                      {/* Organization Name */}
+                      {/* Organization Name: Protected with bdi dir="auto" and line clamping for Latin/mixed names */}
                       <div>
-                        <h3 className="text-base sm:text-lg font-bold text-ink leading-snug tracking-tight">
-                          {org.name}
+                        <h3
+                          className="text-base sm:text-lg font-bold text-ink leading-snug tracking-tight line-clamp-2 text-balance"
+                          title={org.name}
+                        >
+                          <bdi dir="auto">{org.name}</bdi>
                         </h3>
                       </div>
 
@@ -489,12 +520,23 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                           </div>
                         )}
 
-                        {/* Staff count */}
+                        {/* Registration Date (createdAt) */}
+                        {org.createdAt && (
+                          <div className="flex items-center gap-2">
+                            <Calendar className="w-4 h-4 text-ink-muted shrink-0" />
+                            <span className="font-medium text-ink">تاريخ التسجيل:</span>
+                            <span className="font-semibold text-ink">
+                              {formatDate(org.createdAt)}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Staff count with grammatically sound Arabic formatter */}
                         <div className="flex items-center gap-2">
                           <Users className="w-4 h-4 text-ink-muted shrink-0" />
                           <span className="font-medium text-ink">الطاقم الطبي المسجل:</span>
                           <span className="font-bold text-ink">
-                            {org._count?.users ?? 0} أعضاء
+                            {formatStaffCount(org._count?.users ?? 0)}
                           </span>
                         </div>
                       </div>
@@ -536,7 +578,7 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                           ) : (
                             <>
                               <CheckCircle2 className="w-4 h-4 text-white" />
-                              <span>اعتماد المؤسسة وتفعيلها</span>
+                              <span>اعتماد المؤسسة</span>
                             </>
                           )}
                         </button>
@@ -586,9 +628,12 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                     ? 'تأكيد اعتماد المؤسسة الصحية'
                     : 'تأكيد تعليق توثيق المؤسسة'}
                 </h3>
-                <span className="text-xs text-ink-muted block font-semibold">
-                  {confirmDialog.org.name}
-                </span>
+                <div
+                  className="text-xs text-ink-muted font-semibold line-clamp-2 text-balance"
+                  title={confirmDialog.org.name}
+                >
+                  <bdi dir="auto">{confirmDialog.org.name}</bdi>
+                </div>
               </div>
             </div>
 
@@ -596,11 +641,11 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
             <p id="confirm-dialog-desc" className="text-xs sm:text-sm text-ink-helper leading-relaxed">
               {confirmDialog.targetStatus ? (
                 <>
-                  سيؤدي اعتماد المؤسسة إلى تفعيل حسابها رسميًا في شبكة الدم، وتهيئة سجلات مخزون أكياس الدم لكافة الفصائل، والسماح للمدير بإضافة الطاقم الطبي وطلب وحدات الدم الطارئة.
+                  سيؤدي اعتماد المؤسسة إلى توثيقها رسميًا في شبكة الدم، وتهيئة سجلات مخزون الفصائل، وتفعيل حسابها.
                 </>
               ) : (
                 <>
-                  سيؤدي تعليق التوثيق إلى إيقاف صلاحيات المؤسسة في إنشاء طلبات الدم وإدارة المخزون مؤقتًا، مع الاحتفاظ الكامل بكافة بياناتها وسجلاتها في المنصة.
+                  سيؤدي تعليق التوثيق إلى إيقاف حالة الاعتماد للمؤسسة مؤقتًا وتحويلها إلى حالة معلّقة، مع الاحتفاظ الكامل بسجلاتها وبياناتها في المنصة.
                 </>
               )}
             </p>

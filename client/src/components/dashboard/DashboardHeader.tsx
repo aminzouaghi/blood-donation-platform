@@ -11,7 +11,7 @@ const ROLE_INFO: Record<
   Role,
   {
     label: string;
-    variant: 'primary' | 'secondary' | 'info' | 'danger';
+    variant: 'primary' | 'secondary' | 'info' | 'danger' | 'warning';
     subtitle: string;
     icon: typeof UserIcon;
   }
@@ -24,7 +24,7 @@ const ROLE_INFO: Record<
   },
   SUPER_ADMIN: {
     label: 'مشرف عام',
-    variant: 'danger',
+    variant: 'warning',
     subtitle: 'إدارة وتوثيق المؤسسات الصحية ومتابعة شبكة التبرع الوطنية',
     icon: Shield,
   },

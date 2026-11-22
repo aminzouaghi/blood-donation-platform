@@ -20,25 +20,12 @@ import {
 import type { DonorProfile, Wilaya } from '../../types/auth';
 import { Card, Badge, BloodTypeLabel, Button } from '../ui';
 import { apiFetch } from '../../lib/api';
+import { formatDays } from '../../lib/formatters';
 
 // TODO: قيمة افتراضية مبدئية، تُراجع مع الجهة الصحية المختصة أو المشرف الأكاديمي، ويجب أن يطبّقها الخادم عند قبول طلبات التبرع.
 export const DONOR_MIN_INTERVAL_DAYS = 90;
 
-/**
- * دالة مساعدة لتطبيق قواعد العدد والمعدود بدقة في اللغة العربية لكل ذكر للأيام:
- * 0: "أقل من يوم"
- * 1: "يوم واحد"
- * 2: "يومان"
- * 3-10: "n أيام"
- * 11+: "n يومًا"
- */
-export function formatDays(n: number): string {
-  if (n <= 0) return 'أقل من يوم';
-  if (n === 1) return 'يوم واحد';
-  if (n === 2) return 'يومان';
-  if (n >= 3 && n <= 10) return `${n} أيام`;
-  return `${n} يومًا`;
-}
+export { formatDays };
 
 interface DonorDashboardProps {
   donor: DonorProfile;
