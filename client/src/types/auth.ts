@@ -29,6 +29,8 @@ export interface OrganizationProfile {
   wilayaCode: number;
   phone?: string;
   isVerified: boolean;
+  archivedAt?: string | null;
+  archiveReason?: string | null;
 }
 
 export interface User {
@@ -63,6 +65,7 @@ export interface OrganizationDetail extends OrganizationProfile {
   lat: number;
   lng: number;
   createdAt: string;
+  managerEmail?: string | null;
   wilaya?: Wilaya;
   _count?: {
     users: number;

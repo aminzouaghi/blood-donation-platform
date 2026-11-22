@@ -10,6 +10,7 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
     | 'danger'
     | 'info'
     | 'outline'
+    | 'neutral'
     | 'blood';
   size?: 'sm' | 'md' | 'lg';
   dot?: boolean;
@@ -62,6 +63,10 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
       outline: {
         container: 'bg-surface text-ink-muted border border-border-subtle font-medium',
         dotColor: 'bg-ink-helper',
+      },
+      neutral: {
+        container: 'bg-slate-100 text-slate-700 border border-slate-200 font-semibold',
+        dotColor: 'bg-slate-400',
       },
     };
 

@@ -11,32 +11,32 @@ const ROLE_INFO: Record<
   Role,
   {
     label: string;
-    variant: 'primary' | 'secondary' | 'info' | 'danger' | 'warning';
+    variant: 'neutral';
     subtitle: string;
     icon: typeof UserIcon;
   }
 > = {
   DONOR: {
     label: 'متبرع',
-    variant: 'primary',
+    variant: 'neutral',
     subtitle: 'شكرًا لانضمامك، جاهزيتك للتبرع قد تنقذ حياة في حالات الطوارئ',
     icon: Droplet,
   },
   SUPER_ADMIN: {
     label: 'مشرف عام',
-    variant: 'warning',
+    variant: 'neutral',
     subtitle: 'إدارة وتوثيق المؤسسات الصحية ومتابعة شبكة التبرع الوطنية',
     icon: Shield,
   },
   ORG_MANAGER: {
     label: 'مدير مؤسسة',
-    variant: 'secondary',
+    variant: 'neutral',
     subtitle: 'إدارة شؤون المنشأة الصحية والطاقم الطبي وتنسيق الإمداد',
     icon: Building2,
   },
   ORG_STAFF: {
     label: 'طاقم طبي',
-    variant: 'info',
+    variant: 'neutral',
     subtitle: 'متابعة نداءات الدم وإدارة مخزون الفصائل في المنشأة',
     icon: Stethoscope,
   },

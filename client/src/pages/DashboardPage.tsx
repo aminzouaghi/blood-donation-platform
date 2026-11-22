@@ -13,6 +13,7 @@ export const DashboardPage: FC = () => {
 
   // Super Admin state: Organizations management
   const [organizations, setOrganizations] = useState<OrganizationDetail[]>([]);
+  const [archivedOrganizations, setArchivedOrganizations] = useState<OrganizationDetail[]>([]);
   const [isLoadingOrgs, setIsLoadingOrgs] = useState(false);
   const [actionOrgId, setActionOrgId] = useState<string | null>(null);
 
@@ -31,19 +32,21 @@ export const DashboardPage: FC = () => {
   const isOrgStaff = user?.role === 'ORG_STAFF' && !!user?.organization;
   const isOrgMember = isOrgManager || isOrgStaff;
 
-  // 1. Super Admin: Load organizations
-  const loadOrganizations = () => {
+  // 1. Super Admin: Load organizations (both active and archived)
+  const loadOrganizations = async () => {
     setIsLoadingOrgs(true);
-    apiFetch<{ organizations: OrganizationDetail[] }>('/organizations')
-      .then((res) => {
-        setOrganizations(res.organizations || []);
-      })
-      .catch((err) => {
-        console.error('Failed to load organizations:', err);
-      })
-      .finally(() => {
-        setIsLoadingOrgs(false);
-      });
+    try {
+      const [activeRes, archivedRes] = await Promise.all([
+        apiFetch<{ organizations: OrganizationDetail[] }>('/organizations'),
+        apiFetch<{ organizations: OrganizationDetail[] }>('/organizations?status=archived'),
+      ]);
+      setOrganizations(activeRes.organizations || []);
+      setArchivedOrganizations(archivedRes.organizations || []);
+    } catch (err) {
+      console.error('Failed to load organizations:', err);
+    } finally {
+      setIsLoadingOrgs(false);
+    }
   };
 
   useEffect(() => {
@@ -109,6 +112,51 @@ export const DashboardPage: FC = () => {
       );
     } catch (err: any) {
       setStatusMessage(err.message || 'حدث خطأ أثناء تعديل حالة التوثيق.');
+    } finally {
+      setActionOrgId(null);
+    }
+  };
+
+  // Super Admin: Archive organization (reject / soft delete)
+  const handleArchiveOrganization = async (orgId: string, reason?: string) => {
+    setActionOrgId(orgId);
+    setStatusMessage(null);
+    try {
+      const res = await apiFetch<{ organization: OrganizationDetail; message: string }>(
+        `/organizations/${orgId}/archive`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ reason }),
+        }
+      );
+
+      setOrganizations((prev) => prev.filter((o) => o.id !== orgId));
+      setArchivedOrganizations((prev) => [res.organization, ...prev.filter((o) => o.id !== orgId)]);
+      setStatusMessage(res.message || 'تمت أرشفة المؤسسة بنجاح.');
+    } catch (err: any) {
+      throw err;
+    } finally {
+      setActionOrgId(null);
+    }
+  };
+
+  // Super Admin: Restore archived organization
+  const handleRestoreOrganization = async (orgId: string) => {
+    setActionOrgId(orgId);
+    setStatusMessage(null);
+    try {
+      const res = await apiFetch<{ organization: OrganizationDetail; message: string }>(
+        `/organizations/${orgId}/restore`,
+        {
+          method: 'PATCH',
+        }
+      );
+
+      setArchivedOrganizations((prev) => prev.filter((o) => o.id !== orgId));
+      setOrganizations((prev) => [res.organization, ...prev.filter((o) => o.id !== orgId)]);
+      setStatusMessage(res.message || 'تمت استعادة المؤسسة بنجاح.');
+    } catch (err: any) {
+      throw err;
     } finally {
       setActionOrgId(null);
     }
@@ -184,10 +232,13 @@ export const DashboardPage: FC = () => {
       {isSuperAdmin && (
         <SuperAdminDashboard
           organizations={organizations}
+          archivedOrganizations={archivedOrganizations}
           isLoadingOrgs={isLoadingOrgs}
           actionOrgId={actionOrgId}
           statusMessage={statusMessage}
           onToggleVerification={handleToggleVerification}
+          onArchiveOrganization={handleArchiveOrganization}
+          onRestoreOrganization={handleRestoreOrganization}
           onRefreshOrgs={loadOrganizations}
         />
       )}

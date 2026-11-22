@@ -40,18 +40,8 @@ export const Navbar: FC = () => {
     }
   };
 
-  const getBadgeVariant = (role: string): 'warning' | 'secondary' | 'primary-soft' | 'info' => {
-    switch (role) {
-      case 'SUPER_ADMIN':
-        return 'warning';
-      case 'ORG_MANAGER':
-      case 'ORG_STAFF':
-        return 'secondary';
-      case 'DONOR':
-        return 'primary-soft';
-      default:
-        return 'info';
-    }
+  const getBadgeVariant = (_role: string): 'neutral' => {
+    return 'neutral';
   };
 
   const isCurrent = (path: string) => location.pathname === path;
