@@ -1,11 +1,12 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import { BloodType, Role } from '@prisma/client';
+import { BloodType, Role, RequestStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { signToken } from '../lib/jwt.js';
 import {
   RegisterOrganizationInput,
   VerifyOrganizationInput,
+  ArchiveOrganizationInput,
   CreateStaffInput,
   UpdateOrganizationInput,
 } from '../schemas/organization.schemas.js';
@@ -129,19 +130,28 @@ export const registerOrganization = async (req: Request, res: Response): Promise
 };
 
 /**
- * List organizations (with verification & geography filters)
+ * List organizations (with verification, archive & geography filters)
  */
 export const getOrganizations = async (req: Request, res: Response): Promise<void> => {
   const isSuperAdmin = req.user?.role === Role.SUPER_ADMIN;
-  const { verified, type, wilaya } = req.query;
+  const { verified, type, wilaya, status } = req.query;
 
   const whereClause: any = {};
 
-  // Non-super_admin users can only view verified organizations
+  // Non-super_admin users can only view verified and non-archived organizations
   if (!isSuperAdmin) {
     whereClause.isVerified = true;
-  } else if (verified !== undefined) {
-    whereClause.isVerified = verified === 'true';
+    whereClause.archivedAt = null;
+  } else {
+    if (status === 'archived') {
+      whereClause.archivedAt = { not: null };
+    } else {
+      // Default for super_admin: exclude archived unless explicitly requested
+      whereClause.archivedAt = null;
+      if (verified !== undefined) {
+        whereClause.isVerified = verified === 'true';
+      }
+    }
   }
 
   if (type) {
@@ -168,11 +178,31 @@ export const getOrganizations = async (req: Request, res: Response): Promise<voi
           bloodRequests: true,
         },
       },
+      ...(isSuperAdmin
+        ? {
+            users: {
+              where: { role: Role.ORG_MANAGER },
+              select: { email: true },
+              take: 1,
+            },
+          }
+        : {}),
     },
     orderBy: [{ isVerified: 'asc' }, { createdAt: 'desc' }],
   });
 
-  res.json({ organizations });
+  const formatted = organizations.map((org: any) => {
+    const { users, ...rest } = org;
+    if (isSuperAdmin) {
+      return {
+        ...rest,
+        managerEmail: users?.[0]?.email || null,
+      };
+    }
+    return rest;
+  });
+
+  res.json({ organizations: formatted });
 };
 
 /**
@@ -199,11 +229,17 @@ export const getOrganizationById = async (req: Request, res: Response): Promise<
     return;
   }
 
+  const isSuperAdmin = req.user?.role === Role.SUPER_ADMIN;
+  const isOwnMember = req.user?.organizationId === org.id;
+
+  // Non-super_admins cannot view archived orgs under any circumstances
+  if (org.archivedAt && !isSuperAdmin) {
+    res.status(403).json({ error: 'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.' });
+    return;
+  }
+
   // Non-super_admins cannot view unverified orgs unless they are staff/manager of it
-  const isAuthorized =
-    org.isVerified ||
-    req.user?.role === Role.SUPER_ADMIN ||
-    req.user?.organizationId === org.id;
+  const isAuthorized = org.isVerified || isSuperAdmin || isOwnMember;
 
   if (!isAuthorized) {
     res.status(403).json({ error: 'This organization is pending verification and is not publicly accessible.' });
@@ -274,6 +310,149 @@ export const verifyOrganization = async (req: Request, res: Response): Promise<v
     message: isVerified
       ? 'Organization successfully verified and activated.'
       : 'Organization verification revoked.',
+    organization: updatedOrg,
+  });
+};
+
+/**
+ * Super Admin: Archive organization (reject / soft-delete)
+ */
+export const archiveOrganization = async (req: Request, res: Response): Promise<void> => {
+  const { id } = req.params;
+  const { reason } = req.body as ArchiveOrganizationInput;
+
+  const currentOrg = await prisma.organization.findUnique({
+    where: { id },
+  });
+
+  if (!currentOrg) {
+    res.status(404).json({ error: 'Organization not found.' });
+    return;
+  }
+
+  // Idempotent: If already archived, return existing state without duplicate audit log
+  if (currentOrg.archivedAt) {
+    res.json({
+      message: 'المؤسسة مؤرشفة بالفعل.',
+      organization: currentOrg,
+    });
+    return;
+  }
+
+  // Check active blood requests: If any OPEN requests exist, reject with 409
+  const activeRequestsCount = await prisma.bloodRequest.count({
+    where: {
+      organizationId: id,
+      status: RequestStatus.OPEN,
+    },
+  });
+
+  if (activeRequestsCount > 0) {
+    res.status(409).json({
+      error: `لا يمكن أرشفة المؤسسة لوجود ${activeRequestsCount} طلب دم نشط حالياً. يرجى معالجة الطلبات أو إلغاؤها أولاً.`,
+      activeRequestsCount,
+    });
+    return;
+  }
+
+  const updatedOrg = await prisma.$transaction(async (tx) => {
+    const org = await tx.organization.update({
+      where: { id },
+      data: {
+        isVerified: false,
+        archivedAt: new Date(),
+        archiveReason: reason?.trim() || null,
+      },
+    });
+
+    // Record audit log
+    await tx.auditLog.create({
+      data: {
+        actorUserId: req.user!.userId,
+        entityName: 'organization',
+        entityId: id,
+        action: 'ORG_ARCHIVED',
+        oldValues: {
+          isVerified: currentOrg.isVerified,
+          archivedAt: currentOrg.archivedAt,
+          archiveReason: currentOrg.archiveReason,
+        },
+        newValues: {
+          isVerified: false,
+          archivedAt: org.archivedAt,
+          archiveReason: org.archiveReason,
+        },
+      },
+    });
+
+    return org;
+  });
+
+  res.json({
+    message: 'تمت أرشفة المؤسسة بنجاح.',
+    organization: updatedOrg,
+  });
+};
+
+/**
+ * Super Admin: Restore archived organization
+ */
+export const restoreOrganization = async (req: Request, res: Response): Promise<void> => {
+  const { id } = req.params;
+
+  const currentOrg = await prisma.organization.findUnique({
+    where: { id },
+  });
+
+  if (!currentOrg) {
+    res.status(404).json({ error: 'Organization not found.' });
+    return;
+  }
+
+  // Idempotent: If not archived, return current state without duplicate audit log
+  if (!currentOrg.archivedAt) {
+    res.json({
+      message: 'المؤسسة غير مؤرشفة بالفعل.',
+      organization: currentOrg,
+    });
+    return;
+  }
+
+  const updatedOrg = await prisma.$transaction(async (tx) => {
+    const org = await tx.organization.update({
+      where: { id },
+      data: {
+        isVerified: false,
+        archivedAt: null,
+        archiveReason: null,
+      },
+    });
+
+    // Record audit log
+    await tx.auditLog.create({
+      data: {
+        actorUserId: req.user!.userId,
+        entityName: 'organization',
+        entityId: id,
+        action: 'ORG_RESTORED',
+        oldValues: {
+          isVerified: currentOrg.isVerified,
+          archivedAt: currentOrg.archivedAt,
+          archiveReason: currentOrg.archiveReason,
+        },
+        newValues: {
+          isVerified: false,
+          archivedAt: null,
+          archiveReason: null,
+        },
+      },
+    });
+
+    return org;
+  });
+
+  res.json({
+    message: 'تمت استعادة المؤسسة بنجاح وهي الآن قيد التدقيق وبانتظار التوثيق.',
     organization: updatedOrg,
   });
 };

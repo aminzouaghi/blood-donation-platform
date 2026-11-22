@@ -5,6 +5,8 @@ import {
   getOrganizations,
   getOrganizationById,
   verifyOrganization,
+  archiveOrganization,
+  restoreOrganization,
   getOrganizationStaff,
   createStaffMember,
   updateOrganization,
@@ -19,6 +21,7 @@ import { rateLimiter } from '../middleware/rateLimiter.js';
 import {
   registerOrganizationSchema,
   verifyOrganizationSchema,
+  archiveOrganizationSchema,
   createStaffSchema,
   updateOrganizationSchema,
 } from '../schemas/organization.schemas.js';
@@ -46,6 +49,23 @@ router.patch(
   requireRole(Role.SUPER_ADMIN),
   validateBody(verifyOrganizationSchema),
   verifyOrganization
+);
+
+// 4b. Super Admin: Archive organization (soft delete / reject)
+router.patch(
+  '/:id/archive',
+  authenticateToken,
+  requireRole(Role.SUPER_ADMIN),
+  validateBody(archiveOrganizationSchema),
+  archiveOrganization
+);
+
+// 4c. Super Admin: Restore archived organization
+router.patch(
+  '/:id/restore',
+  authenticateToken,
+  requireRole(Role.SUPER_ADMIN),
+  restoreOrganization
 );
 
 // 5. Staff management: List staff of an organization

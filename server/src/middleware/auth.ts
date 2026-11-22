@@ -1,15 +1,16 @@
 import { Request, Response, NextFunction } from 'express';
 import { Role } from '@prisma/client';
 import { verifyToken } from '../lib/jwt.js';
+import { prisma } from '../lib/prisma.js';
 
 /**
  * Middleware: Verify Bearer JWT token in Authorization header
  */
-export const authenticateToken = (
+export const authenticateToken = async (
   req: Request,
   res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.startsWith('Bearer ')
     ? authHeader.split(' ')[1]
@@ -23,6 +24,25 @@ export const authenticateToken = (
   try {
     const payload = verifyToken(token);
     req.user = payload;
+
+    // Check if organization member belongs to an archived organization
+    if (
+      (payload.role === Role.ORG_MANAGER || payload.role === Role.ORG_STAFF) &&
+      payload.organizationId
+    ) {
+      const org = await prisma.organization.findUnique({
+        where: { id: payload.organizationId },
+        select: { archivedAt: true },
+      });
+
+      if (org?.archivedAt) {
+        res.status(403).json({
+          error: 'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
+        });
+        return;
+      }
+    }
+
     next();
   } catch {
     res.status(401).json({ error: 'Invalid or expired token.' });
@@ -32,11 +52,11 @@ export const authenticateToken = (
 /**
  * Middleware: Optionally extract token if present, but do not reject if absent
  */
-export const optionalAuthenticateToken = (
+export const optionalAuthenticateToken = async (
   req: Request,
   _res: Response,
   next: NextFunction
-): void => {
+): Promise<void> => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.startsWith('Bearer ')
     ? authHeader.split(' ')[1]
@@ -44,7 +64,22 @@ export const optionalAuthenticateToken = (
 
   if (token) {
     try {
-      req.user = verifyToken(token);
+      const payload = verifyToken(token);
+      req.user = payload;
+
+      if (
+        (payload.role === Role.ORG_MANAGER || payload.role === Role.ORG_STAFF) &&
+        payload.organizationId
+      ) {
+        const org = await prisma.organization.findUnique({
+          where: { id: payload.organizationId },
+          select: { archivedAt: true },
+        });
+
+        if (org?.archivedAt) {
+          req.user = undefined;
+        }
+      }
     } catch {
       // Ignore invalid token in optional auth
     }

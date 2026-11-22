@@ -35,6 +35,14 @@ export const verifyOrganizationSchema = z.object({
   isVerified: z.boolean({ required_error: 'isVerified boolean is required' }),
 });
 
+export const archiveOrganizationSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .max(300, { message: 'سبب الأرشفة يجب ألا يتجاوز 300 حرف' })
+    .optional(),
+});
+
 export const createStaffSchema = z.object({
   email: z.string().trim().email({ message: 'Invalid staff email address' }),
   password: z
@@ -54,5 +62,6 @@ export const updateOrganizationSchema = z.object({
 
 export type RegisterOrganizationInput = z.infer<typeof registerOrganizationSchema>;
 export type VerifyOrganizationInput = z.infer<typeof verifyOrganizationSchema>;
+export type ArchiveOrganizationInput = z.infer<typeof archiveOrganizationSchema>;
 export type CreateStaffInput = z.infer<typeof createStaffSchema>;
 export type UpdateOrganizationInput = z.infer<typeof updateOrganizationSchema>;
