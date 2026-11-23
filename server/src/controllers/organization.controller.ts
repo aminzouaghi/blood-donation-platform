@@ -234,7 +234,10 @@ export const getOrganizationById = async (req: Request, res: Response): Promise<
 
   // Non-super_admins cannot view archived orgs under any circumstances
   if (org.archivedAt && !isSuperAdmin) {
-    res.status(403).json({ error: 'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.' });
+    res.status(403).json({
+      code: 'ORG_ARCHIVED',
+      message: 'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
+    });
     return;
   }
 

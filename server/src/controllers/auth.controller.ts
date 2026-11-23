@@ -139,7 +139,8 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     user.organization?.archivedAt
   ) {
     res.status(403).json({
-      error: 'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
+      code: 'ORG_ARCHIVED',
+      message: 'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
     });
     return;
   }
@@ -214,7 +215,8 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
     user.organization?.archivedAt
   ) {
     res.status(403).json({
-      error: 'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
+      code: 'ORG_ARCHIVED',
+      message: 'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
     });
     return;
   }

@@ -37,7 +37,8 @@ export const authenticateToken = async (
 
       if (org?.archivedAt) {
         res.status(403).json({
-          error: 'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
+          code: 'ORG_ARCHIVED',
+          message: 'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
         });
         return;
       }
