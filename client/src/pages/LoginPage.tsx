@@ -1,4 +1,4 @@
-import { useState, type FC, type FormEvent } from 'react';
+import { useState, useEffect, type FC, type FormEvent } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   Droplet,
@@ -28,6 +28,15 @@ export const LoginPage: FC = () => {
   const location = useLocation();
 
   const from = (location.state as any)?.from?.pathname || '/dashboard';
+
+  // Check for redirected archived organization alert
+  useEffect(() => {
+    const archivedAlert = sessionStorage.getItem('blood_network_archived_alert');
+    if (archivedAlert) {
+      sessionStorage.removeItem('blood_network_archived_alert');
+      setError(archivedAlert);
+    }
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

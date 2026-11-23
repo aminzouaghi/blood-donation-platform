@@ -122,6 +122,7 @@ export const DashboardPage: FC = () => {
     setActionOrgId(orgId);
     setStatusMessage(null);
     try {
+      const targetOrg = organizations.find((o) => o.id === orgId);
       const res = await apiFetch<{ organization: OrganizationDetail; message: string }>(
         `/organizations/${orgId}/archive`,
         {
@@ -131,7 +132,14 @@ export const DashboardPage: FC = () => {
       );
 
       setOrganizations((prev) => prev.filter((o) => o.id !== orgId));
-      setArchivedOrganizations((prev) => [res.organization, ...prev.filter((o) => o.id !== orgId)]);
+      setArchivedOrganizations((prev) => [
+        {
+          ...res.organization,
+          _count: targetOrg?._count || res.organization._count,
+          wilaya: targetOrg?.wilaya || res.organization.wilaya,
+        },
+        ...prev.filter((o) => o.id !== orgId),
+      ]);
       setStatusMessage(res.message || 'تمت أرشفة المؤسسة بنجاح.');
     } catch (err: any) {
       throw err;
@@ -145,6 +153,7 @@ export const DashboardPage: FC = () => {
     setActionOrgId(orgId);
     setStatusMessage(null);
     try {
+      const targetOrg = archivedOrganizations.find((o) => o.id === orgId);
       const res = await apiFetch<{ organization: OrganizationDetail; message: string }>(
         `/organizations/${orgId}/restore`,
         {
@@ -153,7 +162,14 @@ export const DashboardPage: FC = () => {
       );
 
       setArchivedOrganizations((prev) => prev.filter((o) => o.id !== orgId));
-      setOrganizations((prev) => [res.organization, ...prev.filter((o) => o.id !== orgId)]);
+      setOrganizations((prev) => [
+        {
+          ...res.organization,
+          _count: targetOrg?._count || res.organization._count,
+          wilaya: targetOrg?.wilaya || res.organization.wilaya,
+        },
+        ...prev.filter((o) => o.id !== orgId),
+      ]);
       setStatusMessage(res.message || 'تمت استعادة المؤسسة بنجاح.');
     } catch (err: any) {
       throw err;

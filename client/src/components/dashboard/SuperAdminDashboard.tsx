@@ -353,46 +353,46 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
   return (
     <div className="space-y-6">
       {/* 1. Statistics Cards (Accurate counts of unarchived institutions) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         {/* Total Organizations */}
-        <Card className="p-5 bg-surface border-border-subtle shadow-card flex items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="text-xs text-ink-muted font-medium block">إجمالي المؤسسات</span>
-            <span className="text-2xl sm:text-3xl font-extrabold text-ink block tracking-tight">
+        <Card className="p-2.5 sm:p-5 bg-surface border-border-subtle shadow-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4">
+          <div className="space-y-0.5 sm:space-y-1">
+            <span className="text-[11px] sm:text-xs text-ink-muted font-medium block truncate">إجمالي المؤسسات</span>
+            <span className="text-lg sm:text-2xl lg:text-3xl font-extrabold text-ink block tracking-tight">
               {totalCount}
             </span>
-            <span className="text-[11px] text-ink-helper block">مستشفيات ومراكز حقن الدم النشطة</span>
+            <span className="text-[10px] sm:text-[11px] text-ink-helper hidden sm:block">مستشفيات ومراكز نشطة</span>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-surface-muted text-ink-muted flex items-center justify-center shrink-0 border border-border-subtle">
-            <Building2 className="w-6 h-6" />
+          <div className="hidden sm:flex w-10 h-10 lg:w-12 lg:h-12 rounded-2xl bg-surface-muted text-ink-muted items-center justify-center shrink-0 border border-border-subtle">
+            <Building2 className="w-5 h-5 lg:w-6 lg:h-6" />
           </div>
         </Card>
 
         {/* Verified Organizations */}
-        <Card className="p-5 bg-surface border-border-subtle shadow-card flex items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="text-xs text-ink-muted font-medium block">مؤسسات موثقة</span>
-            <span className="text-2xl sm:text-3xl font-extrabold text-secondary-700 block tracking-tight">
+        <Card className="p-2.5 sm:p-5 bg-surface border-border-subtle shadow-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4">
+          <div className="space-y-0.5 sm:space-y-1">
+            <span className="text-[11px] sm:text-xs text-ink-muted font-medium block truncate">مؤسسات موثقة</span>
+            <span className="text-lg sm:text-2xl lg:text-3xl font-extrabold text-secondary-700 block tracking-tight">
               {verifiedCount}
             </span>
-            <span className="text-[11px] text-ink-helper block">مؤسسات موثقة على المنصة</span>
+            <span className="text-[10px] sm:text-[11px] text-ink-helper hidden sm:block">مؤسسات موثقة على المنصة</span>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-secondary-50 text-secondary-700 flex items-center justify-center shrink-0 border border-secondary-200">
-            <CheckCircle2 className="w-6 h-6" />
+          <div className="hidden sm:flex w-10 h-10 lg:w-12 lg:h-12 rounded-2xl bg-secondary-50 text-secondary-700 items-center justify-center shrink-0 border border-secondary-200">
+            <CheckCircle2 className="w-5 h-5 lg:w-6 lg:h-6" />
           </div>
         </Card>
 
         {/* Pending Verification */}
-        <Card className="p-5 bg-surface border-border-subtle shadow-card flex items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="text-xs text-ink-muted font-medium block">قيد التدقيق</span>
-            <span className="text-2xl sm:text-3xl font-extrabold text-amber-800 block tracking-tight">
+        <Card className="p-2.5 sm:p-5 bg-surface border-border-subtle shadow-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4">
+          <div className="space-y-0.5 sm:space-y-1">
+            <span className="text-[11px] sm:text-xs text-ink-muted font-medium block truncate">قيد التدقيق</span>
+            <span className="text-lg sm:text-2xl lg:text-3xl font-extrabold text-amber-800 block tracking-tight">
               {pendingCount}
             </span>
-            <span className="text-[11px] text-ink-helper block">طلبات تسجيل جديدة بانتظار المراجعة</span>
+            <span className="text-[10px] sm:text-[11px] text-ink-helper hidden sm:block">طلبات بانتظار المراجعة</span>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-800 flex items-center justify-center shrink-0 border border-amber-200">
-            <Clock className="w-6 h-6" />
+          <div className="hidden sm:flex w-10 h-10 lg:w-12 lg:h-12 rounded-2xl bg-amber-50 text-amber-800 items-center justify-center shrink-0 border border-amber-200">
+            <Clock className="w-5 h-5 lg:w-6 lg:h-6" />
           </div>
         </Card>
       </div>
@@ -430,12 +430,12 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
             </p>
           </div>
 
-          {/* Accessible Tablist (Horizontally scrollable on small screens to prevent layout break) */}
+          {/* Accessible Tablist (2x2 grid on mobile, flex on desktop) */}
           <div
             ref={tabsListRef}
             role="tablist"
             aria-label="تصنيف المؤسسات الصحية"
-            className="inline-flex items-center p-1 rounded-xl bg-app border border-border-subtle overflow-x-auto max-w-full scrollbar-none self-start md:self-auto shrink-0"
+            className="grid grid-cols-2 sm:flex sm:flex-row gap-1.5 p-1 rounded-xl bg-app border border-border-subtle w-full sm:w-auto shrink-0"
           >
             {tabs.map((tab, idx) => {
               const isSelected = activeTab === tab.key;
@@ -450,7 +450,7 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                   tabIndex={isSelected ? 0 : -1}
                   onClick={() => setActiveTab(tab.key)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                  className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-1 select-none whitespace-nowrap ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-bold transition-all duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-1 select-none whitespace-nowrap ${
                     isSelected
                       ? 'bg-surface text-ink shadow-sm'
                       : 'text-ink-muted hover:text-ink hover:bg-surface-muted/60'
@@ -465,7 +465,7 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                           : tab.key === 'verified'
                           ? 'bg-secondary-100 text-secondary-800'
                           : tab.key === 'archived'
-                          ? 'bg-danger-100 text-danger-800'
+                          ? 'bg-slate-200 text-slate-800'
                           : 'bg-surface-muted text-ink'
                         : 'bg-border-subtle/80 text-ink-muted'
                     }`}
@@ -572,14 +572,10 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
 
                         {/* Status Badge */}
                         {isArchived ? (
-                          <Badge
-                            variant="danger"
-                            size="sm"
-                            className="bg-danger-50 text-danger-700 border border-danger-200 font-semibold"
-                            icon={<Archive className="w-3.5 h-3.5 text-danger-700" />}
-                          >
-                            مؤرشفة
-                          </Badge>
+                          <span className="inline-flex items-center justify-center select-none whitespace-nowrap text-xs px-2.5 py-1 rounded-full gap-1.5 bg-slate-100 text-slate-700 border border-slate-300 font-semibold">
+                            <Archive className="w-3.5 h-3.5 text-slate-600" />
+                            <span>مؤرشفة</span>
+                          </span>
                         ) : org.isVerified ? (
                           <Badge
                             variant="secondary"
@@ -665,18 +661,18 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                         {/* Archive details (if archived) */}
                         {isArchived && org.archivedAt && (
                           <div className="flex items-center gap-2">
-                            <Archive className="w-4 h-4 text-danger-600 shrink-0" />
-                            <span className="font-medium text-danger-800">تاريخ الأرشفة:</span>
-                            <span className="font-semibold text-danger-800">
+                            <Archive className="w-4 h-4 text-slate-500 shrink-0" />
+                            <span className="font-medium text-slate-600">تاريخ الأرشفة:</span>
+                            <span className="font-semibold text-slate-800">
                               {formatDate(org.archivedAt)}
                             </span>
                           </div>
                         )}
 
-                        {isArchived && org.archiveReason && (
-                          <div className="p-2.5 rounded-xl bg-danger-50 border border-danger-200 text-xs text-danger-800 space-y-1 mt-1">
-                            <span className="font-semibold block">سبب الأرشفة:</span>
-                            <p className="leading-relaxed leading-normal">{org.archiveReason}</p>
+                        {isArchived && org.archiveReason && org.archiveReason.trim().length > 0 && (
+                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1 mt-1">
+                            <span className="font-semibold block text-slate-800">سبب الأرشفة:</span>
+                            <p className="leading-relaxed leading-normal text-slate-700">{org.archiveReason}</p>
                           </div>
                         )}
 
@@ -905,14 +901,16 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                   </span>
                 </div>
               )}
-              {confirmDialog.org.managerEmail && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-ink">بريد المدير:</span>
-                  <span className="font-semibold text-ink">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-ink">بريد المدير:</span>
+                <span className="font-semibold text-ink">
+                  {confirmDialog.org.managerEmail ? (
                     <bdi dir="ltr">{confirmDialog.org.managerEmail}</bdi>
-                  </span>
-                </div>
-              )}
+                  ) : (
+                    <span className="text-ink-helper font-normal">غير متوفر</span>
+                  )}
+                </span>
+              </div>
             </div>
 
             {/* Description & Impact Summary */}
@@ -967,7 +965,7 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
             {confirmDialog.actionType === 'archive' && (
               <div className="space-y-1.5 pt-2 border-t border-border-divider">
                 <label htmlFor="confirm-org-name-input" className="text-xs font-semibold text-danger-800 block">
-                  لتأكيد الأرشفة، يرجى كتابة اسم المؤسسة: <span className="font-bold underline">"{confirmDialog.org.name}"</span>
+                  لتأكيد الأرشفة، يرجى كتابة اسم المؤسسة: "<bdi dir="ltr" className="font-bold underline">{confirmDialog.org.name}</bdi>"
                 </label>
                 <input
                   id="confirm-org-name-input"

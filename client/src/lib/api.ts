@@ -5,12 +5,14 @@ const API_BASE = '/api';
 export class ApiError extends Error {
   status: number;
   details?: any;
+  code?: string;
 
-  constructor(message: string, status: number, details?: any) {
+  constructor(message: string, status: number, details?: any, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.details = details;
+    this.code = code;
   }
 }
 
@@ -39,7 +41,18 @@ export async function apiFetch<T>(
   if (!response.ok) {
     const rawError = data?.error || data?.message || 'An unexpected error occurred';
     const translatedMessage = toArabicError(data || rawError);
-    throw new ApiError(translatedMessage, response.status, data?.details);
+
+    // Centralized handling for archived organization 403 response
+    if (response.status === 403 && data?.code === 'ORG_ARCHIVED') {
+      localStorage.removeItem('blood_network_token');
+
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        sessionStorage.setItem('blood_network_archived_alert', translatedMessage);
+        window.location.href = '/login';
+      }
+    }
+
+    throw new ApiError(translatedMessage, response.status, data?.details, data?.code);
   }
 
   return data as T;
