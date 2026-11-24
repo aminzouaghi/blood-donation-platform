@@ -9,7 +9,6 @@ import {
   Eye,
   EyeOff,
   Phone,
-  MapPin,
   LocateFixed,
   Check,
   CheckCircle2,
@@ -23,7 +22,7 @@ import { useAuth } from '../context/AuthContext';
 import { OrganizationType, Wilaya, AuthResponse } from '../types/auth';
 import { apiFetch } from '../lib/api';
 import { toArabicError } from '../lib/errors';
-import { Button, Input, Alert, Card, CardContent, PasswordRequirements } from '../components/ui';
+import { Button, Input, Alert, Card, CardContent, PasswordRequirements, WilayaSelect } from '../components/ui';
 
 interface OrgTypeOption {
   value: OrganizationType;
@@ -346,6 +345,7 @@ export const OrgRegisterPage: FC = () => {
                 {/* Wilaya Select */}
                 <div className="w-full flex flex-col gap-1.5">
                   <label
+                    id="org-wilaya-label"
                     htmlFor="org-wilaya"
                     className="text-sm font-semibold text-ink flex items-center justify-between"
                   >
@@ -355,30 +355,15 @@ export const OrgRegisterPage: FC = () => {
                     </span>
                   </label>
 
-                  <div className="relative flex items-center">
-                    <div className="absolute start-3.5 pointer-events-none text-ink-muted flex items-center justify-center">
-                      <MapPin className="w-4 h-4" />
-                    </div>
-
-                    <select
-                      id="org-wilaya"
-                      required
-                      value={wilayaCode}
-                      onChange={(e) => setWilayaCode(e.target.value === '' ? '' : Number(e.target.value))}
-                      className="w-full min-h-[44px] ps-10 pe-10 py-2.5 text-sm rounded-xl bg-surface text-ink border border-border-subtle focus:border-secondary-700 focus:ring-2 focus:ring-secondary-500/20 outline-none transition-all duration-150 appearance-none cursor-pointer"
-                    >
-                      <option value="">اختر الولاية</option>
-                      {wilayas.map((w) => (
-                        <option key={w.code} value={w.code}>
-                          {w.code} - {w.nameAr}
-                        </option>
-                      ))}
-                    </select>
-
-                    <div className="absolute end-3.5 pointer-events-none text-ink-muted flex items-center justify-center">
-                      <ChevronDown className="w-4 h-4" />
-                    </div>
-                  </div>
+                  <WilayaSelect
+                    id="org-wilaya"
+                    labelledBy="org-wilaya-label"
+                    value={wilayaCode}
+                    onChange={setWilayaCode}
+                    options={wilayas}
+                    required
+                    accent="secondary"
+                  />
                 </div>
 
                 <Input
