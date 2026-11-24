@@ -1,4 +1,4 @@
-import { useState, useEffect, type FC, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FC, type FormEvent } from 'react';
 import {
   Hospital,
   Droplet,
@@ -40,6 +40,7 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
   const [isAddingStaff, setIsAddingStaff] = useState(false);
   const [staffError, setStaffError] = useState<string | null>(null);
   const [staffSuccess, setStaffSuccess] = useState<string | null>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
 
   const isOrgManager = user.role === 'ORG_MANAGER';
   const org = user.organization;
@@ -95,6 +96,7 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
       setNewStaffEmail('');
       setNewStaffPassword('');
       setShowPassword(false);
+      emailInputRef.current?.focus();
     } catch (err: any) {
       if (err?.handled) return;
       setStaffError(toArabicError(err, 'فشل إضافة الحساب، يرجى المحاولة مجددًا.'));
@@ -160,24 +162,6 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
               معلومات المنشأة الصحية المسجلة في النظام
             </p>
           </div>
-
-          <div>
-            {orgStatus === 'verified' && (
-              <Badge variant="success" dot>
-                موثقة
-              </Badge>
-            )}
-            {orgStatus === 'suspended' && (
-              <Badge variant="danger" dot>
-                معلّقة
-              </Badge>
-            )}
-            {orgStatus === 'pending' && (
-              <Badge variant="warning" dot>
-                قيد التدقيق
-              </Badge>
-            )}
-          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
@@ -234,7 +218,7 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
             }`}
           >
             <div className="flex items-start justify-between gap-3 mb-2.5">
-              <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center text-primary-600 shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center text-secondary-700 shrink-0">
                 <Boxes className="w-5 h-5" />
               </div>
               {orgStatus === 'verified' ? (
@@ -264,7 +248,7 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
             }`}
           >
             <div className="flex items-start justify-between gap-3 mb-2.5">
-              <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center text-primary-600 shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center text-secondary-700 shrink-0">
                 <BellRing className="w-5 h-5" />
               </div>
               {orgStatus === 'verified' ? (
@@ -295,7 +279,7 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
               <div>
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <h3 className="text-lg font-bold text-ink flex items-center gap-2">
-                    <Users className="w-5 h-5 text-primary-600 shrink-0" />
+                    <Users className="w-5 h-5 text-secondary-700 shrink-0" />
                     <span>حسابات المؤسسة</span>
                   </h3>
                   <Badge variant="neutral" size="sm">
@@ -326,45 +310,53 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
             {/* نموذج إضافة موظف */}
             <form
               onSubmit={handleAddStaff}
+              autoComplete="off"
               className="bg-app border border-border-subtle rounded-2xl p-4 sm:p-5 space-y-4"
             >
               <div className="flex items-center gap-2">
-                <UserPlus className="w-4 h-4 text-primary-600 shrink-0" />
+                <UserPlus className="w-4 h-4 text-secondary-700 shrink-0" />
                 <h4 className="text-sm font-bold text-ink">
                   إضافة عضو طاقم طبي جديد
                 </h4>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                {/* البريد الإلكتروني */}
-                <div className="lg:col-span-5 min-w-0">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* البريد الإلكتروني للموظف */}
+                <div className="min-w-0">
                   <Input
+                    ref={emailInputRef}
+                    id="staff-email"
                     type="email"
+                    name="staffEmail"
+                    autoComplete="off"
+                    dir="ltr"
                     required
                     label="البريد الإلكتروني"
                     placeholder="doctor@hospital.dz"
-                    dir="ltr"
                     value={newStaffEmail}
                     onChange={(e) => setNewStaffEmail(e.target.value)}
                   />
                 </div>
 
                 {/* كلمة المرور مع زر الإظهار وشروطها */}
-                <div className="lg:col-span-5 min-w-0">
+                <div className="min-w-0">
                   <Input
+                    id="staff-password"
                     type={showPassword ? 'text' : 'password'}
+                    name="staffPassword"
+                    autoComplete="new-password"
+                    dir="ltr"
                     required
                     minLength={8}
                     label="كلمة المرور"
                     placeholder="••••••••"
-                    dir="ltr"
                     value={newStaffPassword}
                     onChange={(e) => setNewStaffPassword(e.target.value)}
                     endIcon={
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="p-1 text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-lg min-w-[36px] min-h-[36px] flex items-center justify-center transition-colors"
+                        className="p-1.5 text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 rounded-lg transition-colors"
                         aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                       >
                         {showPassword ? (
@@ -379,29 +371,29 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
                     <PasswordRequirements password={newStaffPassword} />
                   )}
                 </div>
+              </div>
 
-                {/* الدور الوظيفي الثابت والزر */}
-                <div className="lg:col-span-2 flex flex-col justify-between gap-1.5 self-start pt-0 sm:pt-6">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    isLoading={isAddingStaff}
-                    className="w-full min-h-[44px]"
-                    icon={<UserPlus className="w-4 h-4" />}
-                  >
-                    {isAddingStaff ? 'جاري الإضافة...' : 'إضافة الحساب'}
-                  </Button>
-                  <p className="text-[11px] text-ink-helper text-center">
-                    الدور محدد: طاقم طبي
-                  </p>
-                </div>
+              {/* صف الزر والملاحظة التوضيحية */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  isLoading={isAddingStaff}
+                  className="w-full sm:w-auto whitespace-nowrap min-h-[44px]"
+                  icon={<UserPlus className="w-4 h-4" />}
+                >
+                  {isAddingStaff ? 'جاري الإضافة...' : 'إضافة الحساب'}
+                </Button>
+                <span className="text-xs text-ink-helper">
+                  الدور محدد تلقائيًا: طاقم طبي
+                </span>
               </div>
             </form>
 
             {/* حالة التحميل أو الخطأ أو قائمة الحسابات */}
             {isLoadingStaff ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2.5 text-ink-helper">
-                <Loader2 className="w-6 h-6 animate-spin text-primary-600" />
+                <Loader2 className="w-6 h-6 animate-spin text-secondary-700" />
                 <p className="text-sm">جاري تحميل قائمة الحسابات...</p>
               </div>
             ) : loadError ? (

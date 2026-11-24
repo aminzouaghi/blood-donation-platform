@@ -200,8 +200,10 @@ export const DonorRegisterPage: FC = () => {
               <Input
                 id="donor-email"
                 type="email"
+                name="email"
                 label="البريد الإلكتروني"
                 autoComplete="email"
+                dir="ltr"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -213,8 +215,10 @@ export const DonorRegisterPage: FC = () => {
                 <Input
                   id="donor-password"
                   type={showPassword ? 'text' : 'password'}
+                  name="password"
                   label="كلمة المرور"
                   autoComplete="new-password"
+                  dir="ltr"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -225,7 +229,7 @@ export const DonorRegisterPage: FC = () => {
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                      className="p-1 rounded-lg hover:bg-surface-muted text-ink-muted hover:text-ink transition-colors"
+                      className="p-1.5 rounded-lg hover:bg-surface-muted text-ink-muted hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" />

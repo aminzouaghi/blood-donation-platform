@@ -13,6 +13,8 @@ import {
   Activity,
   HeartHandshake,
   X,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Input, Button, Alert } from '../components/ui';
@@ -21,6 +23,7 @@ import { toArabicError } from '../lib/errors';
 export const LoginPage: FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -172,6 +175,9 @@ export const LoginPage: FC = () => {
             <Input
               id="login-email"
               type="email"
+              name="email"
+              autoComplete="username"
+              dir="ltr"
               label="البريد الإلكتروني"
               required
               value={email}
@@ -182,13 +188,26 @@ export const LoginPage: FC = () => {
 
             <Input
               id="login-password"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
+              name="password"
+              autoComplete="current-password"
+              dir="ltr"
               label="كلمة المرور"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               startIcon={<Lock className="w-4 h-4" />}
+              endIcon={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                  className="p-1.5 rounded-lg hover:bg-surface-muted text-ink-muted hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              }
             />
 
             <Button

@@ -32,6 +32,23 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const errorId = `${inputId}-error`;
     const helperId = `${inputId}-helper`;
 
+    const isLtr = props.dir === 'ltr';
+    const paddingLeftClass = isLtr
+      ? endIcon
+        ? 'pl-14'
+        : 'pl-3.5'
+      : endIcon
+      ? 'pe-14'
+      : 'pe-3.5';
+
+    const paddingRightClass = isLtr
+      ? startIcon
+        ? 'pr-11'
+        : 'pr-3.5'
+      : startIcon
+      ? 'ps-11'
+      : 'ps-3.5';
+
     return (
       <div className={`w-full flex flex-col gap-1.5 ${containerClassName}`}>
         {label && (
@@ -60,9 +77,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             disabled={disabled}
             aria-invalid={!!error}
             aria-describedby={error ? errorId : helperText ? helperId : undefined}
-            className={`w-full min-h-[44px] px-3.5 py-2.5 text-sm rounded-xl bg-surface text-ink placeholder:text-placeholder border transition-all duration-150 ease-in-out outline-none disabled:bg-surface-muted disabled:text-ink-muted disabled:cursor-not-allowed ${
-              startIcon ? 'ps-10' : ''
-            } ${endIcon ? 'pe-10' : ''} ${
+            className={`w-full min-h-[44px] ${paddingLeftClass} ${paddingRightClass} py-2.5 text-sm rounded-xl bg-surface text-ink placeholder:text-placeholder border transition-all duration-150 ease-in-out outline-none disabled:bg-surface-muted disabled:text-ink-muted disabled:cursor-not-allowed ${
               error
                 ? 'border-danger-500 focus:border-danger-600 focus:ring-2 focus:ring-danger-500/20'
                 : 'border-border-subtle focus:border-primary-600 focus:ring-2 focus:ring-primary-500/20'

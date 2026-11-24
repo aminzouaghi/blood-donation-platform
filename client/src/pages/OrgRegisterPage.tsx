@@ -529,8 +529,10 @@ export const OrgRegisterPage: FC = () => {
               <Input
                 id="manager-email"
                 type="email"
+                name="email"
                 label="البريد الإلكتروني المهني للمدير"
                 autoComplete="email"
+                dir="ltr"
                 required
                 value={managerEmail}
                 onChange={(e) => setManagerEmail(e.target.value)}
@@ -543,8 +545,10 @@ export const OrgRegisterPage: FC = () => {
                 <Input
                   id="manager-password"
                   type={showPassword ? 'text' : 'password'}
+                  name="password"
                   label="كلمة المرور"
                   autoComplete="new-password"
+                  dir="ltr"
                   required
                   value={managerPassword}
                   onChange={(e) => setManagerPassword(e.target.value)}
@@ -555,7 +559,7 @@ export const OrgRegisterPage: FC = () => {
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                      className="p-1 rounded-lg hover:bg-surface-muted text-ink-muted hover:text-ink transition-colors"
+                      className="p-1.5 rounded-lg hover:bg-surface-muted text-ink-muted hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" />
