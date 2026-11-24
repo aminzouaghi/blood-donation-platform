@@ -280,7 +280,7 @@ export const DonorRegisterPage: FC = () => {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0550112233"
-                  helperText="رقم هاتفك للتواصل وتأكيد الحساب"
+                  helperText="رقم هاتفك للتواصل فقط."
                   startIcon={<Phone className="w-4 h-4" />}
                 />
 
