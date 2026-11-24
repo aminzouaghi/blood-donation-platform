@@ -90,9 +90,9 @@ export const LoginPage: FC = () => {
                 <Activity className="w-4 h-4 text-[#FFE4E6]" />
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-white mb-0.5 text-balance">تنسيق فوري في الطوارئ</h4>
+                <h4 className="text-sm font-semibold text-white mb-0.5 text-balance">ربط وتنسيق موثوق</h4>
                 <p className="text-xs text-[#FFE4E6] leading-relaxed text-balance">
-                  تنبيه ذكي ومتدرج جغرافياً يربط المستشفيات بالمراكز والمتبرعين.
+                  شبكة وطنية تربط المنشآت الصحية بالمشرفين والمتبرعين.
                 </p>
               </div>
             </div>

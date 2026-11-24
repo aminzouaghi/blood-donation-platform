@@ -115,9 +115,9 @@ export const DonorRegisterPage: FC = () => {
       return;
     }
 
-    // Coordinates are required by the system to locate nearest emergency requests
+    // Coordinates are required by the system
     if (lat === null || lng === null || isNaN(Number(lat)) || isNaN(Number(lng))) {
-      setError('الموقع الجغرافي إلزامي لتحديد نطاق الإشعارات؛ يرجى الضغط على "استخدم موقعي الحالي" أو إدخال الإحداثيات يدوياً.');
+      setError('الموقع الجغرافي إلزامي لتسجيل حساب المتبرع؛ يرجى الضغط على "استخدم موقعي الحالي" أو إدخال الإحداثيات يدوياً.');
       setIsManualCoordsOpen(true);
       return;
     }
@@ -280,7 +280,7 @@ export const DonorRegisterPage: FC = () => {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0550112233"
-                  helperText="لا يظهر للمستشفى إلا بعد قبولك للطلب"
+                  helperText="رقم هاتفك للتواصل وتأكيد الحساب"
                   startIcon={<Phone className="w-4 h-4" />}
                 />
 
@@ -328,10 +328,10 @@ export const DonorRegisterPage: FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h4 className="text-sm font-bold text-ink mb-0.5">
-                      الموقع الجغرافي للتنبيه الذكي
+                      الموقع الجغرافي للمتبرع
                     </h4>
                     <p className="text-xs text-ink-helper leading-relaxed">
-                      يُستعمل لتحديد نطاق الإشعارات حسب المسافة الفعلية بالكيلومتر
+                      يُستعمل لحساب المسافة الجغرافية الفعلية بالكيلومتر
                     </p>
                   </div>
 

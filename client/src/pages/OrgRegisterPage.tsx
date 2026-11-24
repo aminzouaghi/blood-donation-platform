@@ -36,13 +36,13 @@ const ORG_TYPE_OPTIONS: OrgTypeOption[] = [
   {
     value: 'HOSPITAL',
     title: 'مستشفى',
-    description: 'منشأة استشفائية لرعاية المرضى وطلب أكياس الدم في الحالات الطارئة.',
+    description: 'منشأة استشفائية عمومية أو متخصصة لرعاية المرضى.',
     icon: Hospital,
   },
   {
     value: 'CTS',
     title: 'مركز حقن الدم (CTS)',
-    description: 'مركز متخصص في جمع وتحضير وحفظ وتوزيع وحدات الدم وتنسيق المخزون.',
+    description: 'مركز متخصص في جمع وتحضير وحفظ وحدات الدم.',
     icon: Droplet,
   },
 ];
@@ -167,7 +167,7 @@ export const OrgRegisterPage: FC = () => {
 
     // Coordinates are required by the system
     if (lat === null || lng === null || isNaN(Number(lat)) || isNaN(Number(lng))) {
-      setError('الموقع الجغرافي إلزامي لتحديد مسافة تنسيق الإمداد؛ يرجى الضغط على "استخدم موقع المؤسسة الحالي" أو إدخال الإحداثيات يدوياً.');
+      setError('الموقع الجغرافي إلزامي لتسجيل المؤسسة الصحية؛ يرجى الضغط على "استخدم موقع المؤسسة الحالي" أو إدخال الإحداثيات يدوياً.');
       setIsManualCoordsOpen(true);
       return;
     }
@@ -238,13 +238,13 @@ export const OrgRegisterPage: FC = () => {
               تسجيل مؤسسة صحية جديدة
             </h1>
             <p className="text-sm text-ink-muted leading-relaxed max-w-md mx-auto text-balance">
-              انضمام مستشفى أو مركز حقن دم لشبكة التبرع وتنسيق الإمداد
+              انضمام مستشفى أو مركز حقن دم لشبكة التبرع
             </p>
           </div>
 
           {/* Official Verification Notice Banner */}
           <Alert variant="info" className="mb-6">
-            بعد إتمام التسجيل، تخضع المؤسسة لتدقيق المشرف العام قبل تفعيل صلاحيات طلب الدم وإدارة المخزون، لضمان الرسمية والموثوقية.
+            بعد إتمام التسجيل، تخضع المؤسسة لتدقيق المشرف العام قبل اعتمادها وتفعيل حسابها، لضمان الرسمية والموثوقية.
           </Alert>
 
           {/* Server Error Summary Banner */}
@@ -412,7 +412,7 @@ export const OrgRegisterPage: FC = () => {
                       الموقع الجغرافي لمقر المؤسسة
                     </h4>
                     <p className="text-xs text-ink-helper leading-relaxed">
-                      يُستعمل لتحديد المسافة الفعلية بالكيلومتر عند إنشاء واستقبال طلبات الدم
+                      يُستعمل لتحديد مقر المؤسسة وحساب المسافة بالكيلومتر
                     </p>
                   </div>
 

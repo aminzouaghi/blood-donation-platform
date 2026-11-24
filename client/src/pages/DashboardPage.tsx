@@ -60,8 +60,8 @@ export const DashboardPage: FC = () => {
       await updateDonorProfile({ isAvailable: nextAvailability });
       setStatusMessage(
         nextAvailability
-          ? 'تم تفعيل جاهزيتك للتبرع. ستصلك التنبيهات عند وجود حاجة مطابقة.'
-          : 'تم إيقاف جاهزيتك مؤقتًا، ولن تصلك تنبيهات حتى تعيد تفعيلها.'
+          ? 'تم تفعيل جاهزيتك للتبرع في ملفك الشخصي.'
+          : 'تم إيقاف جاهزيتك للتبرع مؤقتًا.'
       );
     } catch (err: any) {
       if (!err?.handled) {
@@ -89,7 +89,7 @@ export const DashboardPage: FC = () => {
 
       setStatusMessage(
         nextStatus
-          ? 'تم توثيق المؤسسة الصحية بنجاح، وتهيئة سجلات المخزون لجميع الزمر.'
+          ? 'تم توثيق المؤسسة الصحية بنجاح واعتماد حسابها.'
           : 'تم تعليق توثيق المؤسسة الصحية.'
       );
     } catch (err: any) {

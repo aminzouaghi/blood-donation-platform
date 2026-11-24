@@ -280,12 +280,12 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
     bannerVariant = 'success';
     bannerRole = 'status';
     BannerIcon = CheckCircle2;
-    bannerText = 'جاهزيتك مفعّلة. ستصلك التنبيهات عند وجود حاجة مطابقة.';
+    bannerText = 'جاهزيتك مفعّلة في ملفك الشخصي كمتبرع.';
   } else {
     bannerVariant = 'info';
     bannerRole = 'status';
     BannerIcon = Info;
-    bannerText = 'جاهزيتك موقوفة مؤقتًا. لن تصلك تنبيهات حتى تعيد تفعيلها.';
+    bannerText = 'جاهزيتك موقوفة مؤقتًا في ملفك الشخصي كمتبرع.';
   }
 
   return (
@@ -385,7 +385,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
                 <span className="text-xs text-ink-helper block leading-relaxed">
                   {donor.isAvailable
                     ? 'اضغط للإيقاف المؤقت (في حال السفر أو المرض)'
-                    : 'اضغط للتفعيل لاستقبال نداءات الاستغاثة'}
+                    : 'اضغط لتفعيل حالة الجاهزية للتبرع'}
                 </span>
               </div>
 
@@ -572,7 +572,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
                   )}
                 </div>
                 <p className="text-[11px] text-ink-helper">
-                  يُستعمل لحساب المسافة الفعلية بالكيلومتر عند ظهور نداءات طارئة في محيطك.
+                  يُستعمل لتحديد موقعك الجغرافي وحساب المسافة بالكيلومتر.
                 </p>
               </div>
             </div>
