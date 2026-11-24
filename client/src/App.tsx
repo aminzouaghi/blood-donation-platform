@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { LoginPage } from './pages/LoginPage';
 import { DonorRegisterPage } from './pages/DonorRegisterPage';
+import { OrgRegisterPage } from './pages/OrgRegisterPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
@@ -10,13 +11,14 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div style={{ minHeight: '100vh', backgroundColor: '#f9fafb', direction: 'rtl' }}>
+        <div className="min-h-screen bg-app text-ink font-sans">
           <Navbar />
-          <main style={{ paddingBottom: '3rem' }}>
+          <main className="pb-12">
             <Routes>
               {/* Public Routes */}
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register-donor" element={<DonorRegisterPage />} />
+              <Route path="/register-org" element={<OrgRegisterPage />} />
 
               {/* Protected Routes */}
               <Route

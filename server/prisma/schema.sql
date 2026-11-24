@@ -90,6 +90,9 @@ CREATE TABLE IF NOT EXISTS organizations (
     lng DOUBLE PRECISION NOT NULL,
     phone VARCHAR(50) NOT NULL,
     is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    suspended_at TIMESTAMPTZ,
+    archived_at TIMESTAMPTZ,
+    archive_reason VARCHAR(300),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -229,6 +232,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 -- ----------------------------------------------------
 -- Spatial coordinate lookup indexes
 CREATE INDEX IF NOT EXISTS idx_organizations_lat_lng ON organizations (lat, lng);
+CREATE INDEX IF NOT EXISTS idx_organizations_archived_at ON organizations (archived_at);
 CREATE INDEX IF NOT EXISTS idx_donors_lat_lng ON donors (lat, lng);
 
 -- Matching lookup indexes

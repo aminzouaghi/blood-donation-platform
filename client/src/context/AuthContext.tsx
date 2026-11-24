@@ -1,19 +1,30 @@
 import { createContext, useContext, useState, useEffect, type FC, type ReactNode } from 'react';
 import { User, AuthResponse } from '../types/auth';
-import { apiFetch } from '../lib/api';
+import { apiFetch, setForceLogoutHandler, type ForceLogoutNotice } from '../lib/api';
 
 interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
+  logoutNotice: ForceLogoutNotice | null;
   login: (email: string, password: string) => Promise<User>;
   registerDonor: (data: any) => Promise<User>;
   logout: () => void;
+  forceLogout: (notice: ForceLogoutNotice) => void;
+  clearLogoutNotice: () => void;
   updateDonorProfile: (data: any) => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const formatUser = (rawUser: any): User => {
+  if (!rawUser) return rawUser;
+  return {
+    ...rawUser,
+    donor: rawUser.donor || rawUser.donorProfile || null,
+  };
+};
 
 export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -21,6 +32,25 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     localStorage.getItem('blood_network_token')
   );
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [logoutNotice, setLogoutNotice] = useState<ForceLogoutNotice | null>(null);
+
+  const forceLogout = (notice: ForceLogoutNotice) => {
+    localStorage.removeItem('blood_network_token');
+    setLogoutNotice(notice);
+    setToken(null);
+    setUser(null);
+    setIsLoading(false);
+  };
+
+  const clearLogoutNotice = () => {
+    setLogoutNotice(null);
+  };
+
+  // Register centralized force logout handler with apiFetch
+  useEffect(() => {
+    setForceLogoutHandler(forceLogout);
+    return () => setForceLogoutHandler(null);
+  }, []);
 
   // Restore user session on app load
   useEffect(() => {
@@ -31,13 +61,15 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
       }
 
       try {
-        const res = await apiFetch<{ user: User }>('/auth/me');
-        setUser(res.user);
-      } catch (err) {
-        console.warn('Session expired or invalid, logging out:', err);
-        localStorage.removeItem('blood_network_token');
-        setToken(null);
-        setUser(null);
+        const res = await apiFetch<{ user: any }>('/auth/me');
+        setUser(formatUser(res.user));
+      } catch (err: any) {
+        if (!err?.handled) {
+          console.warn('Session expired or invalid, logging out:', err);
+          localStorage.removeItem('blood_network_token');
+          setToken(null);
+          setUser(null);
+        }
       } finally {
         setIsLoading(false);
       }
@@ -52,10 +84,12 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
       body: JSON.stringify({ email, password }),
     });
 
+    const formattedUser = formatUser(res.user);
+    setLogoutNotice(null);
     localStorage.setItem('blood_network_token', res.token);
     setToken(res.token);
-    setUser(res.user);
-    return res.user;
+    setUser(formattedUser);
+    return formattedUser;
   };
 
   const registerDonor = async (formData: any): Promise<User> => {
@@ -64,13 +98,16 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
       body: JSON.stringify(formData),
     });
 
+    const formattedUser = formatUser(res.user);
+    setLogoutNotice(null);
     localStorage.setItem('blood_network_token', res.token);
     setToken(res.token);
-    setUser(res.user);
-    return res.user;
+    setUser(formattedUser);
+    return formattedUser;
   };
 
   const logout = () => {
+    setLogoutNotice(null);
     localStorage.removeItem('blood_network_token');
     setToken(null);
     setUser(null);
@@ -82,18 +119,19 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
       body: JSON.stringify(data),
     });
 
-    if (user && user.donor) {
+    const currentDonor = user?.donor || (user as any)?.donorProfile;
+    if (user && currentDonor) {
       setUser({
         ...user,
-        donor: { ...user.donor, ...res.donor },
+        donor: { ...currentDonor, ...res.donor },
       });
     }
   };
 
   const refreshUser = async () => {
     if (!token) return;
-    const res = await apiFetch<{ user: User }>('/auth/me');
-    setUser(res.user);
+    const res = await apiFetch<{ user: any }>('/auth/me');
+    setUser(formatUser(res.user));
   };
 
   return (
@@ -102,9 +140,12 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
         user,
         token,
         isLoading,
+        logoutNotice,
         login,
         registerDonor,
         logout,
+        forceLogout,
+        clearLogoutNotice,
         updateDonorProfile,
         refreshUser,
       }}

@@ -106,6 +106,8 @@ export const login = async (req: Request, res: Response): Promise<void> => {
           type: true,
           wilayaCode: true,
           isVerified: true,
+          suspendedAt: true,
+          archivedAt: true,
         },
       },
       donorProfile: {
@@ -132,7 +134,19 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  // 3. Generate JWT token
+  // 3. Block login if user belongs to an archived organization
+  if (
+    (user.role === Role.ORG_MANAGER || user.role === Role.ORG_STAFF) &&
+    user.organization?.archivedAt
+  ) {
+    res.status(403).json({
+      code: 'ORG_ARCHIVED',
+      message: 'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
+    });
+    return;
+  }
+
+  // 4. Generate JWT token
   const token = signToken({
     userId: user.id,
     email: user.email,
@@ -175,6 +189,8 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
           wilayaCode: true,
           phone: true,
           isVerified: true,
+          suspendedAt: true,
+          archivedAt: true,
         },
       },
       donorProfile: {
@@ -196,7 +212,28 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  res.json({ user });
+  if (
+    (user.role === Role.ORG_MANAGER || user.role === Role.ORG_STAFF) &&
+    user.organization?.archivedAt
+  ) {
+    res.status(403).json({
+      code: 'ORG_ARCHIVED',
+      message: 'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
+    });
+    return;
+  }
+
+  res.json({
+    user: {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      organizationId: user.organizationId,
+      createdAt: user.createdAt,
+      organization: user.organization,
+      donor: user.donorProfile,
+    },
+  });
 };
 
 export const updateDonorProfile = async (req: Request, res: Response): Promise<void> => {

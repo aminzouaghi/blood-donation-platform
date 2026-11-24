@@ -1,0 +1,83 @@
+import type { FC } from 'react';
+import { User as UserIcon, Shield, Building2, Stethoscope, Droplet } from 'lucide-react';
+import type { User, Role } from '../../types/auth';
+import { Card, Badge } from '../ui';
+
+interface DashboardHeaderProps {
+  user: User;
+}
+
+const ROLE_INFO: Record<
+  Role,
+  {
+    label: string;
+    variant: 'neutral';
+    subtitle: string;
+    icon: typeof UserIcon;
+  }
+> = {
+  DONOR: {
+    label: 'متبرع',
+    variant: 'neutral',
+    subtitle: 'شكرًا لانضمامك، جاهزيتك للتبرع قد تنقذ حياة في حالات الطوارئ',
+    icon: Droplet,
+  },
+  SUPER_ADMIN: {
+    label: 'مشرف عام',
+    variant: 'neutral',
+    subtitle: 'إدارة وتوثيق المؤسسات الصحية ومتابعة شبكة التبرع الوطنية',
+    icon: Shield,
+  },
+  ORG_MANAGER: {
+    label: 'مدير مؤسسة',
+    variant: 'neutral',
+    subtitle: 'إدارة بيانات المنشأة الصحية وحسابات فريقها.',
+    icon: Building2,
+  },
+  ORG_STAFF: {
+    label: 'طاقم طبي',
+    variant: 'neutral',
+    subtitle: 'بيانات منشأتك وحالة توثيقها على المنصة.',
+    icon: Stethoscope,
+  },
+};
+
+export const DashboardHeader: FC<DashboardHeaderProps> = ({ user }) => {
+  const roleConfig = ROLE_INFO[user.role] || {
+    label: user.role,
+    variant: 'primary' as const,
+    subtitle: 'مرحباً بك في شبكة الدم',
+    icon: UserIcon,
+  };
+
+  const Icon = roleConfig.icon;
+  // Brief display name from email (e.g. "karim.donor" from "karim.donor@example.com")
+  const displayName = user.email.split('@')[0];
+
+  return (
+    <Card className="p-5 sm:p-6 bg-surface border-border-subtle shadow-card rounded-2xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-surface-muted border border-border-subtle flex items-center justify-center text-ink shrink-0 shadow-sm">
+            <Icon className="w-6 h-6 text-primary-600" />
+          </div>
+
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
+                مرحباً بك، {displayName}
+              </h1>
+              <Badge variant={roleConfig.variant} size="md">
+                {roleConfig.label}
+              </Badge>
+            </div>
+
+            <p className="text-xs sm:text-sm text-ink-helper mt-1 leading-relaxed">
+              {roleConfig.subtitle}
+            </p>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+};

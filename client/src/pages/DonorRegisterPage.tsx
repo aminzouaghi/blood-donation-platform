@@ -1,19 +1,42 @@
 import { useState, useEffect, type FC, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import {
+  Droplet,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  Phone,
+  LocateFixed,
+  CheckCircle2,
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  UserPlus,
+  Loader2,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BloodType, Wilaya } from '../types/auth';
 import { apiFetch } from '../lib/api';
+import { toArabicError } from '../lib/errors';
+import { Button, Input, Alert, BloodTypePicker, Card, CardContent, PasswordRequirements, WilayaSelect } from '../components/ui';
 
 export const DonorRegisterPage: FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [bloodType, setBloodType] = useState<BloodType>('O_POS');
-  const [wilayaCode, setWilayaCode] = useState<number>(25);
+  const [wilayaCode, setWilayaCode] = useState<number | ''>('');
   const [wilayas, setWilayas] = useState<Wilaya[]>([]);
-  const [phone, setPhone] = useState('0550123456');
-  const [lat, setLat] = useState<number>(36.365);
-  const [lng, setLng] = useState<number>(6.6147);
-  const [geoStatus, setGeoStatus] = useState<string>('');
+  const [phone, setPhone] = useState('');
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
+
+  // Geolocation state
+  const [geoState, setGeoState] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [geoMessage, setGeoMessage] = useState<string>('');
+  const [isManualCoordsOpen, setIsManualCoordsOpen] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -26,7 +49,6 @@ export const DonorRegisterPage: FC = () => {
       .then((res) => {
         if (res.wilayas && res.wilayas.length > 0) {
           setWilayas(res.wilayas);
-          setWilayaCode(res.wilayas[0].code);
         }
       })
       .catch((err) => {
@@ -42,26 +64,83 @@ export const DonorRegisterPage: FC = () => {
   // Browser Geolocation
   const handleDetectLocation = () => {
     if (!navigator.geolocation) {
-      setGeoStatus('خاصية تحديد الموقع غير مدعومة في متصفحك.');
+      setGeoState('error');
+      setGeoMessage('خاصية تحديد الموقع الجغرافي غير مدعومة في متصفحك. يرجى إدخال الإحداثيات يدوياً أو اختيار ولايتك.');
+      setIsManualCoordsOpen(true);
       return;
     }
 
-    setGeoStatus('جاري تحديد الإحداثيات الجغرافية...');
+    setGeoState('loading');
+    setGeoMessage('جاري تحديد الإحداثيات الجغرافية عبر الأقمار الصناعية...');
+
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setLat(Number(pos.coords.latitude.toFixed(6)));
-        setLng(Number(pos.coords.longitude.toFixed(6)));
-        setGeoStatus('تم تحديد موقعك بدقة بنجاح! ✅');
+        // Save original full-precision coordinates directly
+        setLat(pos.coords.latitude);
+        setLng(pos.coords.longitude);
+        setGeoState('success');
       },
-      () => {
-        setGeoStatus('تعذر الوصول للإحداثيات التلقائية؛ تم ضبط الإحداثيات الافتراضية لقسنطينة.');
-      }
+      (err) => {
+        setGeoState('error');
+        let msg = 'تعذر الوصول للإحداثيات التلقائية؛ يرجى فتح قسم "إدخال الإحداثيات يدوياً" أدناه وإدخالها.';
+        if (err.code === err.PERMISSION_DENIED) {
+          msg = 'تم رفض إذن الوصول للموقع. يمكنك السماح به من شريط العنوان أو استخدام قسم "إدخال الإحداثيات يدوياً" أدناه.';
+        } else if (err.code === err.TIMEOUT) {
+          msg = 'استغرق تحديد الموقع وقتاً طويلاً. يرجى إعادة المحاولة أو إدخال الإحداثيات يدوياً.';
+        }
+        setGeoMessage(msg);
+        setIsManualCoordsOpen(true);
+      },
+      { timeout: 10000, enableHighAccuracy: true }
     );
   };
+
+  // Password rules validation
+  const hasMinLength = password.length >= 8;
+  const hasLetter = /[a-zA-Z]/.test(password) || /[\u0600-\u06FF]/.test(password);
+  const hasNumber = /[0-9]/.test(password);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!wilayaCode || Number(wilayaCode) === 0) {
+      setError('يرجى اختيار الولاية من القائمة.');
+      return;
+    }
+
+    if (!phone.trim()) {
+      setError('يرجى إدخال رقم الهاتف النقال.');
+      return;
+    }
+
+    // Coordinates are required by the system
+    if (lat === null || lng === null || isNaN(Number(lat)) || isNaN(Number(lng))) {
+      setError('الموقع الجغرافي إلزامي لتسجيل حساب المتبرع؛ يرجى الضغط على "استخدم موقعي الحالي" أو إدخال الإحداثيات يدوياً.');
+      setIsManualCoordsOpen(true);
+      return;
+    }
+
+    const parsedLat = Number(lat);
+    const parsedLng = Number(lng);
+
+    if (parsedLat < 18 || parsedLat > 38) {
+      setError('خط العرض يجب أن يكون ضمن النطاق الجغرافي للجزائر (بين 18 و 38).');
+      setIsManualCoordsOpen(true);
+      return;
+    }
+
+    if (parsedLng < -9 || parsedLng > 12) {
+      setError('خط الطول يجب أن يكون ضمن النطاق الجغرافي للجزائر (بين -9 و 12).');
+      setIsManualCoordsOpen(true);
+      return;
+    }
+
+    if (!hasMinLength || !hasLetter || !hasNumber) {
+      setError('يرجى استيفاء شروط كلمة المرور (8 أحرف على الأقل تحتوي حروفاً وأرقاماً).');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -71,192 +150,302 @@ export const DonorRegisterPage: FC = () => {
         bloodType,
         wilayaCode: Number(wilayaCode),
         phone,
-        lat: Number(lat),
-        lng: Number(lng),
+        lat: parsedLat,
+        lng: parsedLng,
       });
 
       navigate('/dashboard');
     } catch (err: any) {
-      setError(err.message || 'حدث خطأ أثناء تسجيل حساب المتبرع.');
+      setError(toArabicError(err, 'حدث خطأ أثناء تسجيل حساب المتبرع.'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div style={{
-      maxWidth: '520px',
-      margin: '2rem auto',
-      padding: '2rem',
-      backgroundColor: '#ffffff',
-      borderRadius: '12px',
-      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-      direction: 'rtl',
-      fontFamily: 'system-ui, sans-serif'
-    }}>
-      <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-        <span style={{ fontSize: '2.5rem' }}>🩸</span>
-        <h2 style={{ color: '#111827', margin: '0.5rem 0' }}>تسجيل متبرع جديد</h2>
-        <p style={{ color: '#6b7280', fontSize: '0.875rem', margin: 0 }}>
-          انضم لشبكة التبرع بالدم وساهم في إنقاذ الأرواح في ولايتك والولايات المجاورة
-        </p>
-      </div>
+    <div className="min-h-[calc(100vh-5rem)] py-6 sm:py-10 px-4 sm:px-6 lg:px-8 flex justify-center items-center">
+      <Card className="w-full max-w-2xl shadow-elevated border-border-subtle bg-surface">
+        <CardContent className="p-5 sm:p-10 pt-7 sm:pt-10">
+          {/* Header */}
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-primary-50 border border-primary-200/60 shadow-sm mb-4 mt-1">
+              <Droplet className="w-6 h-6 text-primary-600 fill-primary-600" />
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight mb-2">
+              تسجيل متبرع جديد
+            </h1>
+            <p className="text-sm text-ink-muted leading-relaxed max-w-md mx-auto text-balance">
+              انضم لشبكة التبرع بالدم وساهم في إنقاذ الأرواح في ولايتك والولايات المجاورة
+            </p>
+          </div>
 
-      {error && (
-        <div style={{
-          backgroundColor: '#fef2f2',
-          border: '1px solid #fecaca',
-          color: '#b91c1c',
-          padding: '0.75rem',
-          borderRadius: '6px',
-          marginBottom: '1rem',
-          fontSize: '0.875rem'
-        }}>
-          {error}
-        </div>
-      )}
+          {/* Error Summary Banner with accessibility live region */}
+          {error && (
+            <Alert variant="danger" role="alert" aria-live="polite" className="mb-6">
+              {error}
+            </Alert>
+          )}
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <div>
-          <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>
-            البريد الإلكتروني
-          </label>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="donor@example.dz"
-            style={{ width: '100%', padding: '0.6rem 0.75rem', borderRadius: '6px', border: '1px solid #d1d5db', boxSizing: 'border-box' }}
-          />
-        </div>
+          <form onSubmit={handleSubmit} className="space-y-7">
+            {/* 1. Account Details Section */}
+            <div className="space-y-4">
+              <div className="pb-2 border-b border-border-divider">
+                <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-primary-600" />
+                  بيانات الحساب الأساسية
+                </h3>
+              </div>
 
-        <div>
-          <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>
-            كلمة المرور (8 أحرف على الأقل تحتوي حروف وأرقام)
-          </label>
-          <input
-            type="password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            style={{ width: '100%', padding: '0.6rem 0.75rem', borderRadius: '6px', border: '1px solid #d1d5db', boxSizing: 'border-box' }}
-          />
-        </div>
+              <Input
+                id="donor-email"
+                type="email"
+                name="email"
+                label="البريد الإلكتروني"
+                autoComplete="email"
+                dir="ltr"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="donor@example.dz"
+                startIcon={<Mail className="w-4 h-4" />}
+              />
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-          <div>
-            <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>
-              فصيلة الدم
-            </label>
-            <select
-              value={bloodType}
-              onChange={(e) => setBloodType(e.target.value as BloodType)}
-              style={{ width: '100%', padding: '0.6rem 0.75rem', borderRadius: '6px', border: '1px solid #d1d5db', boxSizing: 'border-box', backgroundColor: '#fff' }}
+              <div>
+                <Input
+                  id="donor-password"
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  label="كلمة المرور"
+                  autoComplete="new-password"
+                  dir="ltr"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  startIcon={<Lock className="w-4 h-4" />}
+                  endIcon={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                      className="p-1.5 rounded-lg hover:bg-surface-muted text-ink-muted hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  }
+                />
+
+                <PasswordRequirements password={password} />
+              </div>
+            </div>
+
+            {/* 2. Medical Info Section: Blood Type */}
+            <div className="space-y-4 pt-2">
+              <div className="pb-2 border-b border-border-divider">
+                <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-primary-600" />
+                  المعلومات الطبية
+                </h3>
+              </div>
+
+              <BloodTypePicker
+                value={bloodType}
+                onChange={setBloodType}
+                required
+              />
+            </div>
+
+            {/* 3. Location & Contact Section */}
+            <div className="space-y-4 pt-2">
+              <div className="pb-2 border-b border-border-divider">
+                <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-primary-600" />
+                  بيانات الاتصال والموقع
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  id="donor-phone"
+                  type="tel"
+                  inputMode="tel"
+                  label="رقم الهاتف النقال"
+                  required
+                  pattern="^(0|\+213)[5-7][0-9]{8}$"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="0550112233"
+                  helperText="رقم هاتفك للتواصل فقط."
+                  startIcon={<Phone className="w-4 h-4" />}
+                />
+
+                {/* Wilaya Select */}
+                <div className="w-full flex flex-col gap-1.5">
+                  <label
+                    id="donor-wilaya-label"
+                    htmlFor="donor-wilaya"
+                    className="text-sm font-semibold text-ink flex items-center justify-between"
+                  >
+                    <span>
+                      الولاية
+                      <span className="text-primary-600 ms-1 font-bold">*</span>
+                    </span>
+                  </label>
+
+                  <WilayaSelect
+                    id="donor-wilaya"
+                    labelledBy="donor-wilaya-label"
+                    value={wilayaCode}
+                    onChange={setWilayaCode}
+                    options={wilayas}
+                    required
+                    accent="primary"
+                  />
+                </div>
+              </div>
+
+              {/* Geographic Coordinates Card */}
+              <div className="p-4 rounded-2xl bg-app border border-border-subtle space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h4 className="text-sm font-bold text-ink mb-0.5">
+                      الموقع الجغرافي للمتبرع
+                    </h4>
+                    <p className="text-xs text-ink-helper leading-relaxed">
+                      يُستعمل لحساب المسافة الجغرافية الفعلية بالكيلومتر
+                    </p>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    onClick={handleDetectLocation}
+                    isLoading={geoState === 'loading'}
+                    icon={<LocateFixed className="w-4 h-4 text-primary-600 shrink-0" />}
+                    className="shrink-0 min-h-[44px] px-4 text-sm font-semibold bg-surface border-border-subtle hover:border-primary-300 shadow-sm"
+                  >
+                    استخدم موقعي الحالي
+                  </Button>
+                </div>
+
+                {/* Geolocation feedback message */}
+                {geoState === 'success' && lat !== null && lng !== null ? (
+                  <div className="flex items-start gap-2 p-2.5 rounded-xl text-xs font-medium bg-success-50 text-success-800 border border-success-200">
+                    <CheckCircle2 className="w-4 h-4 text-success-600 shrink-0 mt-0.5" />
+                    <span className="leading-relaxed">
+                      تم تحديد موقعك بدقة بنجاح (خط العرض <bdi dir="ltr">{lat.toFixed(4)}</bdi> · خط الطول <bdi dir="ltr">{lng.toFixed(4)}</bdi>)
+                    </span>
+                  </div>
+                ) : geoMessage ? (
+                  <div
+                    className={`flex items-start gap-2 p-2.5 rounded-xl text-xs font-medium ${
+                      geoState === 'error'
+                        ? 'bg-amber-50 text-amber-900 border border-amber-200'
+                        : 'bg-info-50 text-info-800 border border-info-200'
+                    }`}
+                  >
+                    {geoState === 'error' ? (
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <Loader2 className="w-4 h-4 text-info-600 shrink-0 animate-spin mt-0.5" />
+                    )}
+                    <span className="leading-relaxed">{geoMessage}</span>
+                  </div>
+                ) : null}
+
+                {/* Collapsible Manual Coordinates Section */}
+                <div className="pt-2 border-t border-border-divider">
+                  <button
+                    type="button"
+                    onClick={() => setIsManualCoordsOpen((prev) => !prev)}
+                    className="flex items-center justify-between w-full text-xs font-bold text-ink-helper hover:text-ink transition-colors py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
+                    aria-expanded={isManualCoordsOpen}
+                  >
+                    <span>إدخال الإحداثيات يدوياً (اختياري)</span>
+                    {isManualCoordsOpen ? (
+                      <ChevronUp className="w-4 h-4 text-ink-helper" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-ink-helper" />
+                    )}
+                  </button>
+
+                  {isManualCoordsOpen && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 animate-in fade-in duration-150">
+                      <div>
+                        <label htmlFor="manual-lat" className="text-xs font-medium text-ink-helper mb-1 block">
+                          خط العرض (Latitude)
+                        </label>
+                        <input
+                          id="manual-lat"
+                          type="number"
+                          step="any"
+                          min={-90}
+                          max={90}
+                          value={lat ?? ''}
+                          onChange={(e) => {
+                            const val = e.target.value === '' ? null : parseFloat(e.target.value.replace(',', '.'));
+                            setLat(val === null || isNaN(val) ? null : val);
+                          }}
+                          placeholder="36.3650"
+                          className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-surface text-ink border border-border-subtle focus:border-primary-600 focus:ring-2 focus:ring-primary-500/20 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="manual-lng" className="text-xs font-medium text-ink-helper mb-1 block">
+                          خط الطول (Longitude)
+                        </label>
+                        <input
+                          id="manual-lng"
+                          type="number"
+                          step="any"
+                          min={-180}
+                          max={180}
+                          value={lng ?? ''}
+                          onChange={(e) => {
+                            const val = e.target.value === '' ? null : parseFloat(e.target.value.replace(',', '.'));
+                            setLng(val === null || isNaN(val) ? null : val);
+                          }}
+                          placeholder="6.6147"
+                          className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-surface text-ink border border-border-subtle focus:border-primary-600 focus:ring-2 focus:ring-primary-500/20 outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Submit Button */}
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              isLoading={isSubmitting}
+              className="w-full min-h-[48px] text-base font-bold shadow-primary mt-2"
+              icon={<UserPlus className="w-5 h-5" />}
             >
-              <option value="O_NEG">O- (معطي عام)</option>
-              <option value="O_POS">O+</option>
-              <option value="A_NEG">A-</option>
-              <option value="A_POS">A+</option>
-              <option value="B_NEG">B-</option>
-              <option value="B_POS">B+</option>
-              <option value="AB_NEG">AB-</option>
-              <option value="AB_POS">AB+ (مستقبل عام)</option>
-            </select>
-          </div>
+              {isSubmitting ? 'جاري إنشاء الحساب...' : 'تسجيل الملف'}
+            </Button>
+          </form>
 
-          <div>
-            <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>
-              الولاية
-            </label>
-            <select
-              value={wilayaCode}
-              onChange={(e) => setWilayaCode(Number(e.target.value))}
-              style={{ width: '100%', padding: '0.6rem 0.75rem', borderRadius: '6px', border: '1px solid #d1d5db', boxSizing: 'border-box', backgroundColor: '#fff' }}
+          {/* Bottom Login Link */}
+          <div className="mt-8 pt-6 border-t border-border-divider text-center text-sm">
+            <span className="text-ink-muted">لديك حساب بالفعل؟ </span>
+            <Link
+              to="/login"
+              className="text-primary-600 hover:text-primary-700 font-bold transition-colors hover:underline ms-1"
             >
-              {wilayas.map((w) => (
-                <option key={w.code} value={w.code}>
-                  {w.code} - {w.nameAr} ({w.name})
-                </option>
-              ))}
-            </select>
+              تسجيل الدخول
+            </Link>
           </div>
-        </div>
-
-        <div>
-          <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>
-            رقم الهاتف النقال (سري - لا يظهر للمستشفى إلا بعد قبولك للطلب)
-          </label>
-          <input
-            type="tel"
-            required
-            pattern="^(0|\+213)[5-7][0-9]{8}$"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="0550112233"
-            style={{ width: '100%', padding: '0.6rem 0.75rem', borderRadius: '6px', border: '1px solid #d1d5db', boxSizing: 'border-box' }}
-          />
-        </div>
-
-        <div style={{ backgroundColor: '#f9fafb', padding: '0.85rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-            <span style={{ fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>إحداثيات الموقع التقريبي:</span>
-            <button
-              type="button"
-              onClick={handleDetectLocation}
-              style={{ fontSize: '0.75rem', backgroundColor: '#e5e7eb', border: 'none', padding: '0.3rem 0.6rem', borderRadius: '4px', cursor: 'pointer' }}
-            >
-              📍 تحديد موقعي الحالي
-            </button>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-            <input
-              type="number"
-              step="any"
-              value={lat}
-              onChange={(e) => setLat(parseFloat(e.target.value))}
-              placeholder="Latitude"
-              style={{ padding: '0.4rem', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #d1d5db' }}
-            />
-            <input
-              type="number"
-              step="any"
-              value={lng}
-              onChange={(e) => setLng(parseFloat(e.target.value))}
-              placeholder="Longitude"
-              style={{ padding: '0.4rem', fontSize: '0.85rem', borderRadius: '4px', border: '1px solid #d1d5db' }}
-            />
-          </div>
-          {geoStatus && <p style={{ fontSize: '0.75rem', color: '#4b5563', margin: '0.4rem 0 0 0' }}>{geoStatus}</p>}
-        </div>
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          style={{
-            backgroundColor: isSubmitting ? '#9ca3af' : '#dc2626',
-            color: '#ffffff',
-            padding: '0.75rem',
-            borderRadius: '6px',
-            border: 'none',
-            fontSize: '1rem',
-            fontWeight: 600,
-            cursor: isSubmitting ? 'not-allowed' : 'pointer',
-            marginTop: '0.5rem'
-          }}
-        >
-          {isSubmitting ? 'جاري إنشاء الحساب...' : 'تسجيل الملف'}
-        </button>
-      </form>
-
-      <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem' }}>
-        <span style={{ color: '#6b7280' }}>لديك حساب بالفعل؟ </span>
-        <Link to="/login" style={{ color: '#dc2626', fontWeight: 600, textDecoration: 'none' }}>
-          تسجيل الدخول
-        </Link>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };

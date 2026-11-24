@@ -1,14 +1,35 @@
+import { toArabicError } from './errors';
+
 const API_BASE = '/api';
+
+export type ForceLogoutReason = 'ORG_ARCHIVED' | 'SESSION_EXPIRED';
+
+export interface ForceLogoutNotice {
+  reason: ForceLogoutReason;
+  message: string;
+}
+
+type ForceLogoutHandler = (notice: ForceLogoutNotice) => void;
+
+let forceLogoutHandler: ForceLogoutHandler | null = null;
+
+export function setForceLogoutHandler(handler: ForceLogoutHandler | null) {
+  forceLogoutHandler = handler;
+}
 
 export class ApiError extends Error {
   status: number;
   details?: any;
+  code?: string;
+  handled?: boolean;
 
-  constructor(message: string, status: number, details?: any) {
+  constructor(message: string, status: number, details?: any, code?: string, handled?: boolean) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.details = details;
+    this.code = code;
+    this.handled = handled;
   }
 }
 
@@ -35,8 +56,38 @@ export async function apiFetch<T>(
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const errorMessage = data?.error || data?.message || 'An unexpected error occurred';
-    throw new ApiError(errorMessage, response.status, data?.details);
+    const rawError = data?.error || data?.message || 'An unexpected error occurred';
+    const translatedMessage = toArabicError(data || rawError);
+
+    const isAuthEndpoint =
+      endpoint.startsWith('/auth/login') ||
+      endpoint.startsWith('/auth/register');
+
+    let handled = false;
+
+    // 1. 403 response for archived organization
+    if (response.status === 403 && data?.code === 'ORG_ARCHIVED') {
+      if (!isAuthEndpoint && forceLogoutHandler) {
+        forceLogoutHandler({
+          reason: 'ORG_ARCHIVED',
+          message: translatedMessage,
+        });
+        handled = true;
+      }
+    }
+
+    // 2. 401 Session expired for authenticated requests (excluding login and register)
+    if (response.status === 401 && token && !isAuthEndpoint) {
+      if (forceLogoutHandler) {
+        forceLogoutHandler({
+          reason: 'SESSION_EXPIRED',
+          message: 'انتهت جلستك. يرجى تسجيل الدخول من جديد.',
+        });
+        handled = true;
+      }
+    }
+
+    throw new ApiError(translatedMessage, response.status, data?.details, data?.code, handled);
   }
 
   return data as T;

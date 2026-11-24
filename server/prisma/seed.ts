@@ -1,42 +1,19 @@
 import { PrismaClient, Role, OrganizationType, BloodType } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { seedWilayas } from './wilayas-seed';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('🌱 Starting Blood Network database seeding...');
 
-  // 1. Wilayas (Constantine 25 and Mila 43 + neighbors)
-  console.log('📍 Seeding Wilayas and neighbor relationships...');
-  const wilaya25 = await prisma.wilaya.upsert({
-    where: { code: 25 },
-    update: {},
-    create: {
-      code: 25,
-      name: 'Constantine',
-      nameAr: 'قسنطينة'
-    }
-  });
+  // 1. Wilayas (All 58 Algerian Wilayas + neighbors)
+  console.log('📍 Seeding all 58 Wilayas and neighbor relationships...');
+  await seedWilayas(prisma);
 
-  const wilaya43 = await prisma.wilaya.upsert({
-    where: { code: 43 },
-    update: {},
-    create: {
-      code: 43,
-      name: 'Mila',
-      nameAr: 'ميلة'
-    }
-  });
-
-  const wilaya21 = await prisma.wilaya.upsert({
-    where: { code: 21 },
-    update: {},
-    create: {
-      code: 21,
-      name: 'Skikda',
-      nameAr: 'سكيكدة'
-    }
-  });
+  const wilaya25 = { code: 25 };
+  const wilaya43 = { code: 43 };
+  const wilaya21 = { code: 21 };
 
   // Neighbor relationships (Round 3 escalation support)
   const neighbors = [
