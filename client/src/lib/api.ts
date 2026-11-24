@@ -2,17 +2,34 @@ import { toArabicError } from './errors';
 
 const API_BASE = '/api';
 
+export type ForceLogoutReason = 'ORG_ARCHIVED' | 'SESSION_EXPIRED';
+
+export interface ForceLogoutNotice {
+  reason: ForceLogoutReason;
+  message: string;
+}
+
+type ForceLogoutHandler = (notice: ForceLogoutNotice) => void;
+
+let forceLogoutHandler: ForceLogoutHandler | null = null;
+
+export function setForceLogoutHandler(handler: ForceLogoutHandler | null) {
+  forceLogoutHandler = handler;
+}
+
 export class ApiError extends Error {
   status: number;
   details?: any;
   code?: string;
+  handled?: boolean;
 
-  constructor(message: string, status: number, details?: any, code?: string) {
+  constructor(message: string, status: number, details?: any, code?: string, handled?: boolean) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.details = details;
     this.code = code;
+    this.handled = handled;
   }
 }
 
@@ -42,17 +59,35 @@ export async function apiFetch<T>(
     const rawError = data?.error || data?.message || 'An unexpected error occurred';
     const translatedMessage = toArabicError(data || rawError);
 
-    // Centralized handling for archived organization 403 response
-    if (response.status === 403 && data?.code === 'ORG_ARCHIVED') {
-      localStorage.removeItem('blood_network_token');
+    const isAuthEndpoint =
+      endpoint.startsWith('/auth/login') ||
+      endpoint.startsWith('/auth/register');
 
-      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-        sessionStorage.setItem('blood_network_archived_alert', translatedMessage);
-        window.location.href = '/login';
+    let handled = false;
+
+    // 1. 403 response for archived organization
+    if (response.status === 403 && data?.code === 'ORG_ARCHIVED') {
+      if (!isAuthEndpoint && forceLogoutHandler) {
+        forceLogoutHandler({
+          reason: 'ORG_ARCHIVED',
+          message: translatedMessage,
+        });
+        handled = true;
       }
     }
 
-    throw new ApiError(translatedMessage, response.status, data?.details, data?.code);
+    // 2. 401 Session expired for authenticated requests (excluding login and register)
+    if (response.status === 401 && token && !isAuthEndpoint) {
+      if (forceLogoutHandler) {
+        forceLogoutHandler({
+          reason: 'SESSION_EXPIRED',
+          message: 'انتهت جلستك. يرجى تسجيل الدخول من جديد.',
+        });
+        handled = true;
+      }
+    }
+
+    throw new ApiError(translatedMessage, response.status, data?.details, data?.code, handled);
   }
 
   return data as T;

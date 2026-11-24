@@ -83,8 +83,10 @@ export const DashboardPage: FC = () => {
           ? 'تم تفعيل جاهزيتك للتبرع. ستصلك التنبيهات عند وجود حاجة مطابقة.'
           : 'تم إيقاف جاهزيتك مؤقتًا، ولن تصلك تنبيهات حتى تعيد تفعيلها.'
       );
-    } catch {
-      setStatusMessage('حدث خطأ أثناء تحديث حالة الجاهزية.');
+    } catch (err: any) {
+      if (!err?.handled) {
+        setStatusMessage('حدث خطأ أثناء تحديث حالة الجاهزية.');
+      }
     } finally {
       setIsUpdating(false);
     }
@@ -111,7 +113,9 @@ export const DashboardPage: FC = () => {
           : 'تم تعليق توثيق المؤسسة الصحية.'
       );
     } catch (err: any) {
-      setStatusMessage(err.message || 'حدث خطأ أثناء تعديل حالة التوثيق.');
+      if (!err?.handled) {
+        setStatusMessage(err.message || 'حدث خطأ أثناء تعديل حالة التوثيق.');
+      }
     } finally {
       setActionOrgId(null);
     }
@@ -203,7 +207,9 @@ export const DashboardPage: FC = () => {
       setNewStaffEmail('');
       setNewStaffPassword('');
     } catch (err: any) {
-      setStaffError(err.message || 'فشل إضافة عضو الطاقم الطبي.');
+      if (!err?.handled) {
+        setStaffError(err.message || 'فشل إضافة عضو الطاقم الطبي.');
+      }
     } finally {
       setIsAddingStaff(false);
     }

@@ -1,4 +1,4 @@
-import { useState, useEffect, type FC, type FormEvent } from 'react';
+import { useState, type FC, type FormEvent } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   Droplet,
@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Activity,
   HeartHandshake,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Input, Button, Alert } from '../components/ui';
@@ -23,23 +24,15 @@ export const LoginPage: FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { login } = useAuth();
+  const { login, logoutNotice, clearLogoutNotice } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const from = (location.state as any)?.from?.pathname || '/dashboard';
 
-  // Check for redirected archived organization alert
-  useEffect(() => {
-    const archivedAlert = sessionStorage.getItem('blood_network_archived_alert');
-    if (archivedAlert) {
-      sessionStorage.removeItem('blood_network_archived_alert');
-      setError(archivedAlert);
-    }
-  }, []);
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    clearLogoutNotice();
     setError(null);
     setIsSubmitting(true);
 
@@ -54,6 +47,8 @@ export const LoginPage: FC = () => {
   };
 
   const handleQuickLogin = (demoEmail: string, demoPass: string) => {
+    clearLogoutNotice();
+    setError(null);
     setEmail(demoEmail);
     setPassword(demoPass);
   };
@@ -146,8 +141,29 @@ export const LoginPage: FC = () => {
             </p>
           </div>
 
+          {/* Forced Logout Notice (from AuthContext: ORG_ARCHIVED or SESSION_EXPIRED) */}
+          {logoutNotice && (
+            <Alert
+              variant={logoutNotice.reason === 'ORG_ARCHIVED' ? 'danger' : 'info'}
+              role={logoutNotice.reason === 'ORG_ARCHIVED' ? 'alert' : 'status'}
+              className="mb-5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span>{logoutNotice.message}</span>
+                <button
+                  type="button"
+                  onClick={clearLogoutNotice}
+                  aria-label="إغلاق التنبيه"
+                  className="p-1 rounded-lg hover:bg-black/5 transition-colors shrink-0 text-current opacity-70 hover:opacity-100"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </Alert>
+          )}
+
           {error && (
-            <Alert variant="danger" className="mb-5">
+            <Alert variant="danger" role="alert" className="mb-5">
               {error}
             </Alert>
           )}
