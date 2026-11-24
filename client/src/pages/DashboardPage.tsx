@@ -98,13 +98,13 @@ export const DashboardPage: FC = () => {
     setStatusMessage(null);
     try {
       const nextStatus = !currentStatus;
-      await apiFetch<{ organization: any }>(`/organizations/${orgId}/verify`, {
+      const res = await apiFetch<{ organization: any }>(`/organizations/${orgId}/verify`, {
         method: 'PATCH',
         body: JSON.stringify({ isVerified: nextStatus }),
       });
 
       setOrganizations((prev) =>
-        prev.map((org) => (org.id === orgId ? { ...org, isVerified: nextStatus } : org))
+        prev.map((org) => (org.id === orgId ? { ...org, ...res.organization } : org))
       );
 
       setStatusMessage(

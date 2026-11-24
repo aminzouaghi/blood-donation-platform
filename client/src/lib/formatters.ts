@@ -23,6 +23,20 @@ export function formatCount(n: number, forms: CountForms): string {
 }
 
 /**
+ * دالة مساعدة لتنسيق عدد حسابات المؤسسة
+ * (حساب واحد، حسابان، 3 إلى 10 حسابات، 11 حسابًا)
+ */
+export function formatAccountCount(n: number): string {
+  return formatCount(n, {
+    zero: 'لا توجد حسابات',
+    one: 'حساب واحد',
+    two: 'حسابان',
+    few: 'حسابات',
+    many: 'حسابًا',
+  });
+}
+
+/**
  * دالة مساعدة لتنسيق عدد الطاقم الطبي
  */
 export function formatStaffCount(n: number): string {

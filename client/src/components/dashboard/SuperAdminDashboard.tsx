@@ -21,7 +21,8 @@ import {
 } from 'lucide-react';
 import type { OrganizationDetail } from '../../types/auth';
 import { Card, Badge, Button } from '../ui';
-import { formatStaffCount, formatDate } from '../../lib/formatters';
+import { formatAccountCount, formatDate } from '../../lib/formatters';
+import { getOrgStatus } from '../../lib/organization';
 import { toArabicError } from '../../lib/errors';
 
 interface SuperAdminDashboardProps {
@@ -162,8 +163,9 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
   // Tab "الكل" ordering: قيد التدقيق أولًا، ثم الموثقة، ثم المعلّقة، وداخل كل مجموعة الأحدث أولًا
   const sortedAllOrganizations = [...organizations].sort((a, b) => {
     const getPriority = (org: OrganizationDetail) => {
-      if (!org.isVerified && suspendedOrgIds.has(org.id)) return 3; // معلّقة
-      if (org.isVerified) return 2; // موثقة
+      const status = getOrgStatus(org);
+      if (status === 'suspended' || suspendedOrgIds.has(org.id)) return 3; // معلّقة
+      if (status === 'verified') return 2; // موثقة
       return 1; // قيد التدقيق
     };
     const prioA = getPriority(a);
@@ -391,7 +393,7 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
             <span className="text-lg sm:text-2xl lg:text-3xl font-extrabold text-amber-800 block tracking-tight">
               {pendingCount}
             </span>
-            <span className="text-[10px] sm:text-[11px] text-ink-helper hidden sm:block">طلبات بانتظار المراجعة</span>
+            <span className="text-[10px] sm:text-[11px] text-ink-helper hidden sm:block">مؤسسات بانتظار مراجعتك</span>
           </div>
           <div className="hidden sm:flex w-10 h-10 lg:w-12 lg:h-12 rounded-2xl bg-amber-50 text-amber-800 items-center justify-center shrink-0 border border-amber-200">
             <Clock className="w-5 h-5 lg:w-6 lg:h-6" />
@@ -545,9 +547,12 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
               {filteredOrganizations.map((org) => {
                 const isActionLoading = actionOrgId === org.id;
+                const status = getOrgStatus(org);
                 const isCTS = org.type === 'CTS';
-                const isArchived = !!org.archivedAt;
-                const isSuspendedInSession = !org.isVerified && !isArchived && suspendedOrgIds.has(org.id);
+                const isArchived = status === 'archived';
+                const isVerified = status === 'verified';
+                const isSuspended = status === 'suspended' || (!org.isVerified && !isArchived && suspendedOrgIds.has(org.id));
+                const isPending = !isArchived && !isVerified && !isSuspended;
                 const wilayaName = org.wilaya?.nameAr || ALGERIA_WILAYAS[org.wilayaCode] || 'غير محددة';
                 const wilayaText = `${org.wilayaCode} - ${wilayaName}`;
 
@@ -578,7 +583,7 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                             <Archive className="w-3.5 h-3.5 text-slate-600" />
                             <span>مؤرشفة</span>
                           </span>
-                        ) : org.isVerified ? (
+                        ) : isVerified ? (
                           <Badge
                             variant="secondary"
                             size="sm"
@@ -587,15 +592,11 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                           >
                             موثقة
                           </Badge>
-                        ) : isSuspendedInSession ? (
-                          <Badge
-                            variant="danger"
-                            size="sm"
-                            className="bg-danger-50 text-danger-700 border border-danger-200 font-semibold"
-                            icon={<XCircle className="w-3.5 h-3.5 text-danger-700" />}
-                          >
-                            معلّقة
-                          </Badge>
+                        ) : isSuspended ? (
+                          <span className="inline-flex items-center justify-center select-none whitespace-nowrap text-xs px-2.5 py-1 rounded-full gap-1.5 bg-red-50 text-red-700 border border-red-200 font-semibold">
+                            <PauseCircle className="w-3.5 h-3.5 text-red-700" />
+                            <span>معلّقة</span>
+                          </span>
                         ) : (
                           <Badge
                             variant="warning"
@@ -678,12 +679,12 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                           </div>
                         )}
 
-                        {/* Staff count with grammatically sound Arabic formatter */}
+                        {/* Account count with grammatically sound Arabic formatter */}
                         <div className="flex items-center gap-2">
                           <Users className="w-4 h-4 text-ink-muted shrink-0" />
-                          <span className="font-medium text-ink">الطاقم الطبي المسجل:</span>
+                          <span className="font-medium text-ink">حسابات المؤسسة:</span>
                           <span className="font-bold text-ink">
-                            {formatStaffCount(org._count?.users ?? 0)}
+                            {formatAccountCount(org._count?.users ?? 0)}
                           </span>
                         </div>
                       </div>
@@ -711,7 +712,7 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                             </>
                           )}
                         </button>
-                      ) : !org.isVerified && !isSuspendedInSession ? (
+                      ) : isPending ? (
                         /* Pending Org Actions: Approve + Reject */
                         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                           <button
@@ -738,48 +739,62 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                             <span>رفض الطلب</span>
                           </button>
                         </div>
-                      ) : (
-                        /* Verified or Suspended Org Actions */
+                      ) : isSuspended ? (
+                        /* Suspended Org Actions: Re-approve + Archive link */
                         <div className="space-y-2">
-                          {org.isVerified ? (
+                          <button
+                            type="button"
+                            onClick={(e) => openConfirmDialog(org, 'verify', e.currentTarget)}
+                            disabled={isActionLoading}
+                            className="w-full min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-secondary-700 hover:bg-secondary-800 text-white shadow-sm transition-colors duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-1 disabled:opacity-60 disabled:cursor-wait"
+                          >
+                            {isActionLoading ? (
+                              <>
+                                <Loader2 className="w-4 h-4 text-white animate-spin" />
+                                <span>جارٍ المعالجة...</span>
+                              </>
+                            ) : (
+                              <>
+                                <CheckCircle2 className="w-4 h-4 text-white" />
+                                <span>إعادة اعتماد المؤسسة</span>
+                              </>
+                            )}
+                          </button>
+
+                          {/* Secondary link for Archive (فهي ليست طلبًا جديدًا) */}
+                          <div className="text-center pt-1">
                             <button
                               type="button"
-                              onClick={(e) => openConfirmDialog(org, 'suspend', e.currentTarget)}
+                              onClick={(e) => openConfirmDialog(org, 'archive', e.currentTarget)}
                               disabled={isActionLoading}
-                              className="w-full min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-danger-200 text-danger-700 hover:bg-danger-50 transition-colors duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-500 focus-visible:ring-offset-1 disabled:opacity-60 disabled:cursor-wait"
+                              className="text-xs text-ink-muted hover:text-danger-700 transition-colors inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-danger-500 rounded px-1 py-0.5"
                             >
-                              {isActionLoading ? (
-                                <>
-                                  <Loader2 className="w-4 h-4 text-danger-700 animate-spin" />
-                                  <span>جارٍ المعالجة...</span>
-                                </>
-                              ) : (
-                                <>
-                                  <PauseCircle className="w-4 h-4 text-danger-700" />
-                                  <span>تعليق التوثيق</span>
-                                </>
-                              )}
+                              <Archive className="w-3.5 h-3.5" />
+                              <span>أرشفة المؤسسة</span>
                             </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={(e) => openConfirmDialog(org, 'verify', e.currentTarget)}
-                              disabled={isActionLoading}
-                              className="w-full min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-secondary-700 hover:bg-secondary-800 text-white shadow-sm transition-colors duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-1 disabled:opacity-60 disabled:cursor-wait"
-                            >
-                              {isActionLoading ? (
-                                <>
-                                  <Loader2 className="w-4 h-4 text-white animate-spin" />
-                                  <span>جارٍ المعالجة...</span>
-                                </>
-                              ) : (
-                                <>
-                                  <CheckCircle2 className="w-4 h-4 text-white" />
-                                  <span>اعتماد المؤسسة</span>
-                                </>
-                              )}
-                            </button>
-                          )}
+                          </div>
+                        </div>
+                      ) : (
+                        /* Verified Org Actions */
+                        <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={(e) => openConfirmDialog(org, 'suspend', e.currentTarget)}
+                            disabled={isActionLoading}
+                            className="w-full min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-danger-200 text-danger-700 hover:bg-danger-50 transition-colors duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-500 focus-visible:ring-offset-1 disabled:opacity-60 disabled:cursor-wait"
+                          >
+                            {isActionLoading ? (
+                              <>
+                                <Loader2 className="w-4 h-4 text-danger-700 animate-spin" />
+                                <span>جارٍ المعالجة...</span>
+                              </>
+                            ) : (
+                              <>
+                                <PauseCircle className="w-4 h-4 text-danger-700" />
+                                <span>تعليق التوثيق</span>
+                              </>
+                            )}
+                          </button>
 
                           {/* Secondary less prominent link for Archive */}
                           <div className="text-center pt-1">
@@ -841,7 +856,9 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
               <div className="space-y-1">
                 <h3 id="confirm-dialog-title" className="text-base sm:text-lg font-bold text-ink">
                   {confirmDialog.actionType === 'verify'
-                    ? 'تأكيد اعتماد المؤسسة الصحية'
+                    ? confirmDialog.org?.suspendedAt || suspendedOrgIds.has(confirmDialog.org?.id || '')
+                      ? 'تأكيد إعادة اعتماد المؤسسة الصحية'
+                      : 'تأكيد اعتماد المؤسسة الصحية'
                     : confirmDialog.actionType === 'suspend'
                     ? 'تأكيد تعليق توثيق المؤسسة'
                     : confirmDialog.actionType === 'reject'
@@ -918,9 +935,15 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
             {/* Description & Impact Summary */}
             <p id="confirm-dialog-desc" className="text-xs sm:text-sm text-ink-helper leading-relaxed">
               {confirmDialog.actionType === 'verify' ? (
-                <>
-                  سيؤدي اعتماد المؤسسة إلى توثيقها في شبكة الدم، وتهيئة سجلات مخزون الفصائل عند أول اعتماد، وتمكينها من ميزات المنصة المخصصة للمؤسسات الموثقة.
-                </>
+                confirmDialog.org?.suspendedAt || suspendedOrgIds.has(confirmDialog.org?.id || '') ? (
+                  <>
+                    سيؤدي إعادة اعتماد المؤسسة إلى استئناف توثيقها في شبكة الدم، وتمكينها مجددًا من ميزات المنصة المخصصة للمؤسسات الموثقة.
+                  </>
+                ) : (
+                  <>
+                    سيؤدي اعتماد المؤسسة إلى توثيقها في شبكة الدم، وتهيئة سجلات مخزون الفصائل، وتمكينها من ميزات المنصة المخصصة للمؤسسات الموثقة.
+                  </>
+                )
               ) : confirmDialog.actionType === 'suspend' ? (
                 <>
                   سيؤدي تعليق التوثيق إلى إيقاف حالة الاعتماد للمؤسسة مؤقتًا وتحويلها إلى حالة معلّقة، مع الاحتفاظ الكامل بسجلاتها وبياناتها في المنصة.
@@ -1012,7 +1035,9 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                     <span>جارٍ المعالجة...</span>
                   </>
                 ) : confirmDialog.actionType === 'verify' ? (
-                  'تأكيد الاعتماد'
+                  confirmDialog.org?.suspendedAt || suspendedOrgIds.has(confirmDialog.org?.id || '')
+                    ? 'تأكيد إعادة الاعتماد'
+                    : 'تأكيد الاعتماد'
                 ) : confirmDialog.actionType === 'suspend' ? (
                   'تأكيد التعليق'
                 ) : confirmDialog.actionType === 'reject' ? (

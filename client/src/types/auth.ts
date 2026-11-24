@@ -29,6 +29,7 @@ export interface OrganizationProfile {
   wilayaCode: number;
   phone?: string;
   isVerified: boolean;
+  suspendedAt?: string | null;
   archivedAt?: string | null;
   archiveReason?: string | null;
 }
