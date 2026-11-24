@@ -1,6 +1,29 @@
 import { useState, useEffect, type FC, type FormEvent } from 'react';
+import {
+  Hospital,
+  Droplet,
+  Phone,
+  MapPin,
+  Users,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  UserPlus,
+  Loader2,
+  RefreshCw,
+  Lock,
+  Boxes,
+  BellRing,
+} from 'lucide-react';
 import type { User, StaffMember } from '../../types/auth';
 import { apiFetch } from '../../lib/api';
+import { toArabicError } from '../../lib/errors';
+import { formatAccountCount, formatDate } from '../../lib/formatters';
+import { formatWilayaWithCode } from '../../lib/wilayas';
+import { getOrgStatus } from '../../lib/organization';
+import { Card, CardContent, Badge, Button, Input, Alert, PasswordRequirements } from '../ui';
 
 interface OrgDashboardProps {
   user: User;
@@ -8,8 +31,12 @@ interface OrgDashboardProps {
 
 export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
+  const [isLoadingStaff, setIsLoadingStaff] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const [newStaffEmail, setNewStaffEmail] = useState('');
   const [newStaffPassword, setNewStaffPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isAddingStaff, setIsAddingStaff] = useState(false);
   const [staffError, setStaffError] = useState<string | null>(null);
   const [staffSuccess, setStaffSuccess] = useState<string | null>(null);
@@ -17,25 +44,36 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
   const isOrgManager = user.role === 'ORG_MANAGER';
   const org = user.organization;
 
-  // Load staff members (exact existing behavior preserved for Commit 2)
-  useEffect(() => {
-    if (org?.id) {
-      apiFetch<{ staff: StaffMember[] }>(`/organizations/${org.id}/staff`)
-        .then((res) => {
-          setStaffList(res.staff || []);
-        })
-        .catch((err) => {
-          console.error('Failed to load staff list:', err);
-        });
+  // جلب قائمة الحسابات للمدير فقط
+  const loadStaff = async () => {
+    if (!org?.id || !isOrgManager) return;
+    setIsLoadingStaff(true);
+    setLoadError(null);
+    try {
+      const res = await apiFetch<{ staff: StaffMember[] }>(`/organizations/${org.id}/staff`);
+      setStaffList(res.staff || []);
+    } catch (err: any) {
+      if (err?.handled) return;
+      setLoadError(toArabicError(err, 'فشل تحميل قائمة الحسابات، يرجى المحاولة مجددًا.'));
+    } finally {
+      setIsLoadingStaff(false);
     }
-  }, [org?.id]);
+  };
+
+  useEffect(() => {
+    if (isOrgManager && org?.id) {
+      loadStaff();
+    }
+  }, [isOrgManager, org?.id]);
 
   if (!org) return null;
 
-  // Add staff member
+  const orgStatus = getOrgStatus(org);
+
+  // إضافة حساب طاقم طبي (للمدير فقط)
   const handleAddStaff = async (e: FormEvent) => {
     e.preventDefault();
-    if (!org.id) return;
+    if (!org.id || !isOrgManager) return;
     setStaffError(null);
     setStaffSuccess(null);
     setIsAddingStaff(true);
@@ -46,184 +84,405 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
         {
           method: 'POST',
           body: JSON.stringify({
-            email: newStaffEmail,
+            email: newStaffEmail.trim(),
             password: newStaffPassword,
           }),
         }
       );
 
       setStaffList((prev) => [...prev, res.staff]);
-      setStaffSuccess(`تمت إضافة عضو الطاقم الطبي (${res.staff.email}) بنجاح.`);
+      setStaffSuccess(`تمت إضافة الحساب (${res.staff.email}) بنجاح.`);
       setNewStaffEmail('');
       setNewStaffPassword('');
+      setShowPassword(false);
     } catch (err: any) {
-      if (!err?.handled) {
-        setStaffError(err.message || 'فشل إضافة عضو الطاقم الطبي.');
-      }
+      if (err?.handled) return;
+      setStaffError(toArabicError(err, 'فشل إضافة الحساب، يرجى المحاولة مجددًا.'));
     } finally {
       setIsAddingStaff(false);
     }
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      {/* Org Profile Header */}
-      <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
-          <div>
-            <h2 style={{ fontSize: '1.25rem', color: '#111827', margin: 0 }}>
-              {org.name}
-            </h2>
-            <p style={{ color: '#6b7280', fontSize: '0.875rem', margin: '0.25rem 0 0 0' }}>
-              النوع: {org.type === 'CTS' ? 'مركز حقن دم (CTS)' : 'مؤسسة استشفائية (Hospital)'} | ولاية {org.wilayaCode}
+    <div className="space-y-6">
+      {/* 1. شريط حالة التوثيق الدائم (role="status") */}
+      <div role="status" aria-live="polite">
+        {orgStatus === 'pending' && (
+          <div className="p-4 sm:p-5 rounded-2xl bg-warning-50 border border-warning-200 text-warning-800 flex items-start gap-3.5">
+            <Clock className="w-5 h-5 text-warning-500 shrink-0 mt-0.5" />
+            <p className="text-sm font-medium leading-relaxed">
+              مؤسستك قيد التدقيق من إدارة المنصة. يمكنك تجهيز فريقك الآن، وتتاح ميزات المؤسسات الموثقة بعد الاعتماد.
             </p>
           </div>
-          <span
-            style={{
-              backgroundColor: org.isVerified ? '#dcfce7' : '#fef9c3',
-              color: org.isVerified ? '#15803d' : '#854d0e',
-              padding: '0.3rem 0.75rem',
-              borderRadius: '9999px',
-              fontWeight: 600,
-              fontSize: '0.8rem',
-            }}
-          >
-            {org.isVerified ? 'موثقة رسمياً ومفعلة' : 'قيد التدقيق من المشرف العام'}
-          </span>
-        </div>
+        )}
 
-        {/* Verification Status Alert */}
-        {!org.isVerified ? (
-          <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fef3c7', padding: '0.85rem', borderRadius: '8px', color: '#92400e', fontSize: '0.85rem' }}>
-            <strong>تنبيه:</strong> مؤسستك مسجلة لكنها قيد التدقيق من قبل المشرف العام. صلاحيات إنشاء طلبات الدم وتعديل المخزون ستُتاح فور اعتماد المؤسسة رسمياً.
+        {orgStatus === 'suspended' && (
+          <div className="p-4 sm:p-5 rounded-2xl bg-danger-50 border border-danger-200 text-danger-700 flex items-start gap-3.5">
+            <AlertCircle className="w-5 h-5 text-danger-500 shrink-0 mt-0.5" />
+            <p className="text-sm font-medium leading-relaxed">
+              تم تعليق توثيق مؤسستك مؤقتًا من إدارة المنصة، ولا تتاح ميزات المؤسسات الموثقة حتى تُعاد مراجعتها. للاستفسار تواصل مع إدارة المنصة.
+            </p>
           </div>
-        ) : (
-          <div style={{ backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', padding: '0.85rem', borderRadius: '8px', color: '#166534', fontSize: '0.85rem' }}>
-            <strong>المؤسسة معتمدة:</strong> يمكنك إدارة الطاقم الطبي، وفي الخطوات القادمة ستتمكن من إدارة مخزون الدم وإنشاء طلبات الاستغاثة.
+        )}
+
+        {orgStatus === 'verified' && (
+          <div className="p-4 sm:p-5 rounded-2xl bg-secondary-50 border border-secondary-200 text-secondary-800 flex items-start gap-3.5">
+            <CheckCircle2 className="w-5 h-5 text-secondary-600 shrink-0 mt-0.5" />
+            <p className="text-sm font-medium leading-relaxed">
+              مؤسستك موثقة على المنصة.
+            </p>
           </div>
         )}
       </div>
 
-      {/* Staff Management (Available to Org Manager) */}
-      {isOrgManager && (
-        <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '1.5rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-            <div>
-              <h3 style={{ fontSize: '1.1rem', color: '#111827', margin: 0 }}>
-                إدارة الطاقم الطبي للمؤسسة (Medical Staff)
-              </h3>
-              <p style={{ color: '#6b7280', fontSize: '0.85rem', margin: '0.25rem 0 0 0' }}>
-                إضافة الموظفين والأطباء المصرح لهم بإدارة المخزون والتأكيد
-              </p>
+      {/* 2. بطاقة معلومات المؤسسة */}
+      <Card className="p-5 sm:p-6 bg-surface border-border-subtle shadow-card rounded-2xl">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-border-divider">
+          <div className="space-y-2 min-w-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h2 className="text-lg sm:text-xl font-bold text-ink min-w-0 break-words [overflow-wrap:anywhere]">
+                <bdi dir="auto">{org.name}</bdi>
+              </h2>
+              <Badge
+                variant="neutral"
+                icon={
+                  org.type === 'HOSPITAL' ? (
+                    <Hospital className="w-3.5 h-3.5" />
+                  ) : (
+                    <Droplet className="w-3.5 h-3.5" />
+                  )
+                }
+              >
+                {org.type === 'HOSPITAL' ? 'مستشفى' : 'مركز حقن الدم'}
+              </Badge>
             </div>
-            <span style={{ fontSize: '0.85rem', color: '#4b5563', backgroundColor: '#f3f4f6', padding: '0.2rem 0.6rem', borderRadius: '6px' }}>
-              إجمالي الطاقم: {staffList.length}
-            </span>
+            <p className="text-xs sm:text-sm text-ink-helper">
+              معلومات المنشأة الصحية المسجلة في النظام
+            </p>
           </div>
 
-          {staffSuccess && (
-            <div style={{ backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', padding: '0.6rem 0.8rem', borderRadius: '6px', marginBottom: '1rem', fontSize: '0.85rem' }}>
-              {staffSuccess}
-            </div>
-          )}
-
-          {staffError && (
-            <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', padding: '0.6rem 0.8rem', borderRadius: '6px', marginBottom: '1rem', fontSize: '0.85rem' }}>
-              {staffError}
-            </div>
-          )}
-
-          {/* Add Staff Form */}
-          <form onSubmit={handleAddStaff} style={{ backgroundColor: '#f9fafb', padding: '1rem', borderRadius: '8px', border: '1px solid #e5e7eb', marginBottom: '1.5rem' }}>
-            <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.9rem', color: '#374151' }}>
-              إضافة عضو طاقم جديد (Org Staff)
-            </h4>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '0.75rem', alignItems: 'flex-end' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', color: '#4b5563', marginBottom: '0.25rem' }}>
-                  البريد الإلكتروني للطبيب / الموظف
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={newStaffEmail}
-                  onChange={(e) => setNewStaffEmail(e.target.value)}
-                  placeholder="doctor.ahmed@hospital.dz"
-                  style={{ width: '100%', padding: '0.5rem 0.7rem', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '0.85rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', color: '#4b5563', marginBottom: '0.25rem' }}>
-                  كلمة المرور (8 خانات)
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={newStaffPassword}
-                  onChange={(e) => setNewStaffPassword(e.target.value)}
-                  placeholder="••••••••"
-                  style={{ width: '100%', padding: '0.5rem 0.7rem', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '0.85rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={isAddingStaff}
-                style={{
-                  padding: '0.55rem 1rem',
-                  backgroundColor: '#0284c7',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: isAddingStaff ? 'wait' : 'pointer',
-                }}
-              >
-                {isAddingStaff ? 'جاري الإضافة...' : 'إضافة الموظف'}
-              </button>
-            </div>
-          </form>
-
-          {/* Staff Table */}
-          <div style={{ border: '1px solid #e5e7eb', borderRadius: '8px', overflow: 'hidden' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', fontSize: '0.85rem' }}>
-              <thead style={{ backgroundColor: '#f9fafb', borderBottom: '1px solid #e5e7eb' }}>
-                <tr>
-                  <th style={{ padding: '0.6rem 1rem', color: '#4b5563' }}>البريد الإلكتروني</th>
-                  <th style={{ padding: '0.6rem 1rem', color: '#4b5563' }}>الدور الوظيفي</th>
-                  <th style={{ padding: '0.6rem 1rem', color: '#4b5563' }}>تاريخ الانضمام</th>
-                </tr>
-              </thead>
-              <tbody>
-                {staffList.map((s) => (
-                  <tr key={s.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                    <td style={{ padding: '0.6rem 1rem', fontWeight: 500, color: '#111827' }}>{s.email}</td>
-                    <td style={{ padding: '0.6rem 1rem' }}>
-                      <span
-                        style={{
-                          fontSize: '0.75rem',
-                          padding: '0.15rem 0.5rem',
-                          borderRadius: '9999px',
-                          backgroundColor: s.role === 'ORG_MANAGER' ? '#e0e7ff' : '#f3f4f6',
-                          color: s.role === 'ORG_MANAGER' ? '#3730a3' : '#374151',
-                          fontWeight: 600,
-                        }}
-                      >
-                        {s.role === 'ORG_MANAGER' ? 'مدير المؤسسة' : 'طاقم طبي'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '0.6rem 1rem', color: '#6b7280' }}>
-                      {new Date(s.createdAt).toLocaleDateString('ar-DZ')}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div>
+            {orgStatus === 'verified' && (
+              <Badge variant="success" dot>
+                موثقة
+              </Badge>
+            )}
+            {orgStatus === 'suspended' && (
+              <Badge variant="danger" dot>
+                معلّقة
+              </Badge>
+            )}
+            {orgStatus === 'pending' && (
+              <Badge variant="warning" dot>
+                قيد التدقيق
+              </Badge>
+            )}
           </div>
         </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-app border border-border-subtle min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-surface flex items-center justify-center text-ink-muted shrink-0 border border-border-subtle">
+              <MapPin className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <span className="block text-xs text-ink-helper">الولاية</span>
+              <span className="text-sm font-semibold text-ink min-w-0 break-words">
+                {formatWilayaWithCode(org.wilayaCode)}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-app border border-border-subtle min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-surface flex items-center justify-center text-ink-muted shrink-0 border border-border-subtle">
+              <Phone className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <span className="block text-xs text-ink-helper">رقم الهاتف</span>
+              {org.phone ? (
+                <bdi dir="ltr" className="block text-sm font-semibold text-ink">
+                  {org.phone}
+                </bdi>
+              ) : (
+                <span className="text-sm text-ink-helper">غير محدد</span>
+              )}
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* 3. الميزات الحساسة والخدمات المستقبلية */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-bold text-ink">
+            خدمات المنشأة الصحية
+          </h3>
+          {(orgStatus === 'pending' || orgStatus === 'suspended') && (
+            <span className="text-xs font-medium text-ink-helper">
+              تتاح بعد اعتماد مؤسستك
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* بطاقة المخزون */}
+          <Card
+            className={`p-5 rounded-2xl border transition-all ${
+              orgStatus === 'verified'
+                ? 'bg-surface border-border-subtle shadow-card'
+                : 'bg-surface-muted/60 border-dashed border-border-subtle opacity-80'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3 mb-2.5">
+              <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center text-primary-600 shrink-0">
+                <Boxes className="w-5 h-5" />
+              </div>
+              {orgStatus === 'verified' ? (
+                <Badge variant="info" size="sm">
+                  المرحلة القادمة
+                </Badge>
+              ) : (
+                <Badge variant="neutral" size="sm" icon={<Lock className="w-3 h-3" />}>
+                  تتاح بعد اعتماد مؤسستك
+                </Badge>
+              )}
+            </div>
+            <h4 className="text-sm font-bold text-ink mb-1">
+              إدارة مخزون الفصائل
+            </h4>
+            <p className="text-xs text-ink-muted leading-relaxed">
+              متابعة وتحديث رصيد أكياس الدم بمختلف الزمر وإدارة التنبيهات للنقص الحرج داخل المنشأة.
+            </p>
+          </Card>
+
+          {/* بطاقة طلبات الدم */}
+          <Card
+            className={`p-5 rounded-2xl border transition-all ${
+              orgStatus === 'verified'
+                ? 'bg-surface border-border-subtle shadow-card'
+                : 'bg-surface-muted/60 border-dashed border-border-subtle opacity-80'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3 mb-2.5">
+              <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center text-primary-600 shrink-0">
+                <BellRing className="w-5 h-5" />
+              </div>
+              {orgStatus === 'verified' ? (
+                <Badge variant="info" size="sm">
+                  المرحلة القادمة
+                </Badge>
+              ) : (
+                <Badge variant="neutral" size="sm" icon={<Lock className="w-3 h-3" />}>
+                  تتاح بعد اعتماد مؤسستك
+                </Badge>
+              )}
+            </div>
+            <h4 className="text-sm font-bold text-ink mb-1">
+              طلبات الدم والاستغاثة
+            </h4>
+            <p className="text-xs text-ink-muted leading-relaxed">
+              إطلاق نداءات التبرع العاجلة وتوجيه الإشعارات الفورية للمتبرعين المتطابقين جغرافيًا.
+            </p>
+          </Card>
+        </div>
+      </div>
+
+      {/* 4. إدارة الطاقم (مخصصة للمدير وحده) */}
+      {isOrgManager && (
+        <Card className="bg-surface border-border-subtle shadow-card rounded-2xl overflow-hidden">
+          <div className="p-5 sm:p-6 border-b border-border-divider">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h3 className="text-lg font-bold text-ink flex items-center gap-2">
+                    <Users className="w-5 h-5 text-primary-600 shrink-0" />
+                    <span>حسابات المؤسسة</span>
+                  </h3>
+                  <Badge variant="neutral" size="sm">
+                    {formatAccountCount(staffList.length)}
+                  </Badge>
+                </div>
+                <p className="text-xs sm:text-sm text-ink-helper mt-1">
+                  إدارة أعضاء الطاقم الطبي المصرح لهم بالدخول واستخدام ميزات المنشأة
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <CardContent className="p-5 sm:p-6 space-y-6">
+            {/* رسائل التنبيه والنجاح */}
+            {staffSuccess && (
+              <Alert variant="success">
+                {staffSuccess}
+              </Alert>
+            )}
+
+            {staffError && (
+              <Alert variant="danger">
+                {staffError}
+              </Alert>
+            )}
+
+            {/* نموذج إضافة موظف */}
+            <form
+              onSubmit={handleAddStaff}
+              className="bg-app border border-border-subtle rounded-2xl p-4 sm:p-5 space-y-4"
+            >
+              <div className="flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-primary-600 shrink-0" />
+                <h4 className="text-sm font-bold text-ink">
+                  إضافة عضو طاقم طبي جديد
+                </h4>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                {/* البريد الإلكتروني */}
+                <div className="lg:col-span-5 min-w-0">
+                  <Input
+                    type="email"
+                    required
+                    label="البريد الإلكتروني"
+                    placeholder="doctor@hospital.dz"
+                    dir="ltr"
+                    value={newStaffEmail}
+                    onChange={(e) => setNewStaffEmail(e.target.value)}
+                  />
+                </div>
+
+                {/* كلمة المرور مع زر الإظهار وشروطها */}
+                <div className="lg:col-span-5 min-w-0">
+                  <Input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    label="كلمة المرور"
+                    placeholder="••••••••"
+                    dir="ltr"
+                    value={newStaffPassword}
+                    onChange={(e) => setNewStaffPassword(e.target.value)}
+                    endIcon={
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="p-1 text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-lg min-w-[36px] min-h-[36px] flex items-center justify-center transition-colors"
+                        aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                      >
+                        {showPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    }
+                  />
+                  {newStaffPassword.length > 0 && (
+                    <PasswordRequirements password={newStaffPassword} />
+                  )}
+                </div>
+
+                {/* الدور الوظيفي الثابت والزر */}
+                <div className="lg:col-span-2 flex flex-col justify-between gap-1.5 self-start pt-0 sm:pt-6">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    isLoading={isAddingStaff}
+                    className="w-full min-h-[44px]"
+                    icon={<UserPlus className="w-4 h-4" />}
+                  >
+                    {isAddingStaff ? 'جاري الإضافة...' : 'إضافة الحساب'}
+                  </Button>
+                  <p className="text-[11px] text-ink-helper text-center">
+                    الدور محدد: طاقم طبي
+                  </p>
+                </div>
+              </div>
+            </form>
+
+            {/* حالة التحميل أو الخطأ أو قائمة الحسابات */}
+            {isLoadingStaff ? (
+              <div className="py-12 flex flex-col items-center justify-center gap-2.5 text-ink-helper">
+                <Loader2 className="w-6 h-6 animate-spin text-primary-600" />
+                <p className="text-sm">جاري تحميل قائمة الحسابات...</p>
+              </div>
+            ) : loadError ? (
+              <Alert variant="danger" title="تعذر تحميل قائمة الحسابات">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-2">
+                  <p className="text-xs">{loadError}</p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={loadStaff}
+                    icon={<RefreshCw className="w-3.5 h-3.5" />}
+                  >
+                    إعادة المحاولة
+                  </Button>
+                </div>
+              </Alert>
+            ) : staffList.length === 0 ? (
+              <div className="py-12 text-center text-ink-muted text-sm bg-app rounded-2xl border border-border-subtle">
+                لا توجد حسابات مسجلة في هذه المؤسسة بعد.
+              </div>
+            ) : (
+              <div>
+                {/* عرض الجدول للشاشات المتوسطة والكبيرة */}
+                <div className="hidden md:block border border-border-subtle rounded-2xl overflow-hidden">
+                  <table className="w-full text-right text-sm border-collapse">
+                    <thead className="bg-surface-muted/60 border-b border-border-subtle text-xs font-semibold text-ink-muted">
+                      <tr>
+                        <th className="py-3 px-4">البريد الإلكتروني</th>
+                        <th className="py-3 px-4">الدور الوظيفي</th>
+                        <th className="py-3 px-4">تاريخ الإضافة</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-divider bg-surface">
+                      {staffList.map((s) => (
+                        <tr key={s.id} className="hover:bg-app/50 transition-colors">
+                          <td className="py-3.5 px-4 font-medium text-ink min-w-0 break-words [overflow-wrap:anywhere]">
+                            <bdi dir="ltr">{s.email}</bdi>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <Badge variant="neutral">
+                              {s.role === 'ORG_MANAGER' ? 'مدير المؤسسة' : 'طاقم طبي'}
+                            </Badge>
+                          </td>
+                          <td className="py-3.5 px-4 text-ink-helper whitespace-nowrap">
+                            {formatDate(s.createdAt)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* عرض البطاقات للهواتف والشاشات الصغيرة */}
+                <div className="block md:hidden space-y-3">
+                  {staffList.map((s) => (
+                    <div
+                      key={s.id}
+                      className="p-4 rounded-xl bg-surface border border-border-subtle space-y-2.5 shadow-sm min-w-0"
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-xs text-ink-helper">البريد الإلكتروني</span>
+                        <Badge variant="neutral" size="sm">
+                          {s.role === 'ORG_MANAGER' ? 'مدير المؤسسة' : 'طاقم طبي'}
+                        </Badge>
+                      </div>
+
+                      <div className="text-sm font-semibold text-ink min-w-0 break-words [overflow-wrap:anywhere]">
+                        <bdi dir="ltr">{s.email}</bdi>
+                      </div>
+
+                      <div className="pt-2 border-t border-border-divider flex items-center justify-between text-xs text-ink-helper">
+                        <span>تاريخ الإضافة:</span>
+                        <span>{formatDate(s.createdAt)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
     </div>
   );
