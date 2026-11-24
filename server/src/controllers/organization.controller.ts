@@ -124,6 +124,7 @@ export const registerOrganization = async (req: Request, res: Response): Promise
         type: result.org.type,
         wilayaCode: result.org.wilayaCode,
         isVerified: result.org.isVerified,
+        suspendedAt: result.org.suspendedAt,
       },
     },
   });
@@ -268,10 +269,22 @@ export const verifyOrganization = async (req: Request, res: Response): Promise<v
     return;
   }
 
+  // Idempotent: If isVerified=false and currentOrg is already unverified, no change and no new audit log
+  if (!isVerified && !currentOrg.isVerified) {
+    res.json({
+      message: 'Organization verification revoked.',
+      organization: currentOrg,
+    });
+    return;
+  }
+
   const updatedOrg = await prisma.$transaction(async (tx) => {
     const org = await tx.organization.update({
       where: { id },
-      data: { isVerified },
+      data: {
+        isVerified,
+        suspendedAt: isVerified ? null : new Date(),
+      },
     });
 
     // If verifying, initialize zero-unit stock entries for all 8 blood types if not yet present
@@ -301,8 +314,14 @@ export const verifyOrganization = async (req: Request, res: Response): Promise<v
         entityName: 'organization',
         entityId: id,
         action: isVerified ? 'ORG_VERIFIED' : 'ORG_UNVERIFIED',
-        oldValues: { isVerified: currentOrg.isVerified },
-        newValues: { isVerified },
+        oldValues: {
+          isVerified: currentOrg.isVerified,
+          suspendedAt: currentOrg.suspendedAt,
+        },
+        newValues: {
+          isVerified,
+          suspendedAt: org.suspendedAt,
+        },
       },
     });
 
@@ -363,6 +382,7 @@ export const archiveOrganization = async (req: Request, res: Response): Promise<
       where: { id },
       data: {
         isVerified: false,
+        suspendedAt: currentOrg.isVerified ? new Date() : currentOrg.suspendedAt,
         archivedAt: new Date(),
         archiveReason: reason?.trim() || null,
       },
@@ -377,11 +397,13 @@ export const archiveOrganization = async (req: Request, res: Response): Promise<
         action: 'ORG_ARCHIVED',
         oldValues: {
           isVerified: currentOrg.isVerified,
+          suspendedAt: currentOrg.suspendedAt,
           archivedAt: currentOrg.archivedAt,
           archiveReason: currentOrg.archiveReason,
         },
         newValues: {
           isVerified: false,
+          suspendedAt: org.suspendedAt,
           archivedAt: org.archivedAt,
           archiveReason: org.archiveReason,
         },

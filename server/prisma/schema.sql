@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS organizations (
     lng DOUBLE PRECISION NOT NULL,
     phone VARCHAR(50) NOT NULL,
     is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    suspended_at TIMESTAMPTZ,
     archived_at TIMESTAMPTZ,
     archive_reason VARCHAR(300),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

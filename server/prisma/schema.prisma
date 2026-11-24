@@ -132,6 +132,7 @@ model Organization {
   lng        Float
   phone      String           @db.VarChar(50)
   isVerified Boolean          @default(false) @map("is_verified")
+  suspendedAt DateTime?        @map("suspended_at")
   archivedAt DateTime?        @map("archived_at")
   archiveReason String?       @map("archive_reason") @db.VarChar(300)
   createdAt  DateTime         @default(now()) @map("created_at")
