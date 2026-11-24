@@ -309,12 +309,14 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
       }
     } catch (err: any) {
       // Keep dialog open on error (e.g. 409 active requests) and display message inside dialog
-      const errorMsg = toArabicError(err, 'حدث خطأ أثناء تنفيذ الإجراء.');
-      setConfirmDialog((prev) => ({
-        ...prev,
-        isSubmitting: false,
-        error: errorMsg,
-      }));
+      if (!err?.handled) {
+        const errorMsg = toArabicError(err, 'حدث خطأ أثناء تنفيذ الإجراء.');
+        setConfirmDialog((prev) => ({
+          ...prev,
+          isSubmitting: false,
+          error: errorMsg,
+        }));
+      }
     }
   };
 
@@ -607,40 +609,40 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                       </div>
 
                       {/* Organization Name: Protected with bdi dir="auto" */}
-                      <div>
+                      <div className="min-w-0">
                         <h3
-                          className="text-base sm:text-lg font-bold text-ink leading-snug tracking-tight line-clamp-2 text-balance"
+                          className="text-base sm:text-lg font-bold text-ink leading-snug tracking-tight line-clamp-2 text-balance break-words [overflow-wrap:anywhere]"
                           title={org.name}
                         >
-                          <bdi dir="auto">{org.name}</bdi>
+                          <bdi dir="auto" className="inline-block max-w-full break-words [overflow-wrap:anywhere]">{org.name}</bdi>
                         </h3>
                       </div>
 
                       {/* Metadata Rows in Arabic */}
                       <div className="space-y-2 pt-2 border-t border-border-divider text-xs text-ink-muted">
                         {/* Wilaya */}
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
                           <MapPin className="w-4 h-4 text-primary-600 shrink-0" />
-                          <span className="font-medium text-ink">الولاية:</span>
-                          <span className="font-semibold text-ink">{wilayaText}</span>
+                          <span className="font-medium text-ink shrink-0">الولاية:</span>
+                          <span className="font-semibold text-ink min-w-0 truncate">{wilayaText}</span>
                         </div>
 
                         {/* Phone */}
                         {org.phone && (
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
                             <Phone className="w-4 h-4 text-secondary-700 shrink-0" />
-                            <span className="font-medium text-ink">الهاتف:</span>
-                            <span className="font-semibold text-ink">
-                              <bdi dir="ltr">{org.phone}</bdi>
+                            <span className="font-medium text-ink shrink-0">الهاتف:</span>
+                            <span className="font-semibold text-ink min-w-0 break-words [overflow-wrap:anywhere]">
+                              <bdi dir="ltr" className="inline-block max-w-full break-words [overflow-wrap:anywhere]">{org.phone}</bdi>
                             </span>
                           </div>
                         )}
 
                         {/* Registration Date (createdAt) */}
                         {org.createdAt && (
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
                             <Calendar className="w-4 h-4 text-ink-muted shrink-0" />
-                            <span className="font-medium text-ink">تاريخ التسجيل:</span>
+                            <span className="font-medium text-ink shrink-0">تاريخ التسجيل:</span>
                             <span className="font-semibold text-ink">
                               {formatDate(org.createdAt)}
                             </span>
@@ -649,20 +651,20 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
 
                         {/* Manager Email (Super Admin Only) */}
                         {org.managerEmail && (
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
                             <Mail className="w-4 h-4 text-secondary-700 shrink-0" />
-                            <span className="font-medium text-ink">بريد المدير:</span>
-                            <span className="font-semibold text-ink">
-                              <bdi dir="ltr">{org.managerEmail}</bdi>
+                            <span className="font-medium text-ink shrink-0">بريد المدير:</span>
+                            <span className="font-semibold text-ink min-w-0 break-words [overflow-wrap:anywhere]">
+                              <bdi dir="ltr" className="inline-block max-w-full break-words [overflow-wrap:anywhere]">{org.managerEmail}</bdi>
                             </span>
                           </div>
                         )}
 
                         {/* Archive details (if archived) */}
                         {isArchived && org.archivedAt && (
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
                             <Archive className="w-4 h-4 text-slate-500 shrink-0" />
-                            <span className="font-medium text-slate-600">تاريخ الأرشفة:</span>
+                            <span className="font-medium text-slate-600 shrink-0">تاريخ الأرشفة:</span>
                             <span className="font-semibold text-slate-800">
                               {formatDate(org.archivedAt)}
                             </span>
@@ -670,9 +672,9 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                         )}
 
                         {isArchived && org.archiveReason && org.archiveReason.trim().length > 0 && (
-                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1 mt-1">
-                            <span className="font-semibold block text-slate-800">سبب الأرشفة:</span>
-                            <p className="leading-relaxed leading-normal text-slate-700">{org.archiveReason}</p>
+                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1 mt-1 min-w-0">
+                            <span className="font-semibold block text-slate-800 shrink-0">سبب الأرشفة:</span>
+                            <p className="leading-relaxed leading-normal text-slate-700 break-words [overflow-wrap:anywhere]">{org.archiveReason}</p>
                           </div>
                         )}
 
@@ -849,10 +851,10 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                     : 'تأكيد استعادة المؤسسة'}
                 </h3>
                 <div
-                  className="text-xs text-ink-muted font-semibold line-clamp-2 text-balance"
+                  className="text-xs text-ink-muted font-semibold line-clamp-2 text-balance min-w-0 break-words [overflow-wrap:anywhere]"
                   title={confirmDialog.org.name}
                 >
-                  <bdi dir="auto">{confirmDialog.org.name}</bdi>
+                  <bdi dir="auto" className="inline-block max-w-full break-words [overflow-wrap:anywhere]">{confirmDialog.org.name}</bdi>
                 </div>
               </div>
             </div>
@@ -871,14 +873,14 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
             {/* Light Gray Summary Card */}
             <div className="p-3.5 rounded-xl bg-surface-muted border border-border-subtle space-y-1.5 text-xs text-ink-muted">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-ink">النوع:</span>
+                <span className="font-medium text-ink shrink-0">النوع:</span>
                 <span className="font-semibold text-ink">
                   {confirmDialog.org.type === 'CTS' ? 'مركز حقن الدم' : 'مستشفى'}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-ink">الولاية:</span>
-                <span className="font-semibold text-ink">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <span className="font-medium text-ink shrink-0">الولاية:</span>
+                <span className="font-semibold text-ink min-w-0 truncate text-end">
                   {confirmDialog.org.wilayaCode} -{' '}
                   {confirmDialog.org.wilaya?.nameAr ||
                     ALGERIA_WILAYAS[confirmDialog.org.wilayaCode] ||
@@ -886,26 +888,26 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                 </span>
               </div>
               {confirmDialog.org.phone && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-ink">الهاتف:</span>
-                  <span className="font-semibold text-ink">
-                    <bdi dir="ltr">{confirmDialog.org.phone}</bdi>
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <span className="font-medium text-ink shrink-0">الهاتف:</span>
+                  <span className="font-semibold text-ink min-w-0 break-words [overflow-wrap:anywhere] text-end">
+                    <bdi dir="ltr" className="inline-block max-w-full break-words [overflow-wrap:anywhere]">{confirmDialog.org.phone}</bdi>
                   </span>
                 </div>
               )}
               {confirmDialog.org.createdAt && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-ink">تاريخ التسجيل:</span>
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <span className="font-medium text-ink shrink-0">تاريخ التسجيل:</span>
                   <span className="font-semibold text-ink">
                     {formatDate(confirmDialog.org.createdAt)}
                   </span>
                 </div>
               )}
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-ink">بريد المدير:</span>
-                <span className="font-semibold text-ink">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <span className="font-medium text-ink shrink-0">بريد المدير:</span>
+                <span className="font-semibold text-ink min-w-0 break-words [overflow-wrap:anywhere] text-end">
                   {confirmDialog.org.managerEmail ? (
-                    <bdi dir="ltr">{confirmDialog.org.managerEmail}</bdi>
+                    <bdi dir="ltr" className="inline-block max-w-full break-words [overflow-wrap:anywhere]">{confirmDialog.org.managerEmail}</bdi>
                   ) : (
                     <span className="text-ink-helper font-normal">غير متوفر</span>
                   )}
@@ -964,8 +966,8 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
             {/* Strict Organization Name Input ONLY for Archive */}
             {confirmDialog.actionType === 'archive' && (
               <div className="space-y-1.5 pt-2 border-t border-border-divider">
-                <label htmlFor="confirm-org-name-input" className="text-xs font-semibold text-danger-800 block">
-                  لتأكيد الأرشفة، يرجى كتابة اسم المؤسسة: "<bdi dir="ltr" className="font-bold underline">{confirmDialog.org.name}</bdi>"
+                <label htmlFor="confirm-org-name-input" className="text-xs font-semibold text-danger-800 block break-words [overflow-wrap:anywhere]">
+                  لتأكيد الأرشفة، يرجى كتابة اسم المؤسسة: "<bdi dir="ltr" className="inline-block max-w-full font-bold underline break-words [overflow-wrap:anywhere]">{confirmDialog.org.name}</bdi>"
                 </label>
                 <input
                   id="confirm-org-name-input"
