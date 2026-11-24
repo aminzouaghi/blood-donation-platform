@@ -488,11 +488,11 @@ export const restoreOrganization = async (req: Request, res: Response): Promise<
 export const getOrganizationStaff = async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
 
-  // Authorization check: Only SUPER_ADMIN or members of this org can view staff
+  // Authorization check: Only SUPER_ADMIN or ORG_MANAGER of this org can view staff
   const isSuperAdmin = req.user?.role === Role.SUPER_ADMIN;
-  const isOrgMember = req.user?.organizationId === id;
+  const isOrgManager = req.user?.role === Role.ORG_MANAGER && req.user?.organizationId === id;
 
-  if (!isSuperAdmin && !isOrgMember) {
+  if (!isSuperAdmin && !isOrgManager) {
     res.status(403).json({ error: 'You are not authorized to view this organization’s staff.' });
     return;
   }
