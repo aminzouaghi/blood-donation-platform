@@ -24,6 +24,9 @@ yarn-error.log*
 logs/
 *.log
 
+# Database dumps (keep backups outside repo, e.g. Desktop)
+*.dump
+
 # Editor & OS files
 .vscode/
 .idea/
