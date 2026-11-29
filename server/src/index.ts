@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import authRoutes from './routes/auth.routes.js';
 import organizationRoutes from './routes/organization.routes.js';
+import stockRoutes from './routes/stock.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { prisma } from './lib/prisma.js';
 
@@ -43,6 +44,7 @@ app.get('/api/wilayas', async (_req: Request, res: Response, next) => {
 app.use('/api/auth', authRoutes);
 
 // Organizations & Verification API
+app.use('/api/organizations', stockRoutes);
 app.use('/api/organizations', organizationRoutes);
 
 // Global Error Handler
