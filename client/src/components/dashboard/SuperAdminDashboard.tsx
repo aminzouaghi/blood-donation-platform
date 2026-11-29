@@ -18,9 +18,14 @@ import {
   Mail,
   Archive,
   PauseCircle,
+  Boxes,
+  X,
 } from 'lucide-react';
 import type { OrganizationDetail } from '../../types/auth';
+import type { StockItem, StockThresholds } from '../../types/stock';
 import { Card, Badge, Button } from '../ui';
+import { StockReadOnlyTable } from '../stock';
+import { fetchStock } from '../../lib/stockApi';
 import { formatAccountCount, formatDate } from '../../lib/formatters';
 import { getOrgStatus } from '../../lib/organization';
 import { ALGERIA_WILAYAS } from '../../lib/wilayas';
@@ -91,6 +96,20 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
   const confirmButtonRef = useRef<HTMLButtonElement | null>(null);
   const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
   const tabsListRef = useRef<HTMLDivElement>(null);
+
+  // Read-only stock modal state (for verified & suspended orgs)
+  const [stockModalOrg, setStockModalOrg] = useState<OrganizationDetail | null>(null);
+  const [stockModalItems, setStockModalItems] = useState<StockItem[]>([]);
+  const [stockModalThresholds, setStockModalThresholds] = useState<StockThresholds>({
+    critical: 2,
+    low: 5,
+  });
+  const [stockModalStaleDays, setStockModalStaleDays] = useState<number>(7);
+  const [isLoadingStockModal, setIsLoadingStockModal] = useState<boolean>(false);
+  const [stockModalError, setStockModalError] = useState<string | null>(null);
+  const stockModalRef = useRef<HTMLDivElement>(null);
+  const stockModalCloseRef = useRef<HTMLButtonElement>(null);
+  const stockTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   // Tabs definition with unified terminology and counts
   const tabs: { key: TabKey; label: string; count: number }[] = [
@@ -204,6 +223,78 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
       triggerRef.current?.focus();
     }, 50);
   };
+
+  const loadOrgStockForModal = async (orgId: string) => {
+    setIsLoadingStockModal(true);
+    setStockModalError(null);
+    try {
+      const res = await fetchStock(orgId);
+      setStockModalItems(res.stock || []);
+      setStockModalThresholds(res.thresholds || { critical: 2, low: 5 });
+      setStockModalStaleDays(res.staleDays ?? 7);
+    } catch (err: any) {
+      if (err?.handled) return;
+      setStockModalError(
+        toArabicError(err, 'تعذر تحميل بيانات المخزون، يرجى المحاولة مجددًا.')
+      );
+    } finally {
+      setIsLoadingStockModal(false);
+    }
+  };
+
+  const openStockModal = (
+    org: OrganizationDetail,
+    buttonEl: HTMLButtonElement
+  ) => {
+    stockTriggerRef.current = buttonEl;
+    setStockModalOrg(org);
+    setStockModalItems([]);
+    setStockModalError(null);
+    loadOrgStockForModal(org.id);
+  };
+
+  const closeStockModal = () => {
+    setStockModalOrg(null);
+    setTimeout(() => {
+      stockTriggerRef.current?.focus();
+    }, 50);
+  };
+
+  useEffect(() => {
+    if (!stockModalOrg) return;
+
+    stockModalCloseRef.current?.focus();
+
+    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeStockModal();
+        return;
+      }
+
+      if (e.key === 'Tab' && stockModalRef.current) {
+        const focusables = Array.from(
+          stockModalRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [stockModalOrg]);
 
   const handleExecuteAction = async () => {
     if (!confirmDialog.org || confirmDialog.isSubmitting) return;
@@ -680,8 +771,18 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                           </button>
                         </div>
                       ) : isSuspended ? (
-                        /* Suspended Org Actions: Re-approve + Archive link */
+                        /* Suspended Org Actions: View Stock (read-only) + Re-approve + Archive link */
                         <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={(e) => openStockModal(org, e.currentTarget)}
+                            disabled={isActionLoading}
+                            className="w-full min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-surface border border-border-subtle text-ink hover:bg-app transition-colors duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-1 disabled:opacity-60"
+                          >
+                            <Boxes className="w-4 h-4 text-secondary-700" />
+                            <span>عرض المخزون</span>
+                          </button>
+
                           <button
                             type="button"
                             onClick={(e) => openConfirmDialog(org, 'verify', e.currentTarget)}
@@ -715,8 +816,18 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                           </div>
                         </div>
                       ) : (
-                        /* Verified Org Actions */
+                        /* Verified Org Actions: View Stock (read-only) + Suspend + Archive */
                         <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={(e) => openStockModal(org, e.currentTarget)}
+                            disabled={isActionLoading}
+                            className="w-full min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-surface border border-border-subtle text-ink hover:bg-app transition-colors duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-1 disabled:opacity-60"
+                          >
+                            <Boxes className="w-4 h-4 text-secondary-700" />
+                            <span>عرض المخزون</span>
+                          </button>
+
                           <button
                             type="button"
                             onClick={(e) => openConfirmDialog(org, 'suspend', e.currentTarget)}
@@ -988,6 +1099,78 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                   'تأكيد الاستعادة'
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. Read-Only Stock Modal for Super Admin (Verified & Suspended Orgs) */}
+      {stockModalOrg && (
+        <div
+          role="presentation"
+          className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={closeStockModal}
+        >
+          <div
+            ref={stockModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-stock-modal-title"
+            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-surface border border-border-subtle rounded-2xl p-5 sm:p-6 shadow-elevated space-y-5 text-start"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-border-divider">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Boxes className="w-5 h-5 text-secondary-700 shrink-0" />
+                  <h3 id="admin-stock-modal-title" className="text-base sm:text-lg font-bold text-ink">
+                    مخزون الدم — عرض للقراءة فقط
+                  </h3>
+                  {getOrgStatus(stockModalOrg) === 'suspended' || suspendedOrgIds.has(stockModalOrg.id) ? (
+                    <Badge variant="danger" size="sm">
+                      معلّقة
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary" size="sm">
+                      موثقة
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs sm:text-sm font-semibold text-ink-muted break-words [overflow-wrap:anywhere]">
+                  <bdi dir="auto">{stockModalOrg.name}</bdi>
+                </p>
+              </div>
+
+              <button
+                ref={stockModalCloseRef}
+                type="button"
+                onClick={closeStockModal}
+                aria-label="إغلاق نافذة المخزون"
+                className="min-h-[44px] min-w-[44px] rounded-xl text-ink-muted hover:text-ink hover:bg-surface-muted flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <StockReadOnlyTable
+              stock={stockModalItems}
+              thresholds={stockModalThresholds}
+              staleDays={stockModalStaleDays}
+              isLoading={isLoadingStockModal}
+              error={stockModalError}
+              onRetry={() => loadOrgStockForModal(stockModalOrg.id)}
+              noticeText="هذا العرض مخصص للاطلاع فقط من قِبل المشرف العام ولا يتيح تعديل الأرصدة."
+            />
+
+            <div className="flex justify-end pt-2 border-t border-border-divider">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={closeStockModal}
+                className="min-h-[44px]"
+              >
+                إغلاق
+              </Button>
             </div>
           </div>
         </div>

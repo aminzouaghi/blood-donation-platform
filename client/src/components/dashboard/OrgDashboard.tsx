@@ -18,12 +18,15 @@ import {
   BellRing,
 } from 'lucide-react';
 import type { User, StaffMember } from '../../types/auth';
+import type { StockItem, StockThresholds } from '../../types/stock';
 import { apiFetch } from '../../lib/api';
+import { fetchStock } from '../../lib/stockApi';
 import { toArabicError } from '../../lib/errors';
 import { formatAccountCount, formatDate } from '../../lib/formatters';
 import { formatWilayaWithCode } from '../../lib/wilayas';
 import { getOrgStatus } from '../../lib/organization';
 import { Card, CardContent, Badge, Button, Input, Alert, PasswordRequirements } from '../ui';
+import { StockPanel, StockReadOnlyTable } from '../stock';
 
 interface OrgDashboardProps {
   user: User;
@@ -42,8 +45,19 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
   const [staffSuccess, setStaffSuccess] = useState<string | null>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
 
+  // حالة مخزون المؤسسة المعلّقة (للقراءة فقط)
+  const [suspendedStock, setSuspendedStock] = useState<StockItem[]>([]);
+  const [suspendedThresholds, setSuspendedThresholds] = useState<StockThresholds>({
+    critical: 2,
+    low: 5,
+  });
+  const [suspendedStaleDays, setSuspendedStaleDays] = useState<number>(7);
+  const [isLoadingSuspendedStock, setIsLoadingSuspendedStock] = useState(false);
+  const [suspendedStockError, setSuspendedStockError] = useState<string | null>(null);
+
   const isOrgManager = user.role === 'ORG_MANAGER';
   const org = user.organization;
+  const orgStatus = org ? getOrgStatus(org) : null;
 
   // جلب قائمة الحسابات للمدير فقط
   const loadStaff = async () => {
@@ -61,15 +75,39 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
     }
   };
 
+  // جلب المخزون للقراءة فقط للمؤسسة المعلّقة
+  const loadSuspendedStock = async () => {
+    if (!org?.id || orgStatus !== 'suspended') return;
+    setIsLoadingSuspendedStock(true);
+    setSuspendedStockError(null);
+    try {
+      const res = await fetchStock(org.id);
+      setSuspendedStock(res.stock || []);
+      setSuspendedThresholds(res.thresholds || { critical: 2, low: 5 });
+      setSuspendedStaleDays(res.staleDays ?? 7);
+    } catch (err: any) {
+      if (err?.handled) return;
+      setSuspendedStockError(
+        toArabicError(err, 'تعذر تحميل بيانات المخزون، يرجى المحاولة مجددًا.')
+      );
+    } finally {
+      setIsLoadingSuspendedStock(false);
+    }
+  };
+
   useEffect(() => {
     if (isOrgManager && org?.id) {
       loadStaff();
     }
   }, [isOrgManager, org?.id]);
 
-  if (!org) return null;
+  useEffect(() => {
+    if (org?.id && orgStatus === 'suspended') {
+      loadSuspendedStock();
+    }
+  }, [org?.id, orgStatus]);
 
-  const orgStatus = getOrgStatus(org);
+  if (!org || !orgStatus) return null;
 
   // إضافة حساب طاقم طبي (للمدير فقط)
   const handleAddStaff = async (e: FormEvent) => {
@@ -137,6 +175,32 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
         )}
       </div>
 
+      {/* 1.5. مخزون المؤسسة المعلّقة للقراءة فقط تحت الشريط الأحمر */}
+      {orgStatus === 'suspended' && (
+        <Card className="bg-surface border-border-subtle shadow-card rounded-2xl overflow-hidden">
+          <div className="p-5 sm:p-6 border-b border-border-divider flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Boxes className="w-5 h-5 text-ink-muted shrink-0" />
+              <h3 className="text-lg font-bold text-ink">مخزون الدم المسجّل</h3>
+            </div>
+            <Badge variant="neutral" size="sm" icon={<Lock className="w-3 h-3" />}>
+              للقراءة فقط
+            </Badge>
+          </div>
+          <CardContent className="p-5 sm:p-6">
+            <StockReadOnlyTable
+              stock={suspendedStock}
+              thresholds={suspendedThresholds}
+              staleDays={suspendedStaleDays}
+              isLoading={isLoadingSuspendedStock}
+              error={suspendedStockError}
+              onRetry={loadSuspendedStock}
+              noticeText="المخزون للقراءة فقط حتى تُعاد مراجعة توثيق مؤسستك."
+            />
+          </CardContent>
+        </Card>
+      )}
+
       {/* 2. بطاقة معلومات المؤسسة */}
       <Card className="p-5 sm:p-6 bg-surface border-border-subtle shadow-card rounded-2xl">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-border-divider">
@@ -195,7 +259,11 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
         </div>
       </Card>
 
-      {/* 3. الميزات الحساسة والخدمات المستقبلية */}
+      {/* 3. إدارة المخزون والخدمات */}
+      {orgStatus === 'verified' && !org.archivedAt && (
+        <StockPanel organizationId={org.id} userRole={user.role} />
+      )}
+
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-bold text-ink">
@@ -208,36 +276,30 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* بطاقة المخزون */}
-          <Card
-            className={`p-5 rounded-2xl border transition-all ${
-              orgStatus === 'verified'
-                ? 'bg-surface border-border-subtle shadow-card'
-                : 'bg-surface-muted/60 border-dashed border-border-subtle opacity-80'
-            }`}
-          >
-            <div className="flex items-start justify-between gap-3 mb-2.5">
-              <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center text-secondary-700 shrink-0">
-                <Boxes className="w-5 h-5" />
-              </div>
-              {orgStatus === 'verified' ? (
-                <Badge variant="info" size="sm">
-                  المرحلة القادمة
-                </Badge>
-              ) : (
+        <div
+          className={`grid grid-cols-1 ${
+            orgStatus === 'pending' ? 'sm:grid-cols-2' : ''
+          } gap-4`}
+        >
+          {/* بطاقة المخزون المستقبلية تظهر لقيد التدقيق فقط (بلا قسم مخزون) */}
+          {orgStatus === 'pending' && (
+            <Card className="p-5 rounded-2xl border transition-all bg-surface-muted/60 border-dashed border-border-subtle opacity-80">
+              <div className="flex items-start justify-between gap-3 mb-2.5">
+                <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center text-secondary-700 shrink-0">
+                  <Boxes className="w-5 h-5" />
+                </div>
                 <Badge variant="neutral" size="sm" icon={<Lock className="w-3 h-3" />}>
                   تتاح بعد اعتماد مؤسستك
                 </Badge>
-              )}
-            </div>
-            <h4 className="text-sm font-bold text-ink mb-1">
-              إدارة مخزون الفصائل
-            </h4>
-            <p className="text-xs text-ink-muted leading-relaxed">
-              متابعة وتحديث رصيد أكياس الدم بمختلف الزمر وإدارة التنبيهات للنقص الحرج داخل المنشأة.
-            </p>
-          </Card>
+              </div>
+              <h4 className="text-sm font-bold text-ink mb-1">
+                إدارة مخزون الفصائل
+              </h4>
+              <p className="text-xs text-ink-muted leading-relaxed">
+                متابعة وتحديث رصيد أكياس الدم بمختلف الزمر وإدارة التنبيهات للنقص الحرج داخل المنشأة.
+              </p>
+            </Card>
+          )}
 
           {/* بطاقة طلبات الدم */}
           <Card

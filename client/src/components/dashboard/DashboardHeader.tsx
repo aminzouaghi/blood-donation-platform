@@ -31,13 +31,13 @@ const ROLE_INFO: Record<
   ORG_MANAGER: {
     label: 'مدير مؤسسة',
     variant: 'neutral',
-    subtitle: 'إدارة بيانات المنشأة الصحية وحسابات فريقها.',
+    subtitle: 'إدارة بيانات المنشأة الصحية ومخزون فصائل الدم وحسابات فريقها.',
     icon: Building2,
   },
   ORG_STAFF: {
     label: 'طاقم طبي',
     variant: 'neutral',
-    subtitle: 'بيانات منشأتك وحالة توثيقها على المنصة.',
+    subtitle: 'متابعة وتحديث مخزون فصائل الدم وبيانات منشأتك على المنصة.',
     icon: Stethoscope,
   },
 };
