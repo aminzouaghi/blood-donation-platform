@@ -50,6 +50,20 @@ export function formatStaffCount(n: number): string {
 }
 
 /**
+ * دالة مساعدة لتنسيق عدد وحدات الدم
+ * (لا وحدات، وحدة واحدة، وحدتان، 3 إلى 10 وحدات، 11 فأكثر وحدة)
+ */
+export function formatUnits(n: number): string {
+  return formatCount(n, {
+    zero: 'لا وحدات',
+    one: 'وحدة واحدة',
+    two: 'وحدتان',
+    few: 'وحدات',
+    many: 'وحدة',
+  });
+}
+
+/**
  * دالة مساعدة لتطبيق قواعد العدد والمعدود بدقة في اللغة العربية لكل ذكر للأيام:
  * 0: "أقل من يوم"
  * 1: "يوم واحد"
@@ -66,6 +80,47 @@ export function formatDays(n: number): string {
 }
 
 /**
+ * دالة لتنسيق الزمن النسبي باللغة العربية الفصحى:
+ * "الآن"، "منذ دقيقة"، "منذ دقيقتين"، "منذ n دقائق"، ... "منذ ساعة" ... "منذ يوم" ...
+ */
+export function formatRelativeTime(
+  dateInput: string | Date,
+  now: Date = new Date()
+): string {
+  const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (isNaN(date.getTime())) {
+    return typeof dateInput === 'string' ? dateInput : '';
+  }
+
+  const diffMs = now.getTime() - date.getTime();
+  if (diffMs < 60_000) {
+    return 'الآن';
+  }
+
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 60) {
+    if (minutes === 1) return 'منذ دقيقة';
+    if (minutes === 2) return 'منذ دقيقتين';
+    if (minutes <= 10) return `منذ ${minutes} دقائق`;
+    return `منذ ${minutes} دقيقة`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    if (hours === 1) return 'منذ ساعة';
+    if (hours === 2) return 'منذ ساعتين';
+    if (hours <= 10) return `منذ ${hours} ساعات`;
+    return `منذ ${hours} ساعة`;
+  }
+
+  const days = Math.floor(hours / 24);
+  if (days === 1) return 'منذ يوم';
+  if (days === 2) return 'منذ يومين';
+  if (days <= 10) return `منذ ${days} أيام`;
+  return `منذ ${days} يومًا`;
+}
+
+/**
  * دالة لتنسيق التواريخ باللغة العربية (Algeria locale)
  */
 export function formatDate(dateString: string): string {
@@ -76,6 +131,25 @@ export function formatDate(dateString: string): string {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
+    }).format(date);
+  } catch {
+    return dateString;
+  }
+}
+
+/**
+ * دالة لتنسيق التاريخ والوقت كاملين باللغة العربية (لعرض التلميح title)
+ */
+export function formatDateTime(dateString: string): string {
+  try {
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return dateString;
+    return new Intl.DateTimeFormat('ar-DZ', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
     }).format(date);
   } catch {
     return dateString;
