@@ -3,6 +3,7 @@ import { X, Plus, Minus, ClipboardCheck, AlertCircle } from 'lucide-react';
 import type { StockItem, UpdateStockPayload } from '../../types/stock';
 import { formatUnits } from '../../lib/formatters';
 import { BloodTypeLabel, Button, Input } from '../ui';
+import { isRecorded } from './stockHelpers';
 
 const DELTA_MIN = 1;
 const DELTA_MAX = 500;
@@ -120,6 +121,8 @@ export const StockAdjustDialog: FC<StockAdjustDialogProps> = ({
   }, [isOpen, isSubmitting]);
 
   if (!isOpen || !item) return null;
+
+  const recorded = isRecorded(item);
 
   const parseStrictInt = (raw: string): number | null => {
     const trimmed = raw.trim();
@@ -263,7 +266,9 @@ export const StockAdjustDialog: FC<StockAdjustDialogProps> = ({
         {/* Current balance pill */}
         <div className="p-3 rounded-xl bg-app border border-border-subtle flex items-center justify-between text-xs">
           <span className="font-medium text-ink-muted">الرصيد الحالي في السجل:</span>
-          <span className="font-bold text-ink">{formatUnits(item.unitsAvailable)}</span>
+          <span className="font-bold text-ink">
+            {recorded ? formatUnits(item.unitsAvailable) : 'غير مسجّل'}
+          </span>
         </div>
 
         {/* Error banner */}
@@ -352,7 +357,9 @@ export const StockAdjustDialog: FC<StockAdjustDialogProps> = ({
               <div className="p-3.5 rounded-xl bg-app border border-border-subtle space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-ink-muted">الرصيد الحالي:</span>
-                  <span className="font-bold text-ink">{formatUnits(item.unitsAvailable)}</span>
+                  <span className="font-bold text-ink">
+                    {recorded ? formatUnits(item.unitsAvailable) : 'غير مسجّل'}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-ink-muted">الرصيد الجديد:</span>
@@ -360,7 +367,7 @@ export const StockAdjustDialog: FC<StockAdjustDialogProps> = ({
                     {isSetPreviewValid ? formatUnits(parsedSetPreview) : 'قيمة غير صالحة'}
                   </span>
                 </div>
-                {setDiff !== null && (
+                {recorded && setDiff !== null && (
                   <div className="pt-1.5 border-t border-border-divider flex items-center justify-between">
                     <span className="text-ink-muted">الفرق:</span>
                     <span

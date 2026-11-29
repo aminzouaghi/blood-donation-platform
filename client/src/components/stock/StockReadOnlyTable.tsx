@@ -12,6 +12,7 @@ import {
 import type { StockItem, StockThresholds } from '../../types/stock';
 import {
   formatUnits,
+  formatRecordedBloodTypes,
   formatRelativeTime,
   formatDateTime,
 } from '../../lib/formatters';
@@ -19,6 +20,7 @@ import { Alert, BloodTypeLabel, Button, Card } from '../ui';
 import {
   computeStockSummary,
   getStockStatus,
+  isRecorded,
   sortStockItems,
   type StockStatusLevel,
 } from './stockHelpers';
@@ -68,84 +70,97 @@ export const StockStatusBadge: FC<StockStatusBadgeProps> = ({ level }) => {
 
 export interface StockSummaryCardsProps {
   totalUnits: number;
+  recordedCount: number;
   criticalCount: number;
   latestUpdatedAt: string | null;
 }
 
 export const StockSummaryCards: FC<StockSummaryCardsProps> = ({
   totalUnits,
+  recordedCount,
   criticalCount,
   latestUpdatedAt,
-}) => (
-  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-    <div className="p-4 rounded-xl bg-app border border-border-subtle flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <span className="block text-xs font-medium text-ink-muted">
-          إجمالي الوحدات
-        </span>
-        <span className="text-2xl font-bold text-ink block mt-0.5">
-          {totalUnits}
-        </span>
-        <span className="text-xs text-ink-helper block">
-          {formatUnits(totalUnits)}
-        </span>
-      </div>
-      <div className="w-10 h-10 rounded-xl bg-secondary-50 border border-secondary-200 text-secondary-700 flex items-center justify-center shrink-0">
-        <Droplet className="w-5 h-5" />
-      </div>
-    </div>
+}) => {
+  const hasRecorded = recordedCount > 0;
+  const hasCritical = hasRecorded && criticalCount > 0;
 
-    <div className="p-4 rounded-xl bg-app border border-border-subtle flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <span className="block text-xs font-medium text-ink-muted">
-          فصائل بنقص حرج
-        </span>
-        <span
-          className={`text-2xl font-bold block mt-0.5 ${
-            criticalCount > 0 ? 'text-danger-700' : 'text-ink'
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="p-4 rounded-xl bg-app border border-border-subtle flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <span className="block text-xs font-medium text-ink-muted">
+            إجمالي الوحدات
+          </span>
+          <span
+            className="text-2xl font-bold text-ink block mt-0.5"
+            aria-hidden="true"
+          >
+            {totalUnits}
+          </span>
+          <span className="sr-only">{formatUnits(totalUnits)}</span>
+          <span className="text-xs text-ink-helper block">وحدة دم</span>
+        </div>
+        <div className="w-10 h-10 rounded-xl bg-secondary-50 border border-secondary-200 text-secondary-700 flex items-center justify-center shrink-0">
+          <Droplet className="w-5 h-5" />
+        </div>
+      </div>
+
+      <div className="p-4 rounded-xl bg-app border border-border-subtle flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <span className="block text-xs font-medium text-ink-muted">
+            فصائل بنقص حرج
+          </span>
+          <span
+            className={`text-2xl font-bold block mt-0.5 ${
+              !hasRecorded
+                ? 'text-ink-muted'
+                : hasCritical
+                ? 'text-danger-700'
+                : 'text-ink'
+            }`}
+          >
+            {hasRecorded ? criticalCount : '—'}
+          </span>
+          <span className="text-xs text-ink-helper block">
+            {formatRecordedBloodTypes(recordedCount)}
+          </span>
+        </div>
+        <div
+          className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+            hasCritical
+              ? 'bg-danger-50 border-danger-200 text-danger-700'
+              : 'bg-surface border-border-subtle text-ink-muted'
           }`}
         >
-          {criticalCount}
-        </span>
-        <span className="text-xs text-ink-helper block">
-          من أصل الفصائل المسجّلة
-        </span>
+          <AlertOctagon className="w-5 h-5" />
+        </div>
       </div>
-      <div
-        className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
-          criticalCount > 0
-            ? 'bg-danger-50 border-danger-200 text-danger-700'
-            : 'bg-surface border-border-subtle text-ink-muted'
-        }`}
-      >
-        <AlertOctagon className="w-5 h-5" />
-      </div>
-    </div>
 
-    <div className="p-4 rounded-xl bg-app border border-border-subtle flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <span className="block text-xs font-medium text-ink-muted">
-          آخر تحديث
-        </span>
-        {latestUpdatedAt ? (
-          <span
-            className="text-sm font-bold text-ink block mt-1.5 break-words"
-            title={formatDateTime(latestUpdatedAt)}
-          >
-            {formatRelativeTime(latestUpdatedAt)}
+      <div className="p-4 rounded-xl bg-app border border-border-subtle flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <span className="block text-xs font-medium text-ink-muted">
+            آخر تحديث
           </span>
-        ) : (
-          <span className="text-sm font-semibold text-ink-muted block mt-1.5">
-            لم يُسجَّل رصيد بعد
-          </span>
-        )}
-      </div>
-      <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle text-ink-muted flex items-center justify-center shrink-0">
-        <Clock className="w-5 h-5" />
+          {latestUpdatedAt ? (
+            <span
+              className="text-sm font-bold text-ink block mt-1.5 break-words"
+              title={formatDateTime(latestUpdatedAt)}
+            >
+              {formatRelativeTime(latestUpdatedAt)}
+            </span>
+          ) : (
+            <span className="text-sm font-semibold text-ink-muted block mt-1.5">
+              لم يُسجَّل رصيد بعد
+            </span>
+          )}
+        </div>
+        <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle text-ink-muted flex items-center justify-center shrink-0">
+          <Clock className="w-5 h-5" />
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 export const StockSkeleton: FC = () => (
   <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="جاري تحميل المخزون">
@@ -238,15 +253,20 @@ export const StockReadOnlyTable: FC<StockReadOnlyTableProps> = ({
         </p>
       )}
 
-      {summary.isStale && (
+      {summary.recordedCount === 0 ? (
+        <Alert variant="info">
+          لم تُسجَّل أرصدة لهذه المؤسسة بعد.
+        </Alert>
+      ) : summary.isStale ? (
         <Alert variant="warning">
           لم يُحدَّث هذا الرصيد منذ فترة، وقد لا يعكس الوضع الحالي.
         </Alert>
-      )}
+      ) : null}
 
       {showSummary && (
         <StockSummaryCards
           totalUnits={summary.totalUnits}
+          recordedCount={summary.recordedCount}
           criticalCount={summary.criticalCount}
           latestUpdatedAt={summary.latestUpdatedAt}
         />
@@ -258,13 +278,14 @@ export const StockReadOnlyTable: FC<StockReadOnlyTableProps> = ({
           <thead className="bg-app border-b border-border-subtle text-xs font-semibold text-ink-muted">
             <tr>
               <th className="py-3.5 px-4 text-start">الفصيلة</th>
-              <th className="py-3.5 px-4 text-start">الرصيد</th>
+              <th className="py-3.5 px-4 text-start">الرصيد (وحدات)</th>
               <th className="py-3.5 px-4 text-start">الحالة</th>
               <th className="py-3.5 px-4 text-start">آخر تحديث</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-divider bg-surface">
             {orderedStock.map((item) => {
+              const recorded = isRecorded(item);
               const statusLevel = getStockStatus(item, thresholds);
               return (
                 <tr key={item.bloodType} className="hover:bg-app/60 transition-colors">
@@ -272,21 +293,38 @@ export const StockReadOnlyTable: FC<StockReadOnlyTableProps> = ({
                     <BloodTypeLabel value={item.bloodType} showBadge variant="soft" size="md" />
                   </td>
                   <td className="py-3.5 px-4 whitespace-nowrap">
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-2xl font-bold text-ink">{item.unitsAvailable}</span>
-                      <span className="text-xs text-ink-helper">{formatUnits(item.unitsAvailable)}</span>
-                    </div>
+                    {recorded ? (
+                      <>
+                        <span
+                          className="text-2xl font-bold text-ink"
+                          aria-hidden="true"
+                        >
+                          {item.unitsAvailable}
+                        </span>
+                        <span className="sr-only">{formatUnits(item.unitsAvailable)}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span
+                          className="text-2xl font-bold text-ink-muted"
+                          aria-hidden="true"
+                        >
+                          —
+                        </span>
+                        <span className="sr-only">غير مسجّل</span>
+                      </>
+                    )}
                   </td>
                   <td className="py-3.5 px-4 whitespace-nowrap">
                     <StockStatusBadge level={statusLevel} />
                   </td>
                   <td className="py-3.5 px-4 text-xs text-ink-helper whitespace-nowrap">
-                    {item.updatedAt ? (
+                    {recorded && item.updatedAt ? (
                       <span title={formatDateTime(item.updatedAt)}>
                         {formatRelativeTime(item.updatedAt)}
                       </span>
                     ) : (
-                      <span>لم يُسجَّل</span>
+                      <span>—</span>
                     )}
                   </td>
                 </tr>
@@ -299,6 +337,7 @@ export const StockReadOnlyTable: FC<StockReadOnlyTableProps> = ({
       {/* Mobile Cards */}
       <div className="block md:hidden space-y-3">
         {orderedStock.map((item) => {
+          const recorded = isRecorded(item);
           const statusLevel = getStockStatus(item, thresholds);
           return (
             <div
@@ -311,21 +350,32 @@ export const StockReadOnlyTable: FC<StockReadOnlyTableProps> = ({
               </div>
 
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-xs text-ink-muted font-medium">الرصيد المتاح:</span>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl font-bold text-ink">{item.unitsAvailable}</span>
-                  <span className="text-xs text-ink-helper">{formatUnits(item.unitsAvailable)}</span>
-                </div>
+                <span className="text-xs text-ink-muted font-medium">الرصيد (وحدات):</span>
+                {recorded ? (
+                  <>
+                    <span className="text-2xl font-bold text-ink" aria-hidden="true">
+                      {item.unitsAvailable}
+                    </span>
+                    <span className="sr-only">{formatUnits(item.unitsAvailable)}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-2xl font-bold text-ink-muted" aria-hidden="true">
+                      —
+                    </span>
+                    <span className="sr-only">غير مسجّل</span>
+                  </>
+                )}
               </div>
 
               <div className="pt-2 border-t border-border-divider flex items-center justify-between text-xs text-ink-helper">
                 <span>آخر تحديث:</span>
-                {item.updatedAt ? (
+                {recorded && item.updatedAt ? (
                   <span title={formatDateTime(item.updatedAt)}>
                     {formatRelativeTime(item.updatedAt)}
                   </span>
                 ) : (
-                  <span>لم يُسجَّل</span>
+                  <span>—</span>
                 )}
               </div>
             </div>

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, type FC, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Building2,
   Hospital,
@@ -1105,76 +1106,78 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
       )}
 
       {/* 6. Read-Only Stock Modal for Super Admin (Verified & Suspended Orgs) */}
-      {stockModalOrg && (
-        <div
-          role="presentation"
-          className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={closeStockModal}
-        >
+      {stockModalOrg &&
+        createPortal(
           <div
-            ref={stockModalRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="admin-stock-modal-title"
-            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-surface border border-border-subtle rounded-2xl p-5 sm:p-6 shadow-elevated space-y-5 text-start"
-            onClick={(e) => e.stopPropagation()}
+            role="presentation"
+            className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={closeStockModal}
           >
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-border-divider">
-              <div className="space-y-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Boxes className="w-5 h-5 text-secondary-700 shrink-0" />
-                  <h3 id="admin-stock-modal-title" className="text-base sm:text-lg font-bold text-ink">
-                    مخزون الدم — عرض للقراءة فقط
-                  </h3>
-                  {getOrgStatus(stockModalOrg) === 'suspended' || suspendedOrgIds.has(stockModalOrg.id) ? (
-                    <Badge variant="danger" size="sm">
-                      معلّقة
-                    </Badge>
-                  ) : (
-                    <Badge variant="secondary" size="sm">
-                      موثقة
-                    </Badge>
-                  )}
+            <div
+              ref={stockModalRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="admin-stock-modal-title"
+              className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-surface border border-border-subtle rounded-2xl p-5 sm:p-6 shadow-elevated space-y-5 text-start"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-border-divider">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Boxes className="w-5 h-5 text-secondary-700 shrink-0" />
+                    <h3 id="admin-stock-modal-title" className="text-base sm:text-lg font-bold text-ink">
+                      مخزون الدم — عرض للقراءة فقط
+                    </h3>
+                    {getOrgStatus(stockModalOrg) === 'suspended' || suspendedOrgIds.has(stockModalOrg.id) ? (
+                      <Badge variant="danger" size="sm">
+                        معلّقة
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary" size="sm">
+                        موثقة
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs sm:text-sm font-semibold text-ink-muted break-words [overflow-wrap:anywhere]">
+                    <bdi dir="auto">{stockModalOrg.name}</bdi>
+                  </p>
                 </div>
-                <p className="text-xs sm:text-sm font-semibold text-ink-muted break-words [overflow-wrap:anywhere]">
-                  <bdi dir="auto">{stockModalOrg.name}</bdi>
-                </p>
+
+                <button
+                  ref={stockModalCloseRef}
+                  type="button"
+                  onClick={closeStockModal}
+                  aria-label="إغلاق نافذة المخزون"
+                  className="min-h-[44px] min-w-[44px] rounded-xl text-ink-muted hover:text-ink hover:bg-surface-muted flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
 
-              <button
-                ref={stockModalCloseRef}
-                type="button"
-                onClick={closeStockModal}
-                aria-label="إغلاق نافذة المخزون"
-                className="min-h-[44px] min-w-[44px] rounded-xl text-ink-muted hover:text-ink hover:bg-surface-muted flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+              <StockReadOnlyTable
+                stock={stockModalItems}
+                thresholds={stockModalThresholds}
+                staleDays={stockModalStaleDays}
+                isLoading={isLoadingStockModal}
+                error={stockModalError}
+                onRetry={() => loadOrgStockForModal(stockModalOrg.id)}
+                noticeText="هذا العرض مخصص للاطلاع فقط من قِبل المشرف العام ولا يتيح تعديل الأرصدة."
+              />
 
-            <StockReadOnlyTable
-              stock={stockModalItems}
-              thresholds={stockModalThresholds}
-              staleDays={stockModalStaleDays}
-              isLoading={isLoadingStockModal}
-              error={stockModalError}
-              onRetry={() => loadOrgStockForModal(stockModalOrg.id)}
-              noticeText="هذا العرض مخصص للاطلاع فقط من قِبل المشرف العام ولا يتيح تعديل الأرصدة."
-            />
-
-            <div className="flex justify-end pt-2 border-t border-border-divider">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={closeStockModal}
-                className="min-h-[44px]"
-              >
-                إغلاق
-              </Button>
+              <div className="flex justify-end pt-2 border-t border-border-divider">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={closeStockModal}
+                  className="min-h-[44px]"
+                >
+                  إغلاق
+                </Button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

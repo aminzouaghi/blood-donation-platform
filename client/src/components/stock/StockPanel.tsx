@@ -40,6 +40,7 @@ import { StockAdjustDialog } from './StockAdjustDialog';
 import {
   computeStockSummary,
   getStockStatus,
+  isRecorded,
   sortStockItems,
 } from './stockHelpers';
 
@@ -282,16 +283,45 @@ export const StockPanel: FC<StockPanelProps> = ({ organizationId, userRole }) =>
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Stale warning */}
-            {summary.isStale && (
+            {/* Empty recorded stock info banner OR stale warning */}
+            {summary.recordedCount === 0 ? (
+              <Alert variant="info">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <p className="font-semibold">
+                      لم تُسجَّل أرصدة مؤسستك بعد. ابدأ بإدخال رصيد كل فصيلة.
+                    </p>
+                    {canSet && (
+                      <p className="text-xs">
+                        يمكنك استعمال الجرد التصحيحي لإدخال الرصيد الحالي.
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    onClick={() => {
+                      setDialogError(null);
+                      setMutationError(null);
+                      setEditingItem(orderedStock[0]);
+                    }}
+                    className="shrink-0 self-start sm:self-center"
+                  >
+                    تسجيل الأرصدة
+                  </Button>
+                </div>
+              </Alert>
+            ) : summary.isStale ? (
               <Alert variant="warning">
                 لم يُحدَّث هذا الرصيد منذ فترة، وقد لا يعكس الوضع الحالي.
               </Alert>
-            )}
+            ) : null}
 
             {/* 3 Summary Cards */}
             <StockSummaryCards
               totalUnits={summary.totalUnits}
+              recordedCount={summary.recordedCount}
               criticalCount={summary.criticalCount}
               latestUpdatedAt={summary.latestUpdatedAt}
             />
@@ -302,7 +332,7 @@ export const StockPanel: FC<StockPanelProps> = ({ organizationId, userRole }) =>
                 <thead className="bg-app border-b border-border-subtle text-xs font-semibold text-ink-muted">
                   <tr>
                     <th className="py-3.5 px-4 text-start">الفصيلة</th>
-                    <th className="py-3.5 px-4 text-start">الرصيد</th>
+                    <th className="py-3.5 px-4 text-start">الرصيد (وحدات)</th>
                     <th className="py-3.5 px-4 text-start">الحالة</th>
                     <th className="py-3.5 px-4 text-start">آخر تحديث</th>
                     <th className="py-3.5 px-4 text-end">الإجراءات</th>
@@ -310,13 +340,14 @@ export const StockPanel: FC<StockPanelProps> = ({ organizationId, userRole }) =>
                 </thead>
                 <tbody className="divide-y divide-border-divider bg-surface">
                   {orderedStock.map((item) => {
+                    const recorded = isRecorded(item);
                     const statusLevel = getStockStatus(item, thresholds);
                     const isRowBusy = busyBloodType === item.bloodType;
                     const isDecrementDisabled =
                       isRowBusy ||
                       busyBloodType !== null ||
-                      item.unitsAvailable <= 0 ||
-                      item.updatedAt === null;
+                      !recorded ||
+                      item.unitsAvailable <= 0;
                     const isActionDisabled = isRowBusy || busyBloodType !== null;
                     const bloodSymbol = formatBloodType(item.bloodType);
 
@@ -334,25 +365,40 @@ export const StockPanel: FC<StockPanelProps> = ({ organizationId, userRole }) =>
                           />
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <div className="flex items-baseline gap-2">
-                            <span className="text-2xl font-bold text-ink">
-                              {item.unitsAvailable}
-                            </span>
-                            <span className="text-xs text-ink-helper">
-                              {formatUnits(item.unitsAvailable)}
-                            </span>
-                          </div>
+                          {recorded ? (
+                            <>
+                              <span
+                                className="text-2xl font-bold text-ink"
+                                aria-hidden="true"
+                              >
+                                {item.unitsAvailable}
+                              </span>
+                              <span className="sr-only">
+                                {formatUnits(item.unitsAvailable)}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <span
+                                className="text-2xl font-bold text-ink-muted"
+                                aria-hidden="true"
+                              >
+                                —
+                              </span>
+                              <span className="sr-only">غير مسجّل</span>
+                            </>
+                          )}
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <StockStatusBadge level={statusLevel} />
                         </td>
                         <td className="py-3.5 px-4 text-xs text-ink-helper whitespace-nowrap">
-                          {item.updatedAt ? (
+                          {recorded && item.updatedAt ? (
                             <span title={formatDateTime(item.updatedAt)}>
                               {formatRelativeTime(item.updatedAt)}
                             </span>
                           ) : (
-                            <span>لم يُسجَّل</span>
+                            <span>—</span>
                           )}
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
@@ -379,7 +425,7 @@ export const StockPanel: FC<StockPanelProps> = ({ organizationId, userRole }) =>
                               onClick={() => handleQuickDelta(item.bloodType, -1)}
                               disabled={isDecrementDisabled}
                               aria-label={`إنقاص وحدة واحدة لفصيلة ${bloodSymbol}`}
-                              className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-danger-200 bg-danger-50 text-danger-700 hover:bg-danger-100 font-bold text-xs inline-flex items-center justify-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-500 disabled:opacity-50 disabled:pointer-events-none"
+                              className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-border-subtle bg-surface text-ink hover:bg-surface-muted font-bold text-xs inline-flex items-center justify-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 disabled:opacity-50 disabled:pointer-events-none"
                             >
                               <Minus className="w-3.5 h-3.5" />
                               <bdi dir="ltr">1</bdi>
@@ -412,13 +458,14 @@ export const StockPanel: FC<StockPanelProps> = ({ organizationId, userRole }) =>
             {/* Mobile Cards */}
             <div className="block md:hidden space-y-3">
               {orderedStock.map((item) => {
+                const recorded = isRecorded(item);
                 const statusLevel = getStockStatus(item, thresholds);
                 const isRowBusy = busyBloodType === item.bloodType;
                 const isDecrementDisabled =
                   isRowBusy ||
                   busyBloodType !== null ||
-                  item.unitsAvailable <= 0 ||
-                  item.updatedAt === null;
+                  !recorded ||
+                  item.unitsAvailable <= 0;
                 const isActionDisabled = isRowBusy || busyBloodType !== null;
                 const bloodSymbol = formatBloodType(item.bloodType);
 
@@ -439,26 +486,41 @@ export const StockPanel: FC<StockPanelProps> = ({ organizationId, userRole }) =>
 
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-xs text-ink-muted font-medium">
-                        الرصيد المتاح:
+                        الرصيد (وحدات):
                       </span>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-2xl font-bold text-ink">
-                          {item.unitsAvailable}
-                        </span>
-                        <span className="text-xs text-ink-helper">
-                          {formatUnits(item.unitsAvailable)}
-                        </span>
-                      </div>
+                      {recorded ? (
+                        <>
+                          <span
+                            className="text-2xl font-bold text-ink"
+                            aria-hidden="true"
+                          >
+                            {item.unitsAvailable}
+                          </span>
+                          <span className="sr-only">
+                            {formatUnits(item.unitsAvailable)}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span
+                            className="text-2xl font-bold text-ink-muted"
+                            aria-hidden="true"
+                          >
+                            —
+                          </span>
+                          <span className="sr-only">غير مسجّل</span>
+                        </>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between text-xs text-ink-helper">
                       <span>آخر تحديث:</span>
-                      {item.updatedAt ? (
+                      {recorded && item.updatedAt ? (
                         <span title={formatDateTime(item.updatedAt)}>
                           {formatRelativeTime(item.updatedAt)}
                         </span>
                       ) : (
-                        <span>لم يُسجَّل</span>
+                        <span>—</span>
                       )}
                     </div>
 
@@ -485,7 +547,7 @@ export const StockPanel: FC<StockPanelProps> = ({ organizationId, userRole }) =>
                         onClick={() => handleQuickDelta(item.bloodType, -1)}
                         disabled={isDecrementDisabled}
                         aria-label={`إنقاص وحدة واحدة لفصيلة ${bloodSymbol}`}
-                        className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-danger-200 bg-danger-50 text-danger-700 hover:bg-danger-100 font-bold text-xs inline-flex items-center justify-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-500 disabled:opacity-50 disabled:pointer-events-none"
+                        className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-border-subtle bg-surface text-ink hover:bg-surface-muted font-bold text-xs inline-flex items-center justify-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 disabled:opacity-50 disabled:pointer-events-none"
                       >
                         <Minus className="w-3.5 h-3.5" />
                         <bdi dir="ltr">1</bdi>

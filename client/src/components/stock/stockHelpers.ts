@@ -4,6 +4,7 @@ export type StockStatusLevel = 'unrecorded' | 'critical' | 'low' | 'abundant';
 
 export interface StockSummaryStats {
   totalUnits: number;
+  recordedCount: number;
   criticalCount: number;
   latestUpdatedAt: string | null;
   isStale: boolean;
@@ -16,11 +17,22 @@ export function sortStockItems(items: StockItem[]): StockItem[] {
   );
 }
 
+/**
+ * يُعدّ السجل مسجّلًا فعليًا في العرض إذا كان له تاريخ تحديث،
+ * ولم يكن صفرًا مُهيّأً تلقائيًا بلا مستخدم (unitsAvailable === 0 && lastUpdatedByUserId === null).
+ */
+export function isRecorded(item: StockItem): boolean {
+  return (
+    item.updatedAt !== null &&
+    !(item.unitsAvailable === 0 && item.lastUpdatedByUserId === null)
+  );
+}
+
 export function getStockStatus(
   item: StockItem,
   thresholds: StockThresholds
 ): StockStatusLevel {
-  if (item.updatedAt === null) {
+  if (!isRecorded(item)) {
     return 'unrecorded';
   }
   if (item.unitsAvailable <= thresholds.critical) {
@@ -39,6 +51,7 @@ export function computeStockSummary(
   nowMs: number = Date.now()
 ): StockSummaryStats {
   let totalUnits = 0;
+  let recordedCount = 0;
   let criticalCount = 0;
   let latestTime = -1;
   let latestUpdatedAt: string | null = null;
@@ -46,8 +59,13 @@ export function computeStockSummary(
   for (const item of items) {
     totalUnits += item.unitsAvailable;
 
-    // تُحسب الفصيلة في عدّاد النقص الحرج فقط إذا كان لها سجل فعلي (updatedAt !== null)
-    if (item.updatedAt !== null && item.unitsAvailable <= thresholds.critical) {
+    if (!isRecorded(item)) {
+      continue;
+    }
+
+    recordedCount += 1;
+
+    if (item.unitsAvailable <= thresholds.critical) {
       criticalCount += 1;
     }
 
@@ -62,10 +80,13 @@ export function computeStockSummary(
 
   const staleThresholdMs = staleDays * 24 * 60 * 60 * 1000;
   const isStale =
-    latestUpdatedAt === null || nowMs - latestTime > staleThresholdMs;
+    recordedCount > 0 &&
+    latestUpdatedAt !== null &&
+    nowMs - latestTime > staleThresholdMs;
 
   return {
     totalUnits,
+    recordedCount,
     criticalCount,
     latestUpdatedAt,
     isStale,

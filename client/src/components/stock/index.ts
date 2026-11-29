@@ -6,6 +6,7 @@ export { StockAdjustDialog } from './StockAdjustDialog';
 export type { StockAdjustDialogProps } from './StockAdjustDialog';
 export {
   sortStockItems,
+  isRecorded,
   getStockStatus,
   computeStockSummary,
 } from './stockHelpers';
