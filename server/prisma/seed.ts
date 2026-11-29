@@ -57,6 +57,28 @@ async function main() {
     });
   }
 
+  // Reviewable platform stock thresholds (create missing only, do not overwrite existing)
+  const stockThresholdSettings = [
+    {
+      key: 'stock_critical_threshold',
+      value: '2',
+      description: 'Default platform critical stock threshold (reviewable)'
+    },
+    {
+      key: 'stock_low_threshold',
+      value: '5',
+      description: 'Default platform low stock threshold (reviewable)'
+    }
+  ];
+
+  for (const setting of stockThresholdSettings) {
+    await prisma.appSetting.upsert({
+      where: { key: setting.key },
+      update: {},
+      create: setting
+    });
+  }
+
   // Hash standard password for testing
   const passwordHash = await bcrypt.hash('Password123!', 10);
   const adminPasswordHash = await bcrypt.hash('AdminPassword123!', 10);
@@ -159,25 +181,38 @@ async function main() {
     }
   });
 
-  // 6. Blood Stock
+  // 6. Blood Stock (all 8 blood types for all 3 orgs, create missing only without overwriting existing balances)
   console.log('🩸 Seeding Blood Stock...');
   const stockData = [
-    // CTS Constantine Stock
-    { organizationId: ctsConstantine.id, bloodType: BloodType.O_NEG, unitsAvailable: 4 },
-    { organizationId: ctsConstantine.id, bloodType: BloodType.O_POS, unitsAvailable: 15 },
+    // CTS Constantine Stock (abundant: 15, 8, 6 | low: 4, 3 | critical: 2, 1, 0)
     { organizationId: ctsConstantine.id, bloodType: BloodType.A_POS, unitsAvailable: 8 },
+    { organizationId: ctsConstantine.id, bloodType: BloodType.A_NEG, unitsAvailable: 3 },
     { organizationId: ctsConstantine.id, bloodType: BloodType.B_POS, unitsAvailable: 6 },
+    { organizationId: ctsConstantine.id, bloodType: BloodType.B_NEG, unitsAvailable: 0 },
     { organizationId: ctsConstantine.id, bloodType: BloodType.AB_POS, unitsAvailable: 2 },
+    { organizationId: ctsConstantine.id, bloodType: BloodType.AB_NEG, unitsAvailable: 1 },
+    { organizationId: ctsConstantine.id, bloodType: BloodType.O_POS, unitsAvailable: 15 },
+    { organizationId: ctsConstantine.id, bloodType: BloodType.O_NEG, unitsAvailable: 4 },
 
-    // EPH Didouche Stock
-    { organizationId: ephDidouche.id, bloodType: BloodType.O_POS, unitsAvailable: 3 },
+    // EPH Didouche Stock (abundant: 9 | low: 5, 4, 3 | critical: 2, 2, 1, 0)
+    { organizationId: ephDidouche.id, bloodType: BloodType.A_POS, unitsAvailable: 9 },
     { organizationId: ephDidouche.id, bloodType: BloodType.A_NEG, unitsAvailable: 2 },
+    { organizationId: ephDidouche.id, bloodType: BloodType.B_POS, unitsAvailable: 5 },
     { organizationId: ephDidouche.id, bloodType: BloodType.B_NEG, unitsAvailable: 1 },
+    { organizationId: ephDidouche.id, bloodType: BloodType.AB_POS, unitsAvailable: 4 },
+    { organizationId: ephDidouche.id, bloodType: BloodType.AB_NEG, unitsAvailable: 0 },
+    { organizationId: ephDidouche.id, bloodType: BloodType.O_POS, unitsAvailable: 3 },
+    { organizationId: ephDidouche.id, bloodType: BloodType.O_NEG, unitsAvailable: 2 },
 
-    // EPH Mila Stock
-    { organizationId: ephMila.id, bloodType: BloodType.O_NEG, unitsAvailable: 1 },
+    // EPH Mila Stock (abundant: 12, 7, 6 | low: 5, 3 | critical: 2, 1, 0)
     { organizationId: ephMila.id, bloodType: BloodType.A_POS, unitsAvailable: 6 },
-    { organizationId: ephMila.id, bloodType: BloodType.B_POS, unitsAvailable: 5 }
+    { organizationId: ephMila.id, bloodType: BloodType.A_NEG, unitsAvailable: 3 },
+    { organizationId: ephMila.id, bloodType: BloodType.B_POS, unitsAvailable: 5 },
+    { organizationId: ephMila.id, bloodType: BloodType.B_NEG, unitsAvailable: 2 },
+    { organizationId: ephMila.id, bloodType: BloodType.AB_POS, unitsAvailable: 7 },
+    { organizationId: ephMila.id, bloodType: BloodType.AB_NEG, unitsAvailable: 0 },
+    { organizationId: ephMila.id, bloodType: BloodType.O_POS, unitsAvailable: 12 },
+    { organizationId: ephMila.id, bloodType: BloodType.O_NEG, unitsAvailable: 1 }
   ];
 
   for (const s of stockData) {
@@ -188,7 +223,7 @@ async function main() {
           bloodType: s.bloodType
         }
       },
-      update: { unitsAvailable: s.unitsAvailable },
+      update: {},
       create: s
     });
   }

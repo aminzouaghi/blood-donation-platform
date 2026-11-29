@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS blood_stock (
     organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
     blood_type blood_type_enum NOT NULL,
     units_available INT NOT NULL DEFAULT 0,
+    last_updated_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT chk_units_available_positive CHECK (units_available >= 0),
     CONSTRAINT uq_organization_blood_type UNIQUE (organization_id, blood_type)

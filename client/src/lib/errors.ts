@@ -3,6 +3,16 @@
  * دون تغيير الخادم أو المساس بالمنطق الأصلي.
  */
 
+const SERVER_CODE_MAP: Record<string, string> = {
+  ORG_PENDING_VERIFICATION:
+    'المؤسسة قيد التدقيق الإداري ولم يتم اعتمادها بعد. لا يمكن الوصول إلى هذا الإجراء قبل التوثيق.',
+  ORG_SUSPENDED:
+    'تم تعليق توثيق هذه المؤسسة. المخزون متاح للقراءة فقط ولا يمكن تعديله.',
+  ORG_ARCHIVED:
+    'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
+  INSUFFICIENT_STOCK: 'الرصيد المتاح لا يكفي لتنفيذ هذه العملية',
+};
+
 const SERVER_ERROR_MAP: Record<string, string> = {
   // 1. أخطاء التحقق ومخططات Zod
   'Validation failed': 'بيانات غير صحيحة، يرجى مراجعة الحقول المطلوبة.',
@@ -85,7 +95,12 @@ export function toArabicError(
     rawMsg = errObj.message.trim();
   }
 
-  if (!rawMsg) return fallbackMessage;
+  if (!rawMsg) {
+    if (typeof errObj?.code === 'string' && SERVER_CODE_MAP[errObj.code]) {
+      return SERVER_CODE_MAP[errObj.code];
+    }
+    return fallbackMessage;
+  }
 
   // 3. مطابقة مباشرة من القاموس
   if (SERVER_ERROR_MAP[rawMsg]) {
@@ -102,6 +117,11 @@ export function toArabicError(
     return rawMsg;
   }
 
-  // 6. الاحتياطي العام
+  // 6. مطابقة رموز الأخطاء القادمة من الخادم (إن كانت الرسالة غير عربية أو غائبة)
+  if (typeof errObj?.code === 'string' && SERVER_CODE_MAP[errObj.code]) {
+    return SERVER_CODE_MAP[errObj.code];
+  }
+
+  // 7. الاحتياطي العام
   return fallbackMessage;
 }

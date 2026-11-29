@@ -116,6 +116,7 @@ model User {
   organization       Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   donorProfile       Donor?
   confirmedDonations Donation[]    @relation("DonationConfirmedBy")
+  updatedBloodStocks BloodStock[]  @relation("BloodStockUpdatedBy")
   auditLogs          AuditLog[]
 
   @@index([organizationId])
@@ -180,13 +181,15 @@ model Donor {
 // ----------------------------------------------------
 
 model BloodStock {
-  id             String    @id @default(uuid()) @db.Uuid
-  organizationId String    @map("organization_id") @db.Uuid
-  bloodType      BloodType @map("blood_type")
-  unitsAvailable Int       @default(0) @map("units_available")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  id                  String    @id @default(uuid()) @db.Uuid
+  organizationId      String    @map("organization_id") @db.Uuid
+  bloodType           BloodType @map("blood_type")
+  unitsAvailable      Int       @default(0) @map("units_available")
+  lastUpdatedByUserId String?   @map("last_updated_by_user_id") @db.Uuid
+  updatedAt           DateTime  @updatedAt @map("updated_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lastUpdatedBy User?        @relation("BloodStockUpdatedBy", fields: [lastUpdatedByUserId], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, bloodType])
   @@index([bloodType, unitsAvailable])

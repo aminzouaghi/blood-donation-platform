@@ -18,9 +18,14 @@ import {
   Mail,
   Archive,
   PauseCircle,
+  Boxes,
+  X,
 } from 'lucide-react';
 import type { OrganizationDetail } from '../../types/auth';
-import { Card, Badge, Button } from '../ui';
+import type { StockItem, StockThresholds } from '../../types/stock';
+import { Card, Badge, Button, ModalPortal } from '../ui';
+import { StockReadOnlyTable } from '../stock';
+import { fetchStock } from '../../lib/stockApi';
 import { formatAccountCount, formatDate } from '../../lib/formatters';
 import { getOrgStatus } from '../../lib/organization';
 import { ALGERIA_WILAYAS } from '../../lib/wilayas';
@@ -91,6 +96,20 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
   const confirmButtonRef = useRef<HTMLButtonElement | null>(null);
   const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
   const tabsListRef = useRef<HTMLDivElement>(null);
+
+  // Read-only stock modal state (for verified & suspended orgs)
+  const [stockModalOrg, setStockModalOrg] = useState<OrganizationDetail | null>(null);
+  const [stockModalItems, setStockModalItems] = useState<StockItem[]>([]);
+  const [stockModalThresholds, setStockModalThresholds] = useState<StockThresholds>({
+    critical: 2,
+    low: 5,
+  });
+  const [stockModalStaleDays, setStockModalStaleDays] = useState<number>(7);
+  const [isLoadingStockModal, setIsLoadingStockModal] = useState<boolean>(false);
+  const [stockModalError, setStockModalError] = useState<string | null>(null);
+  const stockModalRef = useRef<HTMLDivElement>(null);
+  const stockModalCloseRef = useRef<HTMLButtonElement>(null);
+  const stockTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   // Tabs definition with unified terminology and counts
   const tabs: { key: TabKey; label: string; count: number }[] = [
@@ -204,6 +223,78 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
       triggerRef.current?.focus();
     }, 50);
   };
+
+  const loadOrgStockForModal = async (orgId: string) => {
+    setIsLoadingStockModal(true);
+    setStockModalError(null);
+    try {
+      const res = await fetchStock(orgId);
+      setStockModalItems(res.stock || []);
+      setStockModalThresholds(res.thresholds || { critical: 2, low: 5 });
+      setStockModalStaleDays(res.staleDays ?? 7);
+    } catch (err: any) {
+      if (err?.handled) return;
+      setStockModalError(
+        toArabicError(err, 'تعذر تحميل بيانات المخزون، يرجى المحاولة مجددًا.')
+      );
+    } finally {
+      setIsLoadingStockModal(false);
+    }
+  };
+
+  const openStockModal = (
+    org: OrganizationDetail,
+    buttonEl: HTMLButtonElement
+  ) => {
+    stockTriggerRef.current = buttonEl;
+    setStockModalOrg(org);
+    setStockModalItems([]);
+    setStockModalError(null);
+    loadOrgStockForModal(org.id);
+  };
+
+  const closeStockModal = () => {
+    setStockModalOrg(null);
+    setTimeout(() => {
+      stockTriggerRef.current?.focus();
+    }, 50);
+  };
+
+  useEffect(() => {
+    if (!stockModalOrg) return;
+
+    stockModalCloseRef.current?.focus();
+
+    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeStockModal();
+        return;
+      }
+
+      if (e.key === 'Tab' && stockModalRef.current) {
+        const focusables = Array.from(
+          stockModalRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [stockModalOrg]);
 
   const handleExecuteAction = async () => {
     if (!confirmDialog.org || confirmDialog.isSubmitting) return;
@@ -680,8 +771,18 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                           </button>
                         </div>
                       ) : isSuspended ? (
-                        /* Suspended Org Actions: Re-approve + Archive link */
+                        /* Suspended Org Actions: View Stock (read-only) + Re-approve + Archive link */
                         <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={(e) => openStockModal(org, e.currentTarget)}
+                            disabled={isActionLoading}
+                            className="w-full min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-surface border border-border-subtle text-ink hover:bg-app transition-colors duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-1 disabled:opacity-60"
+                          >
+                            <Boxes className="w-4 h-4 text-secondary-700" />
+                            <span>عرض المخزون</span>
+                          </button>
+
                           <button
                             type="button"
                             onClick={(e) => openConfirmDialog(org, 'verify', e.currentTarget)}
@@ -715,8 +816,18 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
                           </div>
                         </div>
                       ) : (
-                        /* Verified Org Actions */
+                        /* Verified Org Actions: View Stock (read-only) + Suspend + Archive */
                         <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={(e) => openStockModal(org, e.currentTarget)}
+                            disabled={isActionLoading}
+                            className="w-full min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-surface border border-border-subtle text-ink hover:bg-app transition-colors duration-150 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-1 disabled:opacity-60"
+                          >
+                            <Boxes className="w-4 h-4 text-secondary-700" />
+                            <span>عرض المخزون</span>
+                          </button>
+
                           <button
                             type="button"
                             onClick={(e) => openConfirmDialog(org, 'suspend', e.currentTarget)}
@@ -761,236 +872,312 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
 
       {/* 5. Accessible Confirmation Modal */}
       {confirmDialog.isOpen && confirmDialog.org && (
-        <div
-          role="presentation"
-          className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in-0 duration-150"
-          onClick={closeDialog}
-        >
+        <ModalPortal>
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="confirm-dialog-title"
-            aria-describedby="confirm-dialog-desc"
-            className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-surface border border-border-subtle rounded-2xl p-5 sm:p-7 shadow-elevated space-y-4 sm:space-y-5 animate-in zoom-in-95 duration-150 text-start scrollbar-thin"
-            onClick={(e) => e.stopPropagation()}
+            role="presentation"
+            className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in-0 duration-150"
+            onClick={closeDialog}
           >
-            {/* Header Icon + Title */}
-            <div className="flex items-start gap-3">
-              <div
-                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
-                  confirmDialog.actionType === 'verify' || confirmDialog.actionType === 'restore'
-                    ? 'bg-secondary-50 border-secondary-200 text-secondary-700'
-                    : 'bg-danger-50 border-danger-200 text-danger-700'
-                }`}
-              >
-                {confirmDialog.actionType === 'verify' ? (
-                  <ShieldCheck className="w-6 h-6" />
-                ) : confirmDialog.actionType === 'restore' ? (
-                  <RotateCcw className="w-6 h-6" />
-                ) : confirmDialog.actionType === 'reject' ? (
-                  <XCircle className="w-6 h-6" />
-                ) : (
-                  <AlertTriangle className="w-6 h-6" />
-                )}
-              </div>
-              <div className="space-y-1">
-                <h3 id="confirm-dialog-title" className="text-base sm:text-lg font-bold text-ink">
-                  {confirmDialog.actionType === 'verify'
-                    ? confirmDialog.org?.suspendedAt || suspendedOrgIds.has(confirmDialog.org?.id || '')
-                      ? 'تأكيد إعادة اعتماد المؤسسة الصحية'
-                      : 'تأكيد اعتماد المؤسسة الصحية'
-                    : confirmDialog.actionType === 'suspend'
-                    ? 'تأكيد تعليق توثيق المؤسسة'
-                    : confirmDialog.actionType === 'reject'
-                    ? 'تأكيد رفض طلب المؤسسة'
-                    : confirmDialog.actionType === 'archive'
-                    ? 'تأكيد أرشفة المؤسسة الصحية'
-                    : 'تأكيد استعادة المؤسسة'}
-                </h3>
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="confirm-dialog-title"
+              aria-describedby="confirm-dialog-desc"
+              className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-surface border border-border-subtle rounded-2xl p-5 sm:p-7 shadow-elevated space-y-4 sm:space-y-5 animate-in zoom-in-95 duration-150 text-start scrollbar-thin"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header Icon + Title */}
+              <div className="flex items-start gap-3">
                 <div
-                  className="text-xs text-ink-muted font-semibold line-clamp-2 text-balance min-w-0 break-words [overflow-wrap:anywhere]"
-                  title={confirmDialog.org.name}
+                  className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
+                    confirmDialog.actionType === 'verify' || confirmDialog.actionType === 'restore'
+                      ? 'bg-secondary-50 border-secondary-200 text-secondary-700'
+                      : 'bg-danger-50 border-danger-200 text-danger-700'
+                  }`}
                 >
-                  <bdi dir="auto" className="inline-block max-w-full break-words [overflow-wrap:anywhere]">{confirmDialog.org.name}</bdi>
-                </div>
-              </div>
-            </div>
-
-            {/* In-Dialog Error Banner (e.g. 409 active requests) */}
-            {confirmDialog.error && (
-              <div
-                role="alert"
-                className="p-3 rounded-xl bg-danger-50 border border-danger-200 text-danger-800 text-xs font-semibold flex items-center gap-2 leading-relaxed"
-              >
-                <AlertTriangle className="w-4 h-4 shrink-0 text-danger-600" />
-                <span>{confirmDialog.error}</span>
-              </div>
-            )}
-
-            {/* Light Gray Summary Card */}
-            <div className="p-3.5 rounded-xl bg-surface-muted border border-border-subtle space-y-1.5 text-xs text-ink-muted">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-ink shrink-0">النوع:</span>
-                <span className="font-semibold text-ink">
-                  {confirmDialog.org.type === 'CTS' ? 'مركز حقن الدم' : 'مستشفى'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <span className="font-medium text-ink shrink-0">الولاية:</span>
-                <span className="font-semibold text-ink min-w-0 truncate text-end">
-                  {confirmDialog.org.wilayaCode} -{' '}
-                  {confirmDialog.org.wilaya?.nameAr ||
-                    ALGERIA_WILAYAS[confirmDialog.org.wilayaCode] ||
-                    'غير محددة'}
-                </span>
-              </div>
-              {confirmDialog.org.phone && (
-                <div className="flex items-center justify-between gap-2 min-w-0">
-                  <span className="font-medium text-ink shrink-0">الهاتف:</span>
-                  <span className="font-semibold text-ink min-w-0 break-words [overflow-wrap:anywhere] text-end">
-                    <bdi dir="ltr" className="inline-block max-w-full break-words [overflow-wrap:anywhere]">{confirmDialog.org.phone}</bdi>
-                  </span>
-                </div>
-              )}
-              {confirmDialog.org.createdAt && (
-                <div className="flex items-center justify-between gap-2 min-w-0">
-                  <span className="font-medium text-ink shrink-0">تاريخ التسجيل:</span>
-                  <span className="font-semibold text-ink">
-                    {formatDate(confirmDialog.org.createdAt)}
-                  </span>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <span className="font-medium text-ink shrink-0">بريد المدير:</span>
-                <span className="font-semibold text-ink min-w-0 break-words [overflow-wrap:anywhere] text-end">
-                  {confirmDialog.org.managerEmail ? (
-                    <bdi dir="ltr" className="inline-block max-w-full break-words [overflow-wrap:anywhere]">{confirmDialog.org.managerEmail}</bdi>
+                  {confirmDialog.actionType === 'verify' ? (
+                    <ShieldCheck className="w-6 h-6" />
+                  ) : confirmDialog.actionType === 'restore' ? (
+                    <RotateCcw className="w-6 h-6" />
+                  ) : confirmDialog.actionType === 'reject' ? (
+                    <XCircle className="w-6 h-6" />
                   ) : (
-                    <span className="text-ink-helper font-normal">غير متوفر</span>
+                    <AlertTriangle className="w-6 h-6" />
                   )}
-                </span>
-              </div>
-            </div>
-
-            {/* Description & Impact Summary */}
-            <p id="confirm-dialog-desc" className="text-xs sm:text-sm text-ink-helper leading-relaxed">
-              {confirmDialog.actionType === 'verify' ? (
-                confirmDialog.org?.suspendedAt || suspendedOrgIds.has(confirmDialog.org?.id || '') ? (
-                  <>
-                    سيؤدي إعادة اعتماد المؤسسة إلى استئناف توثيقها في شبكة الدم، وتمكينها مجددًا من ميزات المنصة المخصصة للمؤسسات الموثقة.
-                  </>
-                ) : (
-                  <>
-                    سيؤدي اعتماد المؤسسة إلى توثيقها في شبكة الدم، وتمكينها من ميزات المنصة المخصصة للمؤسسات الموثقة.
-                  </>
-                )
-              ) : confirmDialog.actionType === 'suspend' ? (
-                <>
-                  سيؤدي تعليق التوثيق إلى إيقاف حالة الاعتماد للمؤسسة مؤقتًا وتحويلها إلى حالة معلّقة، مع الاحتفاظ الكامل بسجلاتها وبياناتها في المنصة.
-                </>
-              ) : confirmDialog.actionType === 'reject' ? (
-                <>
-                  سيؤدي رفض الطلب إلى أرشفة المؤسسة وحجب تسجيل دخول مديرها وطاقمها، مع الاحتفاظ بكافة بياناتها دون حذف نهائي.
-                </>
-              ) : confirmDialog.actionType === 'archive' ? (
-                <>
-                  سيؤدي هذا الإجراء إلى أرشفة المؤسسة وإيقاف نشاطها وحجب وصول مسؤوليها. لن يتم حذف أي بيانات أو سجلات تاريخية للمؤسسة.
-                </>
-              ) : (
-                <>
-                  سيؤدي هذا الإجراء إلى استعادة المؤسسة من الأرشيف وإعادتها لحالة قيد التدقيق، ليتسنى مراجعتها وتوثيقها مجددًا.
-                </>
-              )}
-            </p>
-
-            {/* Reason input for reject and archive */}
-            {(confirmDialog.actionType === 'reject' || confirmDialog.actionType === 'archive') && (
-              <div className="space-y-1.5">
-                <label htmlFor="archive-reason-input" className="text-xs font-medium text-ink block">
-                  السبب (اختياري):
-                </label>
-                <textarea
-                  id="archive-reason-input"
-                  maxLength={300}
-                  rows={2}
-                  value={confirmDialog.reason}
-                  onChange={(e) =>
-                    setConfirmDialog((prev) => ({ ...prev, reason: e.target.value }))
-                  }
-                  placeholder="أدخل سبب الرفض أو الأرشفة هنا (300 حرف كحد أقصى)..."
-                  className="w-full p-2.5 rounded-xl bg-app border border-border-subtle focus:border-secondary-500 focus:ring-1 focus:ring-secondary-500 text-xs text-ink resize-none outline-none transition-all placeholder:text-ink-helper"
-                />
-                <div className="text-[11px] text-ink-helper text-end">
-                  {confirmDialog.reason.length} / 300
+                </div>
+                <div className="space-y-1">
+                  <h3 id="confirm-dialog-title" className="text-base sm:text-lg font-bold text-ink">
+                    {confirmDialog.actionType === 'verify'
+                      ? confirmDialog.org?.suspendedAt || suspendedOrgIds.has(confirmDialog.org?.id || '')
+                        ? 'تأكيد إعادة اعتماد المؤسسة الصحية'
+                        : 'تأكيد اعتماد المؤسسة الصحية'
+                      : confirmDialog.actionType === 'suspend'
+                      ? 'تأكيد تعليق توثيق المؤسسة'
+                      : confirmDialog.actionType === 'reject'
+                      ? 'تأكيد رفض طلب المؤسسة'
+                      : confirmDialog.actionType === 'archive'
+                      ? 'تأكيد أرشفة المؤسسة الصحية'
+                      : 'تأكيد استعادة المؤسسة'}
+                  </h3>
+                  <div
+                    className="text-xs text-ink-muted font-semibold line-clamp-2 text-balance min-w-0 break-words [overflow-wrap:anywhere]"
+                    title={confirmDialog.org.name}
+                  >
+                    <bdi dir="auto" className="inline-block max-w-full break-words [overflow-wrap:anywhere]">{confirmDialog.org.name}</bdi>
+                  </div>
                 </div>
               </div>
-            )}
 
-            {/* Strict Organization Name Input ONLY for Archive */}
-            {confirmDialog.actionType === 'archive' && (
-              <div className="space-y-1.5 pt-2 border-t border-border-divider">
-                <label htmlFor="confirm-org-name-input" className="text-xs font-semibold text-danger-800 block break-words [overflow-wrap:anywhere]">
-                  لتأكيد الأرشفة، يرجى كتابة اسم المؤسسة: "<bdi dir="ltr" className="inline-block max-w-full font-bold underline break-words [overflow-wrap:anywhere]">{confirmDialog.org.name}</bdi>"
-                </label>
-                <input
-                  id="confirm-org-name-input"
-                  type="text"
-                  dir="auto"
-                  value={confirmDialog.confirmNameInput}
-                  onChange={(e) =>
-                    setConfirmDialog((prev) => ({ ...prev, confirmNameInput: e.target.value }))
-                  }
-                  placeholder={confirmDialog.org.name}
-                  className="w-full px-3 py-2 rounded-xl bg-surface border border-danger-300 focus:border-danger-500 focus:ring-1 focus:ring-danger-500 text-xs text-ink outline-none"
-                />
-              </div>
-            )}
+              {/* In-Dialog Error Banner (e.g. 409 active requests) */}
+              {confirmDialog.error && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-danger-50 border border-danger-200 text-danger-800 text-xs font-semibold flex items-center gap-2 leading-relaxed"
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-danger-600" />
+                  <span>{confirmDialog.error}</span>
+                </div>
+              )}
 
-            {/* Action Buttons */}
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-border-divider">
-              <button
-                ref={cancelButtonRef}
-                type="button"
-                onClick={closeDialog}
-                disabled={confirmDialog.isSubmitting}
-                className="min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-surface border border-border-subtle hover:bg-surface-muted text-ink transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 disabled:opacity-60"
-              >
-                إلغاء
-              </button>
-
-              <button
-                ref={confirmButtonRef}
-                type="button"
-                onClick={handleExecuteAction}
-                disabled={confirmDialog.isSubmitting || isArchiveConfirmDisabled}
-                className={`min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white shadow-sm transition-colors duration-150 flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed ${
-                  confirmDialog.actionType === 'verify' || confirmDialog.actionType === 'restore'
-                    ? 'bg-secondary-700 hover:bg-secondary-800 focus-visible:ring-secondary-500'
-                    : 'bg-danger-600 hover:bg-danger-700 focus-visible:ring-danger-500'
-                }`}
-              >
-                {confirmDialog.isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 text-white animate-spin" />
-                    <span>جارٍ المعالجة...</span>
-                  </>
-                ) : confirmDialog.actionType === 'verify' ? (
-                  confirmDialog.org?.suspendedAt || suspendedOrgIds.has(confirmDialog.org?.id || '')
-                    ? 'تأكيد إعادة الاعتماد'
-                    : 'تأكيد الاعتماد'
-                ) : confirmDialog.actionType === 'suspend' ? (
-                  'تأكيد التعليق'
-                ) : confirmDialog.actionType === 'reject' ? (
-                  'تأكيد الرفض'
-                ) : confirmDialog.actionType === 'archive' ? (
-                  'تأكيد الأرشفة'
-                ) : (
-                  'تأكيد الاستعادة'
+              {/* Light Gray Summary Card */}
+              <div className="p-3.5 rounded-xl bg-surface-muted border border-border-subtle space-y-1.5 text-xs text-ink-muted">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-ink shrink-0">النوع:</span>
+                  <span className="font-semibold text-ink">
+                    {confirmDialog.org.type === 'CTS' ? 'مركز حقن الدم' : 'مستشفى'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <span className="font-medium text-ink shrink-0">الولاية:</span>
+                  <span className="font-semibold text-ink min-w-0 truncate text-end">
+                    {confirmDialog.org.wilayaCode} -{' '}
+                    {confirmDialog.org.wilaya?.nameAr ||
+                      ALGERIA_WILAYAS[confirmDialog.org.wilayaCode] ||
+                      'غير محددة'}
+                  </span>
+                </div>
+                {confirmDialog.org.phone && (
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="font-medium text-ink shrink-0">الهاتف:</span>
+                    <span className="font-semibold text-ink min-w-0 break-words [overflow-wrap:anywhere] text-end">
+                      <bdi dir="ltr" className="inline-block max-w-full break-words [overflow-wrap:anywhere]">{confirmDialog.org.phone}</bdi>
+                    </span>
+                  </div>
                 )}
-              </button>
+                {confirmDialog.org.createdAt && (
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="font-medium text-ink shrink-0">تاريخ التسجيل:</span>
+                    <span className="font-semibold text-ink">
+                      {formatDate(confirmDialog.org.createdAt)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <span className="font-medium text-ink shrink-0">بريد المدير:</span>
+                  <span className="font-semibold text-ink min-w-0 break-words [overflow-wrap:anywhere] text-end">
+                    {confirmDialog.org.managerEmail ? (
+                      <bdi dir="ltr" className="inline-block max-w-full break-words [overflow-wrap:anywhere]">{confirmDialog.org.managerEmail}</bdi>
+                    ) : (
+                      <span className="text-ink-helper font-normal">غير متوفر</span>
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              {/* Description & Impact Summary */}
+              <p id="confirm-dialog-desc" className="text-xs sm:text-sm text-ink-helper leading-relaxed">
+                {confirmDialog.actionType === 'verify' ? (
+                  confirmDialog.org?.suspendedAt || suspendedOrgIds.has(confirmDialog.org?.id || '') ? (
+                    <>
+                      سيؤدي إعادة اعتماد المؤسسة إلى استئناف توثيقها في شبكة الدم، وتمكينها مجددًا من ميزات المنصة المخصصة للمؤسسات الموثقة.
+                    </>
+                  ) : (
+                    <>
+                      سيؤدي اعتماد المؤسسة إلى توثيقها في شبكة الدم، وتمكينها من ميزات المنصة المخصصة للمؤسسات الموثقة.
+                    </>
+                  )
+                ) : confirmDialog.actionType === 'suspend' ? (
+                  <>
+                    سيؤدي تعليق التوثيق إلى إيقاف حالة الاعتماد للمؤسسة مؤقتًا وتحويلها إلى حالة معلّقة، مع الاحتفاظ الكامل بسجلاتها وبياناتها في المنصة.
+                  </>
+                ) : confirmDialog.actionType === 'reject' ? (
+                  <>
+                    سيؤدي رفض الطلب إلى أرشفة المؤسسة وحجب تسجيل دخول مديرها وطاقمها، مع الاحتفاظ بكافة بياناتها دون حذف نهائي.
+                  </>
+                ) : confirmDialog.actionType === 'archive' ? (
+                  <>
+                    سيؤدي هذا الإجراء إلى أرشفة المؤسسة وإيقاف نشاطها وحجب وصول مسؤوليها. لن يتم حذف أي بيانات أو سجلات تاريخية للمؤسسة.
+                  </>
+                ) : (
+                  <>
+                    سيؤدي هذا الإجراء إلى استعادة المؤسسة من الأرشيف وإعادتها لحالة قيد التدقيق، ليتسنى مراجعتها وتوثيقها مجددًا.
+                  </>
+                )}
+              </p>
+
+              {/* Reason input for reject and archive */}
+              {(confirmDialog.actionType === 'reject' || confirmDialog.actionType === 'archive') && (
+                <div className="space-y-1.5">
+                  <label htmlFor="archive-reason-input" className="text-xs font-medium text-ink block">
+                    السبب (اختياري):
+                  </label>
+                  <textarea
+                    id="archive-reason-input"
+                    maxLength={300}
+                    rows={2}
+                    value={confirmDialog.reason}
+                    onChange={(e) =>
+                      setConfirmDialog((prev) => ({ ...prev, reason: e.target.value }))
+                    }
+                    placeholder="أدخل سبب الرفض أو الأرشفة هنا (300 حرف كحد أقصى)..."
+                    className="w-full p-2.5 rounded-xl bg-app border border-border-subtle focus:border-secondary-500 focus:ring-1 focus:ring-secondary-500 text-xs text-ink resize-none outline-none transition-all placeholder:text-ink-helper"
+                  />
+                  <div className="text-[11px] text-ink-helper text-end">
+                    {confirmDialog.reason.length} / 300
+                  </div>
+                </div>
+              )}
+
+              {/* Strict Organization Name Input ONLY for Archive */}
+              {confirmDialog.actionType === 'archive' && (
+                <div className="space-y-1.5 pt-2 border-t border-border-divider">
+                  <label htmlFor="confirm-org-name-input" className="text-xs font-semibold text-danger-800 block break-words [overflow-wrap:anywhere]">
+                    لتأكيد الأرشفة، يرجى كتابة اسم المؤسسة: "<bdi dir="ltr" className="inline-block max-w-full font-bold underline break-words [overflow-wrap:anywhere]">{confirmDialog.org.name}</bdi>"
+                  </label>
+                  <input
+                    id="confirm-org-name-input"
+                    type="text"
+                    dir="auto"
+                    value={confirmDialog.confirmNameInput}
+                    onChange={(e) =>
+                      setConfirmDialog((prev) => ({ ...prev, confirmNameInput: e.target.value }))
+                    }
+                    placeholder={confirmDialog.org.name}
+                    className="w-full px-3 py-2 rounded-xl bg-surface border border-danger-300 focus:border-danger-500 focus:ring-1 focus:ring-danger-500 text-xs text-ink outline-none"
+                  />
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-border-divider">
+                <button
+                  ref={cancelButtonRef}
+                  type="button"
+                  onClick={closeDialog}
+                  disabled={confirmDialog.isSubmitting}
+                  className="min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-surface border border-border-subtle hover:bg-surface-muted text-ink transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 disabled:opacity-60"
+                >
+                  إلغاء
+                </button>
+
+                <button
+                  ref={confirmButtonRef}
+                  type="button"
+                  onClick={handleExecuteAction}
+                  disabled={confirmDialog.isSubmitting || isArchiveConfirmDisabled}
+                  className={`min-h-[44px] px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white shadow-sm transition-colors duration-150 flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed ${
+                    confirmDialog.actionType === 'verify' || confirmDialog.actionType === 'restore'
+                      ? 'bg-secondary-700 hover:bg-secondary-800 focus-visible:ring-secondary-500'
+                      : 'bg-danger-600 hover:bg-danger-700 focus-visible:ring-danger-500'
+                  }`}
+                >
+                  {confirmDialog.isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 text-white animate-spin" />
+                      <span>جارٍ المعالجة...</span>
+                    </>
+                  ) : confirmDialog.actionType === 'verify' ? (
+                    confirmDialog.org?.suspendedAt || suspendedOrgIds.has(confirmDialog.org?.id || '')
+                      ? 'تأكيد إعادة الاعتماد'
+                      : 'تأكيد الاعتماد'
+                  ) : confirmDialog.actionType === 'suspend' ? (
+                    'تأكيد التعليق'
+                  ) : confirmDialog.actionType === 'reject' ? (
+                    'تأكيد الرفض'
+                  ) : confirmDialog.actionType === 'archive' ? (
+                    'تأكيد الأرشفة'
+                  ) : (
+                    'تأكيد الاستعادة'
+                  )}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
+      )}
+
+      {/* 6. Read-Only Stock Modal for Super Admin (Verified & Suspended Orgs) */}
+      {stockModalOrg && (
+        <ModalPortal>
+          <div
+            role="presentation"
+            className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={closeStockModal}
+          >
+            <div
+              ref={stockModalRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="admin-stock-modal-title"
+              className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-surface border border-border-subtle rounded-2xl p-5 sm:p-6 shadow-elevated space-y-5 text-start"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-border-divider">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Boxes className="w-5 h-5 text-secondary-700 shrink-0" />
+                    <h3 id="admin-stock-modal-title" className="text-base sm:text-lg font-bold text-ink">
+                      مخزون الدم — عرض للقراءة فقط
+                    </h3>
+                    {getOrgStatus(stockModalOrg) === 'suspended' || suspendedOrgIds.has(stockModalOrg.id) ? (
+                      <Badge variant="danger" size="sm">
+                        معلّقة
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary" size="sm">
+                        موثقة
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs sm:text-sm font-semibold text-ink-muted break-words [overflow-wrap:anywhere]">
+                    <bdi dir="auto">{stockModalOrg.name}</bdi>
+                  </p>
+                </div>
+
+                <button
+                  ref={stockModalCloseRef}
+                  type="button"
+                  onClick={closeStockModal}
+                  aria-label="إغلاق نافذة المخزون"
+                  className="min-h-[44px] min-w-[44px] rounded-xl text-ink-muted hover:text-ink hover:bg-surface-muted flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <StockReadOnlyTable
+                stock={stockModalItems}
+                thresholds={stockModalThresholds}
+                staleDays={stockModalStaleDays}
+                isLoading={isLoadingStockModal}
+                error={stockModalError}
+                onRetry={() => loadOrgStockForModal(stockModalOrg.id)}
+                noticeText="هذا العرض مخصص للاطلاع فقط من قِبل المشرف العام ولا يتيح تعديل الأرصدة."
+              />
+
+              <div className="flex justify-end pt-2 border-t border-border-divider">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={closeStockModal}
+                  className="min-h-[44px]"
+                >
+                  إغلاق
+                </Button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
       )}
     </div>
   );
