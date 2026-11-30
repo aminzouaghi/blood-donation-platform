@@ -1,0 +1,102 @@
+import { Request, Response, NextFunction } from 'express';
+import {
+  BloodRequestServiceError,
+  cancelBloodRequest,
+  createBloodRequest,
+  getBloodRequestById,
+  listBloodRequests,
+} from '../services/bloodRequest.service.js';
+import {
+  CancelBloodRequestInput,
+  CreateBloodRequestInput,
+  ListBloodRequestsQueryInput,
+} from '../schemas/bloodRequest.schemas.js';
+
+function handleServiceError(res: Response, next: NextFunction, err: unknown): void {
+  if (err instanceof BloodRequestServiceError) {
+    res.status(err.status).json({
+      ...(err.code ? { code: err.code } : {}),
+      ...(err.code === 'ORG_ARCHIVED' ? { message: err.message } : {}),
+      error: err.message,
+    });
+    return;
+  }
+  next(err);
+}
+
+export const createBloodRequestHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const body = req.body as CreateBloodRequestInput;
+  const actor = {
+    userId: req.user!.userId,
+    organizationId: req.user!.organizationId!,
+  };
+
+  try {
+    const bloodRequest = await createBloodRequest(actor, body);
+    res.status(201).json({
+      message: 'تم تسجيل طلب الدم بنجاح.',
+      bloodRequest,
+    });
+  } catch (err) {
+    handleServiceError(res, next, err);
+  }
+};
+
+export const listBloodRequestsHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const { status } = req.query as ListBloodRequestsQueryInput;
+  const organizationId = req.user!.organizationId!;
+
+  try {
+    const bloodRequests = await listBloodRequests(organizationId, status);
+    res.json({ bloodRequests });
+  } catch (err) {
+    handleServiceError(res, next, err);
+  }
+};
+
+export const getBloodRequestByIdHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const { id } = req.params;
+  const organizationId = req.user!.organizationId!;
+
+  try {
+    const bloodRequest = await getBloodRequestById(organizationId, id);
+    res.json({ bloodRequest });
+  } catch (err) {
+    handleServiceError(res, next, err);
+  }
+};
+
+export const cancelBloodRequestHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const { id } = req.params;
+  const { reason } = req.body as CancelBloodRequestInput;
+  const actor = {
+    userId: req.user!.userId,
+    organizationId: req.user!.organizationId!,
+  };
+
+  try {
+    const bloodRequest = await cancelBloodRequest(actor, id, reason);
+    res.json({
+      message: 'تم إلغاء طلب الدم بنجاح.',
+      bloodRequest,
+    });
+  } catch (err) {
+    handleServiceError(res, next, err);
+  }
+};

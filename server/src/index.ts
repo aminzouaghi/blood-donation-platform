@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import authRoutes from './routes/auth.routes.js';
 import organizationRoutes from './routes/organization.routes.js';
 import stockRoutes from './routes/stock.routes.js';
+import bloodRequestRoutes from './routes/bloodRequest.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { prisma } from './lib/prisma.js';
 
@@ -46,6 +47,9 @@ app.use('/api/auth', authRoutes);
 // Organizations & Verification API
 app.use('/api/organizations', stockRoutes);
 app.use('/api/organizations', organizationRoutes);
+
+// Blood Requests API
+app.use('/api/blood-requests', bloodRequestRoutes);
 
 // Global Error Handler
 app.use(errorHandler);

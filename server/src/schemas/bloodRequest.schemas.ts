@@ -1,0 +1,70 @@
+import { z } from 'zod';
+import {
+  BloodType,
+  CompatibilityMode,
+  RequestStatus,
+  UrgencyLevel,
+} from '@prisma/client';
+
+/**
+ * افتراض أولي للمنصة قابل للمراجعة (ليس رقمًا طبيًا معتمدًا).
+ */
+export const REQUEST_UNITS_MAX = 50;
+export const CANCELLATION_REASON_MIN = 5;
+export const CANCELLATION_REASON_MAX = 300;
+
+export const bloodRequestIdParamSchema = z.object({
+  id: z.string().uuid({ message: 'معرّف طلب الدم غير صالح.' }),
+});
+
+export const createBloodRequestSchema = z.object({
+  bloodType: z.nativeEnum(BloodType, {
+    errorMap: () => ({ message: 'فصيلة الدم المحددة غير صالحة.' }),
+  }),
+  unitsNeeded: z
+    .number({
+      required_error: 'عدد الوحدات المطلوبة إلزامي.',
+      invalid_type_error: 'عدد الوحدات المطلوبة يجب أن يكون رقمًا صحيحًا.',
+    })
+    .int({ message: 'عدد الوحدات المطلوبة يجب أن يكون عددًا صحيحًا.' })
+    .min(1, { message: 'عدد الوحدات المطلوبة يجب أن يكون وحدة واحدة على الأقل.' })
+    .max(REQUEST_UNITS_MAX, {
+      message: `عدد الوحدات المطلوبة يجب ألا يتجاوز ${REQUEST_UNITS_MAX} وحدة في الطلب الواحد.`,
+    }),
+  urgency: z.nativeEnum(UrgencyLevel, {
+    errorMap: () => ({ message: 'مستوى الاستعجال المحدد غير صالح.' }),
+  }),
+  compatibilityMode: z
+    .nativeEnum(CompatibilityMode, {
+      errorMap: () => ({ message: 'نمط التطابق المحدد غير صالح.' }),
+    })
+    .default(CompatibilityMode.COMPATIBLE),
+});
+
+export const cancelBloodRequestSchema = z.object({
+  reason: z
+    .string({
+      required_error: 'سبب الإلغاء إلزامي.',
+      invalid_type_error: 'سبب الإلغاء يجب أن يكون نصًا.',
+    })
+    .trim()
+    .min(CANCELLATION_REASON_MIN, {
+      message: `سبب الإلغاء يجب أن يتكون من ${CANCELLATION_REASON_MIN} أحرف على الأقل.`,
+    })
+    .max(CANCELLATION_REASON_MAX, {
+      message: `سبب الإلغاء يجب ألا يتجاوز ${CANCELLATION_REASON_MAX} حرف.`,
+    }),
+});
+
+export const listBloodRequestsQuerySchema = z.object({
+  status: z
+    .nativeEnum(RequestStatus, {
+      errorMap: () => ({ message: 'حالة الطلب المحددة غير صالحة.' }),
+    })
+    .optional(),
+});
+
+export type BloodRequestIdParamInput = z.infer<typeof bloodRequestIdParamSchema>;
+export type CreateBloodRequestInput = z.infer<typeof createBloodRequestSchema>;
+export type CancelBloodRequestInput = z.infer<typeof cancelBloodRequestSchema>;
+export type ListBloodRequestsQueryInput = z.infer<typeof listBloodRequestsQuerySchema>;
