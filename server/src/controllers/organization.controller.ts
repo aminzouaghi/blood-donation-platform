@@ -343,41 +343,43 @@ export const archiveOrganization = async (req: Request, res: Response): Promise<
   const { id } = req.params;
   const { reason } = req.body as ArchiveOrganizationInput;
 
-  const currentOrg = await prisma.organization.findUnique({
-    where: { id },
-  });
+  const outcome = await prisma.$transaction(async (tx) => {
+    const lockedOrgs = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "organizations"
+      WHERE "id" = ${id}::uuid
+      FOR UPDATE
+    `;
 
-  if (!currentOrg) {
-    res.status(404).json({ error: 'Organization not found.' });
-    return;
-  }
+    if (lockedOrgs.length === 0) {
+      return { kind: 'not_found' as const };
+    }
 
-  // Idempotent: If already archived, return existing state without duplicate audit log
-  if (currentOrg.archivedAt) {
-    res.json({
-      message: 'المؤسسة مؤرشفة بالفعل.',
-      organization: currentOrg,
+    const currentOrg = await tx.organization.findUnique({
+      where: { id },
     });
-    return;
-  }
 
-  // Check active blood requests: If any OPEN requests exist, reject with 409
-  const activeRequestsCount = await prisma.bloodRequest.count({
-    where: {
-      organizationId: id,
-      status: RequestStatus.OPEN,
-    },
-  });
+    if (!currentOrg) {
+      return { kind: 'not_found' as const };
+    }
 
-  if (activeRequestsCount > 0) {
-    res.status(409).json({
-      error: `لا يمكن أرشفة المؤسسة لوجود ${activeRequestsCount} طلب دم نشط حالياً. يرجى معالجة الطلبات أو إلغاؤها أولاً.`,
-      activeRequestsCount,
+    // Idempotent: If already archived, return existing state without duplicate audit log
+    if (currentOrg.archivedAt) {
+      return { kind: 'already_archived' as const, organization: currentOrg };
+    }
+
+    // Check active blood requests under the FOR UPDATE lock to serialize with request creation
+    const activeRequestsCount = await tx.bloodRequest.count({
+      where: {
+        organizationId: id,
+        status: RequestStatus.OPEN,
+      },
     });
-    return;
-  }
 
-  const updatedOrg = await prisma.$transaction(async (tx) => {
+    if (activeRequestsCount > 0) {
+      return { kind: 'active_requests' as const, activeRequestsCount };
+    }
+
     const org = await tx.organization.update({
       where: { id },
       data: {
@@ -410,12 +412,33 @@ export const archiveOrganization = async (req: Request, res: Response): Promise<
       },
     });
 
-    return org;
+    return { kind: 'archived' as const, organization: org };
   });
+
+  if (outcome.kind === 'not_found') {
+    res.status(404).json({ error: 'Organization not found.' });
+    return;
+  }
+
+  if (outcome.kind === 'already_archived') {
+    res.json({
+      message: 'المؤسسة مؤرشفة بالفعل.',
+      organization: outcome.organization,
+    });
+    return;
+  }
+
+  if (outcome.kind === 'active_requests') {
+    res.status(409).json({
+      error: `لا يمكن أرشفة المؤسسة لوجود ${outcome.activeRequestsCount} طلب دم نشط حالياً. يرجى معالجة الطلبات أو إلغاؤها أولاً.`,
+      activeRequestsCount: outcome.activeRequestsCount,
+    });
+    return;
+  }
 
   res.json({
     message: 'تمت أرشفة المؤسسة بنجاح.',
-    organization: updatedOrg,
+    organization: outcome.organization,
   });
 };
 
