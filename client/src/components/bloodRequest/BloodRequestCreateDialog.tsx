@@ -181,6 +181,14 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
   };
 
   const canSubmit = bloodType !== null && urgency !== null;
+  const disabledReason =
+    bloodType === null && urgency === null
+      ? 'اختر الفصيلة ومستوى الاستعجال لتفعيل الزر.'
+      : bloodType === null
+      ? 'اختر الفصيلة لتفعيل الزر.'
+      : urgency === null
+      ? 'اختر مستوى الاستعجال لتفعيل الزر.'
+      : null;
 
   return (
     <ModalPortal>
@@ -358,26 +366,39 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border-divider">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleClose}
-                disabled={isSubmitting}
-                className="min-h-[44px]"
-              >
-                إلغاء
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={!canSubmit}
-                isLoading={isSubmitting}
-                icon={<ClipboardPlus className="w-4 h-4" />}
-                className="min-h-[44px]"
-              >
-                {isSubmitting ? 'جاري تسجيل الطلب...' : 'تسجيل الطلب'}
-              </Button>
+            <div className="pt-3 border-t border-border-divider space-y-2">
+              {disabledReason && (
+                <p
+                  id="blood-request-submit-hint"
+                  className="text-xs font-medium text-ink-helper text-end"
+                >
+                  {disabledReason}
+                </p>
+              )}
+              <div className="flex items-center justify-end gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleClose}
+                  disabled={isSubmitting}
+                  className="min-h-[44px]"
+                >
+                  إلغاء
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={!canSubmit}
+                  aria-describedby={
+                    disabledReason ? 'blood-request-submit-hint' : undefined
+                  }
+                  isLoading={isSubmitting}
+                  icon={<ClipboardPlus className="w-4 h-4" />}
+                  className="min-h-[44px]"
+                >
+                  {isSubmitting ? 'جاري تسجيل الطلب...' : 'تسجيل الطلب'}
+                </Button>
+              </div>
             </div>
           </form>
         </div>
