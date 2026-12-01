@@ -429,18 +429,18 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
-            <div className="hidden md:block border border-border-subtle rounded-2xl overflow-hidden">
+            {/* Desktop Table (lg+ so all 7 columns fit without clipping) */}
+            <div className="hidden lg:block border border-border-subtle rounded-2xl overflow-hidden">
               <table className="w-full text-start text-sm border-collapse">
                 <thead className="bg-app border-b border-border-subtle text-xs font-semibold text-ink-muted">
                   <tr>
-                    <th className="py-3.5 px-4 text-start">الفصيلة</th>
-                    <th className="py-3.5 px-4 text-start">المؤكد / المطلوب</th>
-                    <th className="py-3.5 px-4 text-start">الاستعجال</th>
-                    <th className="py-3.5 px-4 text-start">نمط التطابق</th>
-                    <th className="py-3.5 px-4 text-start">الحالة</th>
-                    <th className="py-3.5 px-4 text-start">تاريخ التسجيل</th>
-                    <th className="py-3.5 px-4 text-end">الإجراءات</th>
+                    <th className="py-3.5 px-3 text-start">الفصيلة</th>
+                    <th className="py-3.5 px-3 text-start">المؤكد / المطلوب</th>
+                    <th className="py-3.5 px-3 text-start">الاستعجال</th>
+                    <th className="py-3.5 px-3 text-start">نمط التطابق</th>
+                    <th className="py-3.5 px-3 text-start">الحالة</th>
+                    <th className="py-3.5 px-3 text-start">تاريخ التسجيل</th>
+                    <th className="py-3.5 px-3 text-end">الإجراءات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-divider bg-surface">
@@ -449,7 +449,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                       key={req.id}
                       className="hover:bg-app/60 transition-colors"
                     >
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         <BloodTypeLabel
                           value={req.bloodType}
                           showBadge
@@ -457,7 +457,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                           size="md"
                         />
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-xs sm:text-sm">
+                      <td className="py-3.5 px-3 whitespace-nowrap text-xs sm:text-sm">
                         <span className="font-bold text-ink">
                           {formatUnits(req.unitsConfirmed)}
                         </span>
@@ -466,19 +466,19 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                           / {formatUnits(req.unitsNeeded)}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         <UrgencyBadge urgency={req.urgency} />
                       </td>
-                      <td className="py-3.5 px-4 text-xs font-medium text-ink">
+                      <td className="py-3.5 px-3 text-xs font-medium text-ink">
                         {getCompatibilityModeLabel(req.compatibilityMode)}
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         <div className="space-y-1">
                           <RequestStatusBadge status={req.status} />
                           {req.status === 'CANCELLED' &&
                             req.cancellationReason && (
                               <p
-                                className="text-xs text-ink-helper max-w-[220px] truncate"
+                                className="text-xs text-ink-helper max-w-[180px] truncate"
                                 title={req.cancellationReason}
                               >
                                 السبب: {req.cancellationReason}
@@ -486,12 +486,12 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                             )}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-ink-helper whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-xs text-ink-helper whitespace-nowrap">
                         <span title={formatDateTime(req.createdAt)}>
                           {formatRelativeTime(req.createdAt)}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-end">
+                      <td className="py-3.5 px-3 whitespace-nowrap text-end">
                         {req.status === 'OPEN' ? (
                           <Button
                             type="button"
@@ -516,8 +516,8 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
               </table>
             </div>
 
-            {/* Mobile Cards */}
-            <div className="block md:hidden space-y-3">
+            {/* Mobile & Tablet Cards */}
+            <div className="block lg:hidden space-y-3">
               {requests.map((req) => (
                 <div
                   key={req.id}

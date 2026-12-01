@@ -24,6 +24,8 @@ export interface BloodTypePickerProps {
   error?: string | null;
   label?: string;
   required?: boolean;
+  hintText?: string;
+  showNote?: boolean;
 }
 
 export const BloodTypePicker: FC<BloodTypePickerProps> = ({
@@ -32,6 +34,8 @@ export const BloodTypePicker: FC<BloodTypePickerProps> = ({
   error,
   label = 'فصيلة الدم',
   required = true,
+  hintText = 'اختر زمرة دمك بدقة',
+  showNote = true,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -86,7 +90,9 @@ export const BloodTypePicker: FC<BloodTypePickerProps> = ({
             {label}
             {required && <span className="text-primary-600 ms-1 font-bold">*</span>}
           </span>
-          <span className="text-xs text-ink-muted font-normal">اختر زمرة دمك بدقة</span>
+          {hintText && (
+            <span className="text-xs text-ink-muted font-normal">{hintText}</span>
+          )}
         </label>
       )}
 
@@ -127,12 +133,14 @@ export const BloodTypePicker: FC<BloodTypePickerProps> = ({
       </div>
 
       {/* Clinical guidance helper line (>= 12px, text-ink-helper, contrast >= 4.5:1) */}
-      <div className="flex items-center gap-1.5 text-xs text-ink-helper pt-0.5">
-        <span className="text-ink-muted font-semibold">ملاحظة:</span>
-        <span>
-          فصيلة <bdi dir="ltr" className="font-bold text-ink" style={{ unicodeBidi: 'isolate' }}>O-</bdi> معطي عام، وفصيلة <bdi dir="ltr" className="font-bold text-ink" style={{ unicodeBidi: 'isolate' }}>AB+</bdi> مستقبل عام.
-        </span>
-      </div>
+      {showNote && (
+        <div className="flex items-center gap-1.5 text-xs text-ink-helper pt-0.5">
+          <span className="text-ink-muted font-semibold">ملاحظة:</span>
+          <span>
+            فصيلة <bdi dir="ltr" className="font-bold text-ink" style={{ unicodeBidi: 'isolate' }}>O-</bdi> معطي عام، وفصيلة <bdi dir="ltr" className="font-bold text-ink" style={{ unicodeBidi: 'isolate' }}>AB+</bdi> مستقبل عام.
+          </span>
+        </div>
+      )}
 
       {error && (
         <p className="text-xs font-medium text-danger-700 mt-1">

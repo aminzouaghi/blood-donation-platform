@@ -298,7 +298,7 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
                 إدارة مخزون الفصائل
               </h4>
               <p className="text-xs text-ink-muted leading-relaxed">
-                متابعة وتحديث رصيد أكياس الدم بمختلف الزمر وإدارة التنبيهات للنقص الحرج داخل المنشأة.
+                متابعة وتحديث أرصدة الفصائل الثماني داخل المنشأة.
               </p>
             </Card>
 

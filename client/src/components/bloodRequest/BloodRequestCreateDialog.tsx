@@ -6,7 +6,7 @@ import {
   Clock,
   Info,
   AlertCircle,
-  Send,
+  ClipboardPlus,
 } from 'lucide-react';
 import type { BloodType } from '../../types/auth';
 import {
@@ -50,8 +50,10 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
   const [compatibilityMode, setCompatibilityMode] =
     useState<CompatibilityMode>('COMPATIBLE');
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [errorNonce, setErrorNonce] = useState<number>(0);
 
   const dialogRef = useRef<HTMLDivElement>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -64,6 +66,7 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
     setUrgency('HIGH');
     setCompatibilityMode('COMPATIBLE');
     setValidationError(null);
+    setErrorNonce(0);
 
     const timer = window.setTimeout(() => {
       closeButtonRef.current?.focus();
@@ -115,6 +118,14 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, isSubmitting]);
 
+  const displayError = validationError || serverError;
+
+  useEffect(() => {
+    if (!isOpen || !displayError || !alertRef.current) return;
+    alertRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    alertRef.current.focus({ preventScroll: true });
+  }, [isOpen, displayError, errorNonce]);
+
   if (!isOpen) return null;
 
   const parseStrictPositiveInt = (raw: string): number | null => {
@@ -138,6 +149,7 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
       setValidationError(
         `عدد الوحدات المطلوبة يجب أن يكون عددًا صحيحًا بين ${REQUEST_UNITS_MIN} و${REQUEST_UNITS_MAX} وحدة.`
       );
+      setErrorNonce((n) => n + 1);
       return;
     }
 
@@ -148,8 +160,6 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
       compatibilityMode,
     });
   };
-
-  const displayError = validationError || serverError;
 
   return (
     <ModalPortal>
@@ -172,7 +182,7 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
               id="blood-request-create-title"
               className="text-base sm:text-lg font-bold text-ink"
             >
-              إنشاء طلب دم عاجل
+              إنشاء طلب دم
             </h3>
             <button
               ref={closeButtonRef}
@@ -188,8 +198,10 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
 
           {displayError && (
             <div
+              ref={alertRef}
               role="alert"
-              className="p-3 rounded-xl bg-danger-50 border border-danger-200 text-danger-700 text-xs font-semibold flex items-start gap-2 leading-relaxed break-words [overflow-wrap:anywhere]"
+              tabIndex={-1}
+              className="p-3 rounded-xl bg-danger-50 border border-danger-200 text-danger-700 text-xs font-semibold flex items-start gap-2 leading-relaxed break-words [overflow-wrap:anywhere] outline-none focus-visible:ring-2 focus-visible:ring-danger-500"
             >
               <AlertCircle className="w-4 h-4 shrink-0 text-danger-500 mt-0.5" />
               <span>{displayError}</span>
@@ -202,6 +214,8 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
               value={bloodType}
               onChange={setBloodType}
               label="فصيلة الدم المطلوبة"
+              hintText="اختر الفصيلة المطلوبة بدقة"
+              showNote={false}
               required
             />
 
@@ -319,7 +333,7 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
                 type="submit"
                 variant="primary"
                 isLoading={isSubmitting}
-                icon={<Send className="w-4 h-4" />}
+                icon={<ClipboardPlus className="w-4 h-4" />}
                 className="min-h-[44px]"
               >
                 {isSubmitting ? 'جاري تسجيل الطلب...' : 'تسجيل الطلب'}
