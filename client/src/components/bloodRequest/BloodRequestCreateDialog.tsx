@@ -44,11 +44,13 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
   onClose,
   onSubmit,
 }) => {
-  const [bloodType, setBloodType] = useState<BloodType>('O_NEG');
+  const [bloodType, setBloodType] = useState<BloodType | null>(null);
   const [unitsInput, setUnitsInput] = useState<string>('1');
-  const [urgency, setUrgency] = useState<UrgencyLevel>('HIGH');
+  const [urgency, setUrgency] = useState<UrgencyLevel | null>(null);
   const [compatibilityMode, setCompatibilityMode] =
     useState<CompatibilityMode>('COMPATIBLE');
+  const [bloodTypeError, setBloodTypeError] = useState<string | null>(null);
+  const [urgencyError, setUrgencyError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [errorNonce, setErrorNonce] = useState<number>(0);
 
@@ -61,10 +63,12 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
     if (!isOpen) return;
 
     previousFocusRef.current = document.activeElement as HTMLElement | null;
-    setBloodType('O_NEG');
+    setBloodType(null);
     setUnitsInput('1');
-    setUrgency('HIGH');
+    setUrgency(null);
     setCompatibilityMode('COMPATIBLE');
+    setBloodTypeError(null);
+    setUrgencyError(null);
     setValidationError(null);
     setErrorNonce(0);
 
@@ -139,6 +143,21 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
     e.preventDefault();
     if (isSubmitting) return;
     setValidationError(null);
+    setBloodTypeError(null);
+    setUrgencyError(null);
+
+    let hasMissingField = false;
+    if (!bloodType) {
+      setBloodTypeError('اختر فصيلة الدم المطلوبة.');
+      hasMissingField = true;
+    }
+    if (!urgency) {
+      setUrgencyError('اختر مستوى الاستعجال.');
+      hasMissingField = true;
+    }
+    if (hasMissingField || !bloodType || !urgency) {
+      return;
+    }
 
     const parsedUnits = parseStrictPositiveInt(unitsInput);
     if (
@@ -160,6 +179,8 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
       compatibilityMode,
     });
   };
+
+  const canSubmit = bloodType !== null && urgency !== null;
 
   return (
     <ModalPortal>
@@ -212,7 +233,11 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
             {/* 1. Blood Type */}
             <BloodTypePicker
               value={bloodType}
-              onChange={setBloodType}
+              onChange={(selectedType) => {
+                setBloodType(selectedType);
+                setBloodTypeError(null);
+              }}
+              error={bloodTypeError}
               label="فصيلة الدم المطلوبة"
               hintText="اختر الفصيلة المطلوبة بدقة"
               showNote={false}
@@ -245,6 +270,7 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
               <div
                 role="radiogroup"
                 aria-label="مستوى الاستعجال"
+                aria-describedby={urgencyError ? 'blood-request-urgency-error' : undefined}
                 className="grid grid-cols-2 sm:grid-cols-4 gap-2"
               >
                 {URGENCY_OPTIONS.map((opt) => {
@@ -255,7 +281,10 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      onClick={() => setUrgency(opt.value)}
+                      onClick={() => {
+                        setUrgency(opt.value);
+                        setUrgencyError(null);
+                      }}
                       disabled={isSubmitting}
                       className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-50 ${
                         selected
@@ -275,6 +304,16 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
                   );
                 })}
               </div>
+              {urgencyError && (
+                <p
+                  id="blood-request-urgency-error"
+                  role="alert"
+                  className="flex items-center gap-1.5 text-xs font-medium text-danger-700 mt-1"
+                >
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 text-danger-500" />
+                  <span>{urgencyError}</span>
+                </p>
+              )}
             </div>
 
             {/* 4. Compatibility Mode */}
@@ -332,6 +371,7 @@ export const BloodRequestCreateDialog: FC<BloodRequestCreateDialogProps> = ({
               <Button
                 type="submit"
                 variant="primary"
+                disabled={!canSubmit}
                 isLoading={isSubmitting}
                 icon={<ClipboardPlus className="w-4 h-4" />}
                 className="min-h-[44px]"
