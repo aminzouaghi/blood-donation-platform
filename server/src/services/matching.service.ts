@@ -33,6 +33,14 @@ import {
  *    is enforced server-side here for the first time using PostgreSQL `CURRENT_DATE`
  *    compared against `donors.last_donation_date` (`DATE`). Note that the DB
  *    server timezone may differ from Algeria time (`Africa/Algiers`, UTC+1).
+ * 3. Requesting Organization Guard (Decision 20): Suspended organizations may
+ *    retain existing `OPEN` requests so they can cancel them, which means `OPEN`
+ *    requests can belong to non-verified organizations. Matching MUST verify that
+ *    the requesting organization itself is verified (`isVerified = true`) and
+ *    non-archived (`archivedAt = null`), throwing
+ *    `MatchingRequestingOrganizationIneligibleError` (`REQUESTING_ORG_INELIGIBLE`)
+ *    otherwise so alerts are never dispatched on behalf of a suspended/archived
+ *    organization. Steps 7 and 8 must catch and skip requests that throw this error.
  */
 
 export const DEFAULT_MIN_DAYS_BETWEEN_DONATIONS = 90;
@@ -72,6 +80,21 @@ export class MatchingRequestNotOpenError extends MatchingServiceError {
     );
     this.name = 'MatchingRequestNotOpenError';
     this.status = status;
+  }
+}
+
+export class MatchingRequestingOrganizationIneligibleError extends MatchingServiceError {
+  organizationId: string;
+  reason: 'NOT_VERIFIED' | 'ARCHIVED';
+
+  constructor(organizationId: string, reason: 'NOT_VERIFIED' | 'ARCHIVED') {
+    super(
+      'REQUESTING_ORG_INELIGIBLE',
+      `Requesting organization ${organizationId} is not eligible for matching (${reason}).`
+    );
+    this.name = 'MatchingRequestingOrganizationIneligibleError';
+    this.organizationId = organizationId;
+    this.reason = reason;
   }
 }
 
@@ -234,6 +257,8 @@ export async function findMatchesForRequest(
         select: {
           lat: true,
           lng: true,
+          isVerified: true,
+          archivedAt: true,
         },
       },
     },
@@ -245,6 +270,13 @@ export async function findMatchesForRequest(
 
   if (request.status !== RequestStatus.OPEN) {
     throw new MatchingRequestNotOpenError(request.id, request.status);
+  }
+
+  if (!request.organization.isVerified || request.organization.archivedAt !== null) {
+    throw new MatchingRequestingOrganizationIneligibleError(
+      request.organizationId,
+      request.organization.archivedAt !== null ? 'ARCHIVED' : 'NOT_VERIFIED'
+    );
   }
 
   const effectiveRound = options?.round ?? request.currentRound;
@@ -325,7 +357,6 @@ export async function findMatchesForRequest(
       WHERE o."id" <> ${request.organizationId}::uuid
         AND o."is_verified" = TRUE
         AND o."archived_at" IS NULL
-        AND o."suspended_at" IS NULL
         AND bs."blood_type" = ANY(${compatibleTypes}::"BloodType"[])
         AND bs."units_available" > 0
         AND o."lat" BETWEEN ${bbox.minLat}::double precision AND ${bbox.maxLat}::double precision
