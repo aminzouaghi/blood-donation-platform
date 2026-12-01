@@ -1,0 +1,624 @@
+import { useCallback, useEffect, useRef, useState, type FC } from 'react';
+import {
+  BellRing,
+  Plus,
+  RefreshCw,
+  CheckCircle2,
+  AlertOctagon,
+  AlertTriangle,
+  Clock,
+  Info,
+  CircleDot,
+  XCircle,
+  Archive,
+  Inbox,
+} from 'lucide-react';
+import type {
+  BloodRequestItem,
+  CreateBloodRequestPayload,
+  RequestStatus,
+  UrgencyLevel,
+} from '../../types/bloodRequest';
+import {
+  cancelBloodRequest,
+  createBloodRequest,
+  fetchBloodRequests,
+} from '../../lib/bloodRequestApi';
+import {
+  getCompatibilityModeLabel,
+  getRequestStatusLabel,
+  getUrgencyLabel,
+} from '../../lib/bloodRequestLabels';
+import { toArabicError } from '../../lib/errors';
+import {
+  formatDateTime,
+  formatRelativeTime,
+  formatUnits,
+} from '../../lib/formatters';
+import { Alert, BloodTypeLabel, Button, Card, CardContent } from '../ui';
+import { BloodRequestCreateDialog } from './BloodRequestCreateDialog';
+import { BloodRequestCancelDialog } from './BloodRequestCancelDialog';
+
+const VISIBILITY_REFETCH_MIN_MS = 30_000;
+
+export interface BloodRequestPanelProps {
+  canCreate: boolean;
+  isSuspended?: boolean;
+}
+
+type StatusFilter = 'ALL' | 'OPEN' | 'CANCELLED';
+
+const UrgencyBadge: FC<{ urgency: UrgencyLevel }> = ({ urgency }) => {
+  const config: Record<
+    UrgencyLevel,
+    { className: string; icon: JSX.Element }
+  > = {
+    CRITICAL: {
+      className: 'bg-danger-50 text-danger-700 border-danger-200',
+      icon: <AlertOctagon className="w-3.5 h-3.5 text-danger-700 shrink-0" />,
+    },
+    HIGH: {
+      className: 'bg-primary-50 text-primary-700 border-primary-200',
+      icon: <AlertTriangle className="w-3.5 h-3.5 text-primary-700 shrink-0" />,
+    },
+    MEDIUM: {
+      className: 'bg-warning-50 text-warning-800 border-warning-200',
+      icon: <Clock className="w-3.5 h-3.5 text-warning-800 shrink-0" />,
+    },
+    LOW: {
+      className: 'bg-info-50 text-info-700 border-info-200',
+      icon: <Info className="w-3.5 h-3.5 text-info-700 shrink-0" />,
+    },
+  };
+
+  const current = config[urgency];
+  return (
+    <span
+      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold whitespace-nowrap select-none ${current.className}`}
+    >
+      {current.icon}
+      <span>{getUrgencyLabel(urgency)}</span>
+    </span>
+  );
+};
+
+const RequestStatusBadge: FC<{ status: RequestStatus }> = ({ status }) => {
+  const config: Record<
+    RequestStatus,
+    { className: string; icon: JSX.Element }
+  > = {
+    OPEN: {
+      className: 'bg-secondary-50 text-secondary-700 border-secondary-200',
+      icon: <CircleDot className="w-3.5 h-3.5 text-secondary-700 shrink-0" />,
+    },
+    CANCELLED: {
+      className: 'bg-slate-100 text-slate-700 border-slate-200',
+      icon: <XCircle className="w-3.5 h-3.5 text-slate-700 shrink-0" />,
+    },
+    FULFILLED: {
+      className: 'bg-success-50 text-success-700 border-success-200',
+      icon: <CheckCircle2 className="w-3.5 h-3.5 text-success-700 shrink-0" />,
+    },
+    CLOSED: {
+      className: 'bg-slate-100 text-slate-700 border-slate-200',
+      icon: <Archive className="w-3.5 h-3.5 text-slate-700 shrink-0" />,
+    },
+  };
+
+  const current = config[status];
+  return (
+    <span
+      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold whitespace-nowrap select-none ${current.className}`}
+    >
+      {current.icon}
+      <span>{getRequestStatusLabel(status)}</span>
+    </span>
+  );
+};
+
+const BloodRequestsSkeleton: FC = () => (
+  <div
+    className="space-y-3 animate-pulse"
+    aria-busy="true"
+    aria-label="جاري تحميل طلبات الدم"
+  >
+    {[1, 2, 3].map((i) => (
+      <div
+        key={i}
+        className="h-16 rounded-xl bg-surface-muted border border-border-subtle"
+      />
+    ))}
+  </div>
+);
+
+function sortNewestFirst(items: BloodRequestItem[]): BloodRequestItem[] {
+  return [...items].sort(
+    (a, b) =>
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
+
+export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
+  canCreate,
+  isSuspended = false,
+}) => {
+  const [requests, setRequests] = useState<BloodRequestItem[]>([]);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
+  const [isCreating, setIsCreating] = useState<boolean>(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  const [cancellingItem, setCancellingItem] = useState<BloodRequestItem | null>(
+    null
+  );
+  const [isCancelling, setIsCancelling] = useState<boolean>(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  const lastFetchedAtRef = useRef<number>(0);
+  const statusTimerRef = useRef<number | null>(null);
+
+  const loadRequests = useCallback(
+    async (
+      mode: 'initial' | 'refresh' = 'initial',
+      filter: StatusFilter = statusFilter
+    ) => {
+      if (mode === 'initial') {
+        setIsLoading(true);
+      } else {
+        setIsRefreshing(true);
+      }
+      setLoadError(null);
+
+      try {
+        const res = await fetchBloodRequests(
+          filter === 'ALL' ? undefined : filter
+        );
+        setRequests(sortNewestFirst(res.bloodRequests || []));
+        lastFetchedAtRef.current = Date.now();
+      } catch (err: any) {
+        if (err?.handled) return;
+        setLoadError(
+          toArabicError(err, 'تعذر تحميل طلبات الدم، يرجى المحاولة مجددًا.')
+        );
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [statusFilter]
+  );
+
+  useEffect(() => {
+    loadRequests('initial', statusFilter);
+  }, [loadRequests, statusFilter]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastFetchedAtRef.current < VISIBILITY_REFETCH_MIN_MS) {
+        return;
+      }
+      loadRequests('refresh', statusFilter);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [loadRequests, statusFilter]);
+
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showStatusMessage = (msg: string) => {
+    if (statusTimerRef.current !== null) {
+      window.clearTimeout(statusTimerRef.current);
+    }
+    setStatusMessage(msg);
+    statusTimerRef.current = window.setTimeout(() => {
+      setStatusMessage(null);
+      statusTimerRef.current = null;
+    }, 6000);
+  };
+
+  const handleCreateSubmit = async (payload: CreateBloodRequestPayload) => {
+    if (isCreating || !canCreate) return;
+    setCreateError(null);
+    setIsCreating(true);
+
+    try {
+      const res = await createBloodRequest(payload);
+      if (statusFilter === 'ALL' || statusFilter === 'OPEN') {
+        setRequests((prev) =>
+          sortNewestFirst([
+            res.bloodRequest,
+            ...prev.filter((item) => item.id !== res.bloodRequest.id),
+          ])
+        );
+      } else {
+        setStatusFilter('ALL');
+      }
+      setIsCreateOpen(false);
+      showStatusMessage('تم تسجيل طلب الدم في سجل المؤسسة.');
+    } catch (err: any) {
+      if (err?.handled) return;
+      setCreateError(
+        toArabicError(err, 'تعذر تسجيل طلب الدم، يرجى المحاولة مجددًا.')
+      );
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const handleCancelConfirm = async (requestId: string, reason: string) => {
+    if (isCancelling) return;
+    setCancelError(null);
+    setIsCancelling(true);
+
+    try {
+      const res = await cancelBloodRequest(requestId, { reason });
+      setRequests((prev) => {
+        if (statusFilter === 'OPEN') {
+          return prev.filter((item) => item.id !== res.bloodRequest.id);
+        }
+        return sortNewestFirst(
+          prev.map((item) =>
+            item.id === res.bloodRequest.id ? res.bloodRequest : item
+          )
+        );
+      });
+      setCancellingItem(null);
+      showStatusMessage('تم تسجيل إلغاء طلب الدم في سجل المؤسسة.');
+    } catch (err: any) {
+      if (err?.handled) return;
+      setCancelError(
+        toArabicError(err, 'تعذر إلغاء طلب الدم، يرجى المحاولة مجددًا.')
+      );
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
+  const filterTabs: { key: StatusFilter; label: string }[] = [
+    { key: 'ALL', label: 'الكل' },
+    { key: 'OPEN', label: 'مفتوح' },
+    { key: 'CANCELLED', label: 'ملغى' },
+  ];
+
+  return (
+    <Card className="bg-surface border-border-subtle shadow-card rounded-2xl overflow-hidden">
+      {/* Header */}
+      <div className="p-5 sm:p-6 border-b border-border-divider flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1 min-w-0">
+          <h3 className="text-lg font-bold text-ink flex items-center gap-2">
+            <BellRing className="w-5 h-5 text-primary-600 shrink-0" />
+            <span>طلبات الدم</span>
+          </h3>
+          <p className="text-xs sm:text-sm text-ink-helper leading-relaxed">
+            تسجيل ومتابعة طلبات الدم الخاصة بالمؤسسة
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            onClick={() => loadRequests('refresh', statusFilter)}
+            disabled={isLoading || isRefreshing}
+            className="min-h-[44px] shrink-0"
+            icon={
+              <RefreshCw
+                className={`w-4 h-4 ${isRefreshing ? 'motion-safe:animate-spin' : ''}`}
+              />
+            }
+          >
+            {isRefreshing ? 'جاري التحديث...' : 'تحديث'}
+          </Button>
+
+          {canCreate && (
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              onClick={() => {
+                setCreateError(null);
+                setIsCreateOpen(true);
+              }}
+              icon={<Plus className="w-4 h-4" />}
+              className="min-h-[44px] shrink-0"
+            >
+              إنشاء طلب دم
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <CardContent className="p-5 sm:p-6 space-y-5">
+        {/* Permanent honest phase notice */}
+        <Alert variant="warning">
+          هذه المرحلة تسجّل الطلب فقط ولا تُرسل تنبيهات للمتبرعين أو المؤسسات. لا تعتمد عليها في حالة طارئة.
+        </Alert>
+
+        {/* Suspended org notice */}
+        {isSuspended && !canCreate && (
+          <p className="text-xs sm:text-sm font-semibold text-danger-700 bg-danger-50 border border-danger-200 rounded-xl px-4 py-3">
+            لا يمكن إنشاء طلبات جديدة أثناء تعليق التوثيق.
+          </p>
+        )}
+
+        {/* Live feedback region */}
+        <div role="status" aria-live="polite" className="min-h-0">
+          {statusMessage && (
+            <div className="p-3.5 rounded-xl bg-success-50 border border-success-200 text-success-700 text-xs sm:text-sm font-semibold flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-success-500 shrink-0" />
+              <span>{statusMessage}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Status Filter */}
+        <div
+          role="group"
+          aria-label="تصفية طلبات الدم حسب الحالة"
+          className="inline-flex flex-wrap gap-1.5 p-1 rounded-xl bg-app border border-border-subtle"
+        >
+          {filterTabs.map((tab) => {
+            const active = statusFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setStatusFilter(tab.key)}
+                className={`min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                  active
+                    ? 'bg-surface text-ink shadow-sm'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Content states */}
+        {isLoading ? (
+          <BloodRequestsSkeleton />
+        ) : loadError ? (
+          <Alert variant="danger" title="تعذر تحميل طلبات الدم">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-2">
+              <p className="text-xs break-words [overflow-wrap:anywhere]">
+                {loadError}
+              </p>
+              <Button
+                size="md"
+                variant="outline"
+                onClick={() => loadRequests('initial', statusFilter)}
+                icon={<RefreshCw className="w-3.5 h-3.5" />}
+                className="min-h-[44px]"
+              >
+                إعادة المحاولة
+              </Button>
+            </div>
+          </Alert>
+        ) : requests.length === 0 ? (
+          <div className="p-8 text-center rounded-2xl bg-app border border-dashed border-border-subtle space-y-2.5">
+            <div className="w-11 h-11 rounded-2xl bg-surface border border-border-subtle text-ink-muted flex items-center justify-center mx-auto">
+              <Inbox className="w-5 h-5" />
+            </div>
+            <p className="text-sm font-semibold text-ink">
+              {statusFilter === 'ALL'
+                ? 'لا توجد طلبات دم مسجّلة لهذه المؤسسة حاليًا.'
+                : statusFilter === 'OPEN'
+                ? 'لا توجد طلبات دم مفتوحة حاليًا.'
+                : 'لا توجد طلبات دم ملغاة.'}
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Desktop Table (lg+ so all 7 columns fit without clipping) */}
+            <div className="hidden lg:block border border-border-subtle rounded-2xl overflow-hidden">
+              <table className="w-full text-start text-sm border-collapse">
+                <thead className="bg-app border-b border-border-subtle text-xs font-semibold text-ink-muted">
+                  <tr>
+                    <th className="py-3.5 px-3 text-start">الفصيلة</th>
+                    <th className="py-3.5 px-3 text-start">المؤكد / المطلوب</th>
+                    <th className="py-3.5 px-3 text-start">الاستعجال</th>
+                    <th className="py-3.5 px-3 text-start">نمط التطابق</th>
+                    <th className="py-3.5 px-3 text-start">الحالة</th>
+                    <th className="py-3.5 px-3 text-start">تاريخ التسجيل</th>
+                    <th className="py-3.5 px-3 text-end">الإجراءات</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-divider bg-surface">
+                  {requests.map((req) => (
+                    <tr
+                      key={req.id}
+                      className="hover:bg-app/60 transition-colors"
+                    >
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <BloodTypeLabel
+                          value={req.bloodType}
+                          showBadge
+                          variant="soft"
+                          size="md"
+                        />
+                      </td>
+                      <td className="py-3.5 px-3 whitespace-nowrap text-xs sm:text-sm">
+                        <span className="font-bold text-ink">
+                          {formatUnits(req.unitsConfirmed)}
+                        </span>
+                        <span className="text-ink-helper">
+                          {' '}
+                          / {formatUnits(req.unitsNeeded)}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <UrgencyBadge urgency={req.urgency} />
+                      </td>
+                      <td className="py-3.5 px-3 text-xs font-medium text-ink">
+                        {getCompatibilityModeLabel(req.compatibilityMode)}
+                      </td>
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <div className="space-y-1">
+                          <RequestStatusBadge status={req.status} />
+                          {req.status === 'CANCELLED' &&
+                            req.cancellationReason && (
+                              <p
+                                className="text-xs text-ink-helper max-w-[180px] truncate"
+                                title={req.cancellationReason}
+                              >
+                                السبب: {req.cancellationReason}
+                              </p>
+                            )}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-3 text-xs text-ink-helper whitespace-nowrap">
+                        <span title={formatDateTime(req.createdAt)}>
+                          {formatRelativeTime(req.createdAt)}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-3 whitespace-nowrap text-end">
+                        {req.status === 'OPEN' ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="md"
+                            onClick={() => {
+                              setCancelError(null);
+                              setCancellingItem(req);
+                            }}
+                            icon={<XCircle className="w-4 h-4 text-danger-700" />}
+                            className="min-h-[44px] border-danger-200 text-danger-700 hover:bg-danger-50 hover:text-danger-800 hover:border-danger-200 text-xs"
+                          >
+                            إلغاء الطلب
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-ink-helper">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile & Tablet Cards */}
+            <div className="block lg:hidden space-y-3">
+              {requests.map((req) => (
+                <div
+                  key={req.id}
+                  className="p-4 rounded-xl bg-surface border border-border-subtle space-y-3 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <BloodTypeLabel
+                      value={req.bloodType}
+                      showBadge
+                      variant="soft"
+                      size="md"
+                    />
+                    <RequestStatusBadge status={req.status} />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-ink-muted font-medium">
+                      المؤكد / المطلوب:
+                    </span>
+                    <span className="font-bold text-ink">
+                      {formatUnits(req.unitsConfirmed)} /{' '}
+                      {formatUnits(req.unitsNeeded)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-ink-muted font-medium">
+                      الاستعجال:
+                    </span>
+                    <UrgencyBadge urgency={req.urgency} />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-ink-muted font-medium">
+                      نمط التطابق:
+                    </span>
+                    <span className="font-semibold text-ink">
+                      {getCompatibilityModeLabel(req.compatibilityMode)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs text-ink-helper">
+                    <span>تاريخ التسجيل:</span>
+                    <span title={formatDateTime(req.createdAt)}>
+                      {formatRelativeTime(req.createdAt)}
+                    </span>
+                  </div>
+
+                  {req.status === 'CANCELLED' && req.cancellationReason && (
+                    <div className="p-2.5 rounded-xl bg-app border border-border-subtle text-xs text-ink-muted break-words [overflow-wrap:anywhere]">
+                      <span className="font-semibold text-ink">سبب الإلغاء: </span>
+                      {req.cancellationReason}
+                    </div>
+                  )}
+
+                  {req.status === 'OPEN' && (
+                    <div className="pt-2.5 border-t border-border-divider">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="md"
+                        onClick={() => {
+                          setCancelError(null);
+                          setCancellingItem(req);
+                        }}
+                        icon={<XCircle className="w-4 h-4 text-danger-700" />}
+                        className="w-full min-h-[44px] border-danger-200 text-danger-700 hover:bg-danger-50 hover:text-danger-800 hover:border-danger-200 text-xs"
+                      >
+                        إلغاء الطلب
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </CardContent>
+
+      <BloodRequestCreateDialog
+        isOpen={isCreateOpen}
+        isSubmitting={isCreating}
+        serverError={createError}
+        onClose={() => {
+          setIsCreateOpen(false);
+          setCreateError(null);
+        }}
+        onSubmit={handleCreateSubmit}
+      />
+
+      <BloodRequestCancelDialog
+        isOpen={cancellingItem !== null}
+        request={cancellingItem}
+        isSubmitting={isCancelling}
+        serverError={cancelError}
+        onClose={() => {
+          setCancellingItem(null);
+          setCancelError(null);
+        }}
+        onConfirm={handleCancelConfirm}
+      />
+    </Card>
+  );
+};

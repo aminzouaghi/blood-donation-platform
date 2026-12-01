@@ -27,6 +27,7 @@ import { formatWilayaWithCode } from '../../lib/wilayas';
 import { getOrgStatus } from '../../lib/organization';
 import { Card, CardContent, Badge, Button, Input, Alert, PasswordRequirements } from '../ui';
 import { StockPanel, StockReadOnlyTable } from '../stock';
+import { BloodRequestPanel } from '../bloodRequest';
 
 interface OrgDashboardProps {
   user: User;
@@ -259,30 +260,31 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
         </div>
       </Card>
 
-      {/* 3. إدارة المخزون والخدمات */}
+      {/* 3. إدارة المخزون وطلبات الدم */}
       {orgStatus === 'verified' && !org.archivedAt && (
-        <StockPanel organizationId={org.id} userRole={user.role} />
+        <>
+          <StockPanel organizationId={org.id} userRole={user.role} />
+          <BloodRequestPanel canCreate={true} />
+        </>
       )}
 
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-ink">
-            خدمات المنشأة الصحية
-          </h3>
-          {(orgStatus === 'pending' || orgStatus === 'suspended') && (
+      {orgStatus === 'suspended' && (
+        <BloodRequestPanel canCreate={false} isSuspended={true} />
+      )}
+
+      {/* بطاقات الميزات المقفلة تظهر للمؤسسة قيد التدقيق فقط */}
+      {orgStatus === 'pending' && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-bold text-ink">
+              خدمات المنشأة الصحية
+            </h3>
             <span className="text-xs font-medium text-ink-helper">
               تتاح بعد اعتماد مؤسستك
             </span>
-          )}
-        </div>
+          </div>
 
-        <div
-          className={`grid grid-cols-1 ${
-            orgStatus === 'pending' ? 'sm:grid-cols-2' : ''
-          } gap-4`}
-        >
-          {/* بطاقة المخزون المستقبلية تظهر لقيد التدقيق فقط (بلا قسم مخزون) */}
-          {orgStatus === 'pending' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Card className="p-5 rounded-2xl border transition-all bg-surface-muted/60 border-dashed border-border-subtle opacity-80">
               <div className="flex items-start justify-between gap-3 mb-2.5">
                 <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center text-secondary-700 shrink-0">
@@ -296,42 +298,29 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
                 إدارة مخزون الفصائل
               </h4>
               <p className="text-xs text-ink-muted leading-relaxed">
-                متابعة وتحديث رصيد أكياس الدم بمختلف الزمر وإدارة التنبيهات للنقص الحرج داخل المنشأة.
+                متابعة وتحديث أرصدة الفصائل الثماني داخل المنشأة.
               </p>
             </Card>
-          )}
 
-          {/* بطاقة طلبات الدم */}
-          <Card
-            className={`p-5 rounded-2xl border transition-all ${
-              orgStatus === 'verified'
-                ? 'bg-surface border-border-subtle shadow-card'
-                : 'bg-surface-muted/60 border-dashed border-border-subtle opacity-80'
-            }`}
-          >
-            <div className="flex items-start justify-between gap-3 mb-2.5">
-              <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center text-secondary-700 shrink-0">
-                <BellRing className="w-5 h-5" />
-              </div>
-              {orgStatus === 'verified' ? (
-                <Badge variant="info" size="sm">
-                  المرحلة القادمة
-                </Badge>
-              ) : (
+            <Card className="p-5 rounded-2xl border transition-all bg-surface-muted/60 border-dashed border-border-subtle opacity-80">
+              <div className="flex items-start justify-between gap-3 mb-2.5">
+                <div className="w-10 h-10 rounded-xl bg-surface border border-border-subtle flex items-center justify-center text-secondary-700 shrink-0">
+                  <BellRing className="w-5 h-5" />
+                </div>
                 <Badge variant="neutral" size="sm" icon={<Lock className="w-3 h-3" />}>
                   تتاح بعد اعتماد مؤسستك
                 </Badge>
-              )}
-            </div>
-            <h4 className="text-sm font-bold text-ink mb-1">
-              طلبات الدم والاستغاثة
-            </h4>
-            <p className="text-xs text-ink-muted leading-relaxed">
-              إطلاق نداءات التبرع العاجلة وتوجيه الإشعارات الفورية للمتبرعين المتطابقين جغرافيًا.
-            </p>
-          </Card>
+              </div>
+              <h4 className="text-sm font-bold text-ink mb-1">
+                طلبات الدم
+              </h4>
+              <p className="text-xs text-ink-muted leading-relaxed">
+                تسجيل ومتابعة طلبات الدم الخاصة بالمنشأة الصحية.
+              </p>
+            </Card>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 4. إدارة الطاقم (مخصصة للمدير وحده) */}
       {isOrgManager && (

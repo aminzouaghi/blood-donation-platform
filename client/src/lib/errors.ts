@@ -11,6 +11,8 @@ const SERVER_CODE_MAP: Record<string, string> = {
   ORG_ARCHIVED:
     'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
   INSUFFICIENT_STOCK: 'الرصيد المتاح لا يكفي لتنفيذ هذه العملية',
+  DUPLICATE_OPEN_REQUEST: 'يوجد طلب دم مفتوح حاليًا لهذه الفصيلة في مؤسستك.',
+  REQUEST_NOT_OPEN: 'لا يمكن إلغاء هذا الطلب لأن حالته لم تعد مفتوحة.',
 };
 
 const SERVER_ERROR_MAP: Record<string, string> = {
@@ -80,8 +82,13 @@ export function toArabicError(
   if (Array.isArray(errObj?.details) && errObj.details.length > 0) {
     const firstDetail = errObj.details[0];
     const detailMsg = firstDetail?.message;
-    if (typeof detailMsg === 'string' && SERVER_ERROR_MAP[detailMsg]) {
-      return SERVER_ERROR_MAP[detailMsg];
+    if (typeof detailMsg === 'string') {
+      if (SERVER_ERROR_MAP[detailMsg]) {
+        return SERVER_ERROR_MAP[detailMsg];
+      }
+      if (/[\u0600-\u06FF]/.test(detailMsg)) {
+        return detailMsg;
+      }
     }
   }
 

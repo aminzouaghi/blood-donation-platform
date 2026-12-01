@@ -1,0 +1,395 @@
+import {
+  BloodType,
+  CompatibilityMode,
+  RequestStatus,
+  UrgencyLevel,
+} from '@prisma/client';
+import { prisma } from '../lib/prisma.js';
+import { CreateBloodRequestInput } from '../schemas/bloodRequest.schemas.js';
+
+export const DEFAULT_ROUND_1_RADIUS_KM = 20.0;
+
+const ORG_NOT_FOUND_MESSAGE = 'لم يتم العثور على المؤسسة الصحية.';
+const ORG_ARCHIVED_MESSAGE =
+  'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.';
+const ORG_PENDING_MESSAGE =
+  'المؤسسة قيد التدقيق الإداري ولم يتم اعتمادها بعد. لا يمكن تنفيذ هذا الإجراء قبل التوثيق.';
+const ORG_SUSPENDED_CREATE_MESSAGE =
+  'تم تعليق توثيق هذه المؤسسة. لا يمكن إنشاء طلبات دم جديدة أثناء التعليق.';
+const DUPLICATE_OPEN_REQUEST_MESSAGE =
+  'يوجد طلب دم مفتوح حاليًا لهذه الفصيلة في مؤسستك.';
+const REQUEST_NOT_FOUND_MESSAGE = 'لم يتم العثور على طلب الدم المطلوب.';
+const REQUEST_FORBIDDEN_OTHER_ORG_MESSAGE =
+  'ليس لديك الصلاحية للوصول إلى طلب يخص مؤسسة أخرى.';
+const REQUEST_NOT_OPEN_MESSAGE =
+  'لا يمكن إلغاء هذا الطلب لأن حالته لم تعد مفتوحة.';
+
+export interface BloodRequestResponseDto {
+  id: string;
+  bloodType: BloodType;
+  unitsNeeded: number;
+  unitsConfirmed: number;
+  urgency: UrgencyLevel;
+  compatibilityMode: CompatibilityMode;
+  status: RequestStatus;
+  currentRound: number;
+  cancellationReason: string | null;
+  cancelledAt: Date | null;
+  createdAt: Date;
+}
+
+export interface OrgActorContext {
+  userId: string;
+  organizationId: string;
+}
+
+interface OrgLockRow {
+  id: string;
+  isVerified: boolean;
+  suspendedAt: Date | null;
+  archivedAt: Date | null;
+}
+
+export class BloodRequestServiceError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(status: number, message: string, code?: string) {
+    super(message);
+    this.name = 'BloodRequestServiceError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+const BLOOD_REQUEST_SELECT = {
+  id: true,
+  bloodType: true,
+  unitsNeeded: true,
+  unitsConfirmed: true,
+  urgency: true,
+  compatibilityMode: true,
+  status: true,
+  currentRound: true,
+  cancellationReason: true,
+  cancelledAt: true,
+  createdAt: true,
+} as const;
+
+function formatBloodRequest(row: BloodRequestResponseDto): BloodRequestResponseDto {
+  return {
+    id: row.id,
+    bloodType: row.bloodType,
+    unitsNeeded: row.unitsNeeded,
+    unitsConfirmed: row.unitsConfirmed,
+    urgency: row.urgency,
+    compatibilityMode: row.compatibilityMode,
+    status: row.status,
+    currentRound: row.currentRound,
+    cancellationReason: row.cancellationReason,
+    cancelledAt: row.cancelledAt,
+    createdAt: row.createdAt,
+  };
+}
+
+function assertOrgCanCreateRequest(org: OrgLockRow | undefined): asserts org is OrgLockRow {
+  if (!org) {
+    throw new BloodRequestServiceError(404, ORG_NOT_FOUND_MESSAGE);
+  }
+  if (org.archivedAt) {
+    throw new BloodRequestServiceError(403, ORG_ARCHIVED_MESSAGE, 'ORG_ARCHIVED');
+  }
+  if (!org.isVerified) {
+    if (org.suspendedAt) {
+      throw new BloodRequestServiceError(
+        403,
+        ORG_SUSPENDED_CREATE_MESSAGE,
+        'ORG_SUSPENDED'
+      );
+    }
+    throw new BloodRequestServiceError(
+      403,
+      ORG_PENDING_MESSAGE,
+      'ORG_PENDING_VERIFICATION'
+    );
+  }
+}
+
+/**
+ * Decision 20: Verified OR suspended organizations can view and cancel their own OPEN requests,
+ * whereas pending and archived organizations are rejected.
+ */
+function assertOrgCanAccessOrCancel(org: OrgLockRow | undefined): asserts org is OrgLockRow {
+  if (!org) {
+    throw new BloodRequestServiceError(404, ORG_NOT_FOUND_MESSAGE);
+  }
+  if (org.archivedAt) {
+    throw new BloodRequestServiceError(403, ORG_ARCHIVED_MESSAGE, 'ORG_ARCHIVED');
+  }
+  if (!org.isVerified && !org.suspendedAt) {
+    throw new BloodRequestServiceError(
+      403,
+      ORG_PENDING_MESSAGE,
+      'ORG_PENDING_VERIFICATION'
+    );
+  }
+}
+
+function parseRadiusKm(raw: string | undefined, fallback: number): number {
+  if (!raw) return fallback;
+  const parsed = Number.parseFloat(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return fallback;
+  }
+  return parsed;
+}
+
+/**
+ * Create an urgent blood request atomically while serializing per-organization
+ * open-request checks via FOR UPDATE on the organization row.
+ */
+export async function createBloodRequest(
+  actor: OrgActorContext,
+  input: CreateBloodRequestInput
+): Promise<BloodRequestResponseDto> {
+  return prisma.$transaction(async (tx) => {
+    const lockedOrgs = await tx.$queryRaw<OrgLockRow[]>`
+      SELECT
+        "id",
+        "is_verified" AS "isVerified",
+        "suspended_at" AS "suspendedAt",
+        "archived_at" AS "archivedAt"
+      FROM "organizations"
+      WHERE "id" = ${actor.organizationId}::uuid
+      FOR UPDATE
+    `;
+
+    const org = lockedOrgs[0];
+    assertOrgCanCreateRequest(org);
+
+    const existingOpen = await tx.bloodRequest.findFirst({
+      where: {
+        organizationId: actor.organizationId,
+        bloodType: input.bloodType,
+        status: RequestStatus.OPEN,
+      },
+      select: { id: true },
+    });
+
+    if (existingOpen) {
+      throw new BloodRequestServiceError(
+        409,
+        DUPLICATE_OPEN_REQUEST_MESSAGE,
+        'DUPLICATE_OPEN_REQUEST'
+      );
+    }
+
+    const roundSetting = await tx.appSetting.findUnique({
+      where: { key: 'round_1_radius_km' },
+      select: { value: true },
+    });
+    const currentRadiusKm = parseRadiusKm(
+      roundSetting?.value,
+      DEFAULT_ROUND_1_RADIUS_KM
+    );
+
+    const created = await tx.bloodRequest.create({
+      data: {
+        organizationId: actor.organizationId,
+        bloodType: input.bloodType,
+        unitsNeeded: input.unitsNeeded,
+        unitsConfirmed: 0,
+        urgency: input.urgency,
+        compatibilityMode: input.compatibilityMode,
+        status: RequestStatus.OPEN,
+        currentRound: 1,
+        currentRadiusKm,
+        roundStartedAt: new Date(),
+      },
+      select: BLOOD_REQUEST_SELECT,
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        entityName: 'blood_request',
+        entityId: created.id,
+        action: 'BLOOD_REQUEST_CREATED',
+        newValues: {
+          organizationId: actor.organizationId,
+          bloodType: created.bloodType,
+          unitsNeeded: created.unitsNeeded,
+          urgency: created.urgency,
+          compatibilityMode: created.compatibilityMode,
+          status: created.status,
+          currentRound: created.currentRound,
+          currentRadiusKm,
+        },
+      },
+    });
+
+    return formatBloodRequest(created);
+  });
+}
+
+/**
+ * List blood requests belonging strictly to the caller's organization.
+ */
+export async function listBloodRequests(
+  organizationId: string,
+  status?: RequestStatus
+): Promise<BloodRequestResponseDto[]> {
+  const org = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: {
+      id: true,
+      isVerified: true,
+      suspendedAt: true,
+      archivedAt: true,
+    },
+  });
+
+  assertOrgCanAccessOrCancel(org ?? undefined);
+
+  const rows = await prisma.bloodRequest.findMany({
+    where: {
+      organizationId,
+      ...(status ? { status } : {}),
+    },
+    orderBy: { createdAt: 'desc' },
+    select: BLOOD_REQUEST_SELECT,
+  });
+
+  return rows.map(formatBloodRequest);
+}
+
+/**
+ * Get a single blood request belonging to the caller's organization.
+ */
+export async function getBloodRequestById(
+  organizationId: string,
+  requestId: string
+): Promise<BloodRequestResponseDto> {
+  const org = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: {
+      id: true,
+      isVerified: true,
+      suspendedAt: true,
+      archivedAt: true,
+    },
+  });
+
+  assertOrgCanAccessOrCancel(org ?? undefined);
+
+  const row = await prisma.bloodRequest.findUnique({
+    where: { id: requestId },
+    select: {
+      ...BLOOD_REQUEST_SELECT,
+      organizationId: true,
+    },
+  });
+
+  if (!row) {
+    throw new BloodRequestServiceError(404, REQUEST_NOT_FOUND_MESSAGE);
+  }
+
+  if (row.organizationId !== organizationId) {
+    throw new BloodRequestServiceError(403, REQUEST_FORBIDDEN_OTHER_ORG_MESSAGE);
+  }
+
+  return formatBloodRequest(row);
+}
+
+/**
+ * Atomically cancel an OPEN blood request with a mandatory reason and audit log.
+ * Isolated in bloodRequest.service.ts so Step 7 can extend it to release pending
+ * offers/reservations and notify consenting responders inside the same transaction.
+ */
+export async function cancelBloodRequest(
+  actor: OrgActorContext,
+  requestId: string,
+  reason: string
+): Promise<BloodRequestResponseDto> {
+  return prisma.$transaction(async (tx) => {
+    const lockedOrgs = await tx.$queryRaw<OrgLockRow[]>`
+      SELECT
+        "id",
+        "is_verified" AS "isVerified",
+        "suspended_at" AS "suspendedAt",
+        "archived_at" AS "archivedAt"
+      FROM "organizations"
+      WHERE "id" = ${actor.organizationId}::uuid
+      FOR UPDATE
+    `;
+
+    assertOrgCanAccessOrCancel(lockedOrgs[0]);
+
+    const updatedRows = await tx.$queryRaw<BloodRequestResponseDto[]>`
+      UPDATE "blood_requests"
+      SET "status" = 'CANCELLED'::"RequestStatus",
+          "cancellation_reason" = ${reason},
+          "cancelled_at" = NOW(),
+          "updated_at" = NOW()
+      WHERE "id" = ${requestId}::uuid
+        AND "organization_id" = ${actor.organizationId}::uuid
+        AND "status" = 'OPEN'::"RequestStatus"
+      RETURNING
+        "id",
+        "blood_type" AS "bloodType",
+        "units_needed" AS "unitsNeeded",
+        "units_confirmed" AS "unitsConfirmed",
+        "urgency",
+        "compatibility_mode" AS "compatibilityMode",
+        "status",
+        "current_round" AS "currentRound",
+        "cancellation_reason" AS "cancellationReason",
+        "cancelled_at" AS "cancelledAt",
+        "created_at" AS "createdAt"
+    `;
+
+    if (updatedRows.length === 0) {
+      const existing = await tx.bloodRequest.findUnique({
+        where: { id: requestId },
+        select: {
+          id: true,
+          organizationId: true,
+          status: true,
+        },
+      });
+
+      if (!existing) {
+        throw new BloodRequestServiceError(404, REQUEST_NOT_FOUND_MESSAGE);
+      }
+
+      if (existing.organizationId !== actor.organizationId) {
+        throw new BloodRequestServiceError(403, REQUEST_FORBIDDEN_OTHER_ORG_MESSAGE);
+      }
+
+      throw new BloodRequestServiceError(
+        409,
+        REQUEST_NOT_OPEN_MESSAGE,
+        'REQUEST_NOT_OPEN'
+      );
+    }
+
+    const cancelled = updatedRows[0];
+
+    await tx.auditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        entityName: 'blood_request',
+        entityId: cancelled.id,
+        action: 'BLOOD_REQUEST_CANCELLED',
+        oldValues: { status: RequestStatus.OPEN },
+        newValues: {
+          status: RequestStatus.CANCELLED,
+          cancellationReason: cancelled.cancellationReason,
+          cancelledAt: cancelled.cancelledAt,
+        },
+      },
+    });
+
+    return formatBloodRequest(cancelled);
+  });
+}
