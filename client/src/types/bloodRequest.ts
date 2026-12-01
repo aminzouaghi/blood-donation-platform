@@ -1,0 +1,50 @@
+import type { BloodType } from './auth';
+
+export type UrgencyLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export type CompatibilityMode = 'COMPATIBLE' | 'EXACT';
+
+export type RequestStatus = 'OPEN' | 'FULFILLED' | 'CLOSED' | 'CANCELLED';
+
+/**
+ * مطابق للحدود المعرّفة في الخادم (server/src/schemas/bloodRequest.schemas.ts).
+ * افتراض أولي للمنصة قابل للمراجعة وليس رقمًا طبيًا معتمدًا.
+ */
+export const REQUEST_UNITS_MIN = 1;
+export const REQUEST_UNITS_MAX = 50;
+export const CANCELLATION_REASON_MIN = 5;
+export const CANCELLATION_REASON_MAX = 300;
+
+export interface BloodRequestItem {
+  id: string;
+  bloodType: BloodType;
+  unitsNeeded: number;
+  unitsConfirmed: number;
+  urgency: UrgencyLevel;
+  compatibilityMode: CompatibilityMode;
+  status: RequestStatus;
+  currentRound: number;
+  cancellationReason: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+}
+
+export interface CreateBloodRequestPayload {
+  bloodType: BloodType;
+  unitsNeeded: number;
+  urgency: UrgencyLevel;
+  compatibilityMode: CompatibilityMode;
+}
+
+export interface CancelBloodRequestPayload {
+  reason: string;
+}
+
+export interface ListBloodRequestsResponse {
+  bloodRequests: BloodRequestItem[];
+}
+
+export interface BloodRequestMutationResponse {
+  message: string;
+  bloodRequest: BloodRequestItem;
+}
