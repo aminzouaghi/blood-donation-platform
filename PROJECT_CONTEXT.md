@@ -161,7 +161,7 @@ blood-network/ (Root - npm workspaces)
 
 ### الخطوة 5: تسجيل طلب الدم وإلغاؤه (Blood Request Creation & Cancellation)
 * **قاعدة البيانات والهجرات:**
-  * إضافة الهجرة المستقلة `20261130120000_add_schema_check_constraints` لإنشاء قيود `CHECK` الستة المطابقة لـ `schema.sql` (`chk_units_available_positive`, `chk_units_needed_positive`, `chk_units_confirmed_valid`, `chk_current_round_range`, `chk_units_offered_positive`, `chk_units_donated_positive`)؛ وتم التحقق منها عبر `migrate deploy` واختبارات الرفض (`23514`) على قاعدة الفحص `blood_network_test` دون المساس بالقاعدة الرئيسية.
+  * إضافة الهجرة المستقلة `20261130120000_add_schema_check_constraints` لإنشاء قيود `CHECK` الستة المطابقة لـ `schema.sql` (`chk_units_available_positive`, `chk_units_needed_positive`, `chk_units_confirmed_valid`, `chk_current_round_range`, `chk_units_offered_positive`, `chk_units_donated_positive`)؛ اختُبرت على `blood_network_test` (الهجرة الكاملة ورفض `23514` لكل قيد)، ثم طُبّقت على قاعدة التطوير الرئيسية بعد نسخة احتياطية وفحص مسبق.
 * **واجهة برمجة التطبيقات (Blood Requests API):**
   * إضافة `bloodRequest.schemas.ts` و`bloodRequest.service.ts` و`bloodRequest.controller.ts` و`bloodRequest.routes.ts` ووسيط `validateQuery` في `validate.ts`؛ وإتاحتها تحت `/api/blood-requests` لأعضاء المؤسسات (`ORG_MANAGER` و`ORG_STAFF`) مع استخلاص `organizationId` حصرياً من JWT وإرجاع `403` لـ `DONOR` و`SUPER_ADMIN`.
   * `POST /api/blood-requests`: إنشاء طلب بحالة `OPEN` و`unitsConfirmed = 0` و`currentRound = 1` و`currentRadiusKm` من `app_settings` (باحتياطي `20.0`) ضمن معاملة ذرية تقفل صف المؤسسة بـ `FOR UPDATE` وتتحقق من `isVerified && !archivedAt` وتمنع تكرار الطلب المفتوح لنفس `(organizationId, bloodType)` (`409 DUPLICATE_OPEN_REQUEST`) وتسجّل `BLOOD_REQUEST_CREATED` في `audit_logs`.
@@ -224,7 +224,7 @@ blood-network/ (Root - npm workspaces)
 
 ---
 
-## 6. خطة الخطوات القادمة (Roadmap 4 to 10)
+## 6. خطة الخطوات القادمة (Roadmap 6 to 10)
 
 ```mermaid
 flowchart TD
