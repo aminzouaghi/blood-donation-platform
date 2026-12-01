@@ -36,6 +36,11 @@ export interface MatchedDonor {
 export interface MatchingResult {
   requestId: string;
   round: number;
+  /**
+   * Effective search radius in kilometers for radial rounds (Rounds 1 and 2).
+   * `null` is reserved for non-radial rounds (Round 3: wilaya & neighbors;
+   * Round 4: nationwide) planned for Step 8 escalation.
+   */
   radiusKm: number | null;
   organizations: MatchedOrganization[];
   donors: MatchedDonor[];
