@@ -4,8 +4,10 @@ import {
   createBloodRequestHandler,
   getBloodRequestByIdHandler,
   listBloodRequestsHandler,
+  retryBloodRequestAlertsHandler,
 } from '../controllers/bloodRequest.controller.js';
 import { authenticateToken, requireOrgMember } from '../middleware/auth.js';
+import { rateLimiter } from '../middleware/rateLimiter.js';
 import {
   validateBody,
   validateParams,
@@ -46,6 +48,13 @@ router.patch(
   validateParams(bloodRequestIdParamSchema),
   validateBody(cancelBloodRequestSchema),
   cancelBloodRequestHandler
+);
+
+router.post(
+  '/:id/alerts/dispatch',
+  rateLimiter(15 * 60 * 1000, 30),
+  validateParams(bloodRequestIdParamSchema),
+  retryBloodRequestAlertsHandler
 );
 
 export default router;

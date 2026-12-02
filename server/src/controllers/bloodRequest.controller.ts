@@ -2,9 +2,10 @@ import { Request, Response, NextFunction } from 'express';
 import {
   BloodRequestServiceError,
   cancelBloodRequest,
-  createBloodRequest,
+  createBloodRequestAndDispatchAlerts,
   getBloodRequestById,
   listBloodRequests,
+  retryBloodRequestAlertDispatch,
 } from '../services/bloodRequest.service.js';
 import {
   CancelBloodRequestInput,
@@ -36,10 +37,39 @@ export const createBloodRequestHandler = async (
   };
 
   try {
-    const bloodRequest = await createBloodRequest(actor, body);
+    const { bloodRequest, alerts } = await createBloodRequestAndDispatchAlerts(
+      actor,
+      body
+    );
     res.status(201).json({
       message: 'تم تسجيل طلب الدم بنجاح.',
       bloodRequest,
+      alerts,
+    });
+  } catch (err) {
+    handleServiceError(res, next, err);
+  }
+};
+
+export const retryBloodRequestAlertsHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const { id } = req.params;
+  const actor = {
+    userId: req.user!.userId,
+    organizationId: req.user!.organizationId!,
+  };
+
+  try {
+    const alerts = await retryBloodRequestAlertDispatch(actor, id);
+    res.json({
+      message:
+        alerts.status === 'FAILED'
+          ? 'تعذر إرسال التنبيهات حاليًا، يرجى إعادة المحاولة.'
+          : 'تمت معالجة إرسال التنبيهات للطلب.',
+      alerts,
     });
   } catch (err) {
     handleServiceError(res, next, err);

@@ -1,5 +1,7 @@
-import { BloodType, CompatibilityMode, RequestStatus } from '@prisma/client';
+import { BloodType, CompatibilityMode, Prisma, RequestStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+
+export type MatchingDbClient = Prisma.TransactionClient | typeof prisma;
 import {
   getCompatibleDonorBloodTypes,
   isExactBloodTypeMatch,
@@ -214,8 +216,10 @@ function validateQueryOptions(options?: MatchingQueryOptions): void {
   }
 }
 
-async function getMinDaysBetweenDonations(): Promise<number> {
-  const setting = await prisma.appSetting.findUnique({
+async function getMinDaysBetweenDonations(
+  db: MatchingDbClient = prisma
+): Promise<number> {
+  const setting = await db.appSetting.findUnique({
     where: { key: 'min_days_between_donations' },
     select: { value: true },
   });
@@ -233,7 +237,8 @@ async function getMinDaysBetweenDonations(): Promise<number> {
  */
 export async function findMatchesForRequest(
   requestId: string,
-  options?: MatchingQueryOptions
+  options?: MatchingQueryOptions,
+  db: MatchingDbClient = prisma
 ): Promise<MatchingResult> {
   if (!UUID_REGEX.test(requestId)) {
     throw new InvalidMatchingOptionsError(
@@ -243,7 +248,7 @@ export async function findMatchesForRequest(
 
   validateQueryOptions(options);
 
-  const request = await prisma.bloodRequest.findUnique({
+  const request = await db.bloodRequest.findUnique({
     where: { id: requestId },
     select: {
       id: true,
@@ -333,10 +338,10 @@ export async function findMatchesForRequest(
     effectiveRadiusKm
   );
 
-  const minDonationIntervalDays = await getMinDaysBetweenDonations();
+  const minDonationIntervalDays = await getMinDaysBetweenDonations(db);
 
-  const [rawOrgRows, rawDonorRows] = await Promise.all([
-    prisma.$queryRaw<RawOrgStockRow[]>`
+  const runOrgQuery = () =>
+    db.$queryRaw<RawOrgStockRow[]>`
       SELECT
         o."id" AS "organizationId",
         o."name" AS "name",
@@ -384,8 +389,10 @@ export async function findMatchesForRequest(
         "distanceKm" ASC,
         (bs."blood_type" = ${request.bloodType}::"BloodType") DESC,
         o."id" ASC
-    `,
-    prisma.$queryRaw<RawDonorRow[]>`
+    `;
+
+  const runDonorQuery = () =>
+    db.$queryRaw<RawDonorRow[]>`
       SELECT
         d."user_id" AS "userId",
         d."blood_type" AS "bloodType",
@@ -430,8 +437,12 @@ export async function findMatchesForRequest(
         "distanceKm" ASC,
         (d."blood_type" = ${request.bloodType}::"BloodType") DESC,
         d."user_id" ASC
-    `,
-  ]);
+    `;
+
+  const [rawOrgRows, rawDonorRows] =
+    db === prisma
+      ? await Promise.all([runOrgQuery(), runDonorQuery()])
+      : [await runOrgQuery(), await runDonorQuery()];
 
   const orgMap = new Map<string, MatchedOrganization>();
   for (const row of rawOrgRows) {

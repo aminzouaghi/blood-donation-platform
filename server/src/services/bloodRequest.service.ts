@@ -6,6 +6,10 @@ import {
 } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { CreateBloodRequestInput } from '../schemas/bloodRequest.schemas.js';
+import {
+  AlertDispatchSummary,
+  dispatchAlertsSafely,
+} from './alertDispatch.service.js';
 
 export const DEFAULT_ROUND_1_RADIUS_KM = 20.0;
 
@@ -229,6 +233,81 @@ export async function createBloodRequest(
     });
 
     return formatBloodRequest(created);
+  });
+}
+
+export interface CreateBloodRequestWithAlertsResult {
+  bloodRequest: BloodRequestResponseDto;
+  alerts: AlertDispatchSummary;
+}
+
+/**
+ * Create a blood request in its own committed transaction, then dispatch alerts
+ * in a separate transaction so unexpected dispatch failures never roll back the
+ * saved blood request.
+ */
+export async function createBloodRequestAndDispatchAlerts(
+  actor: OrgActorContext,
+  input: CreateBloodRequestInput
+): Promise<CreateBloodRequestWithAlertsResult> {
+  const bloodRequest = await createBloodRequest(actor, input);
+  const alerts = await dispatchAlertsSafely(bloodRequest.id, {
+    actorUserId: actor.userId,
+  });
+
+  return {
+    bloodRequest,
+    alerts,
+  };
+}
+
+/**
+ * Explicitly retry/re-run idempotent donor alert dispatch for an OPEN request
+ * owned by a verified, non-archived requesting organization.
+ */
+export async function retryBloodRequestAlertDispatch(
+  actor: OrgActorContext,
+  requestId: string
+): Promise<AlertDispatchSummary> {
+  const org = await prisma.organization.findUnique({
+    where: { id: actor.organizationId },
+    select: {
+      id: true,
+      isVerified: true,
+      suspendedAt: true,
+      archivedAt: true,
+    },
+  });
+
+  assertOrgCanCreateRequest(org ?? undefined);
+
+  const request = await prisma.bloodRequest.findUnique({
+    where: { id: requestId },
+    select: {
+      id: true,
+      organizationId: true,
+      status: true,
+    },
+  });
+
+  if (!request) {
+    throw new BloodRequestServiceError(404, REQUEST_NOT_FOUND_MESSAGE);
+  }
+
+  if (request.organizationId !== actor.organizationId) {
+    throw new BloodRequestServiceError(403, REQUEST_FORBIDDEN_OTHER_ORG_MESSAGE);
+  }
+
+  if (request.status !== RequestStatus.OPEN) {
+    throw new BloodRequestServiceError(
+      409,
+      'لا يمكن إرسال تنبيهات لطلب دم لم تعد حالته مفتوحة.',
+      'REQUEST_NOT_OPEN'
+    );
+  }
+
+  return dispatchAlertsSafely(request.id, {
+    actorUserId: actor.userId,
   });
 }
 
