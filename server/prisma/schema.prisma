@@ -235,6 +235,7 @@ model RequestAlert {
   recipientType RecipientType @map("recipient_type")
   recipientId   String        @map("recipient_id") @db.Uuid
   sentAt        DateTime      @default(now()) @map("sent_at")
+  readAt        DateTime?     @map("read_at")
 
   request BloodRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
@@ -268,11 +269,12 @@ model OrgResponse {
 }
 
 model DonorResponse {
-  id          String              @id @default(uuid()) @db.Uuid
-  requestId   String              @map("request_id") @db.Uuid
-  donorId     String              @map("donor_id") @db.Uuid
-  status      DonorResponseStatus @default(PENDING)
-  respondedAt DateTime            @default(now()) @map("responded_at")
+  id               String              @id @default(uuid()) @db.Uuid
+  requestId        String              @map("request_id") @db.Uuid
+  donorId          String              @map("donor_id") @db.Uuid
+  status           DonorResponseStatus @default(PENDING)
+  respondedAt      DateTime            @default(now()) @map("responded_at")
+  phoneDisclosedAt DateTime?           @map("phone_disclosed_at")
 
   request BloodRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   donor   Donor        @relation(fields: [donorId], references: [userId], onDelete: Cascade)
