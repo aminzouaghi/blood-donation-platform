@@ -6,6 +6,14 @@ export type CompatibilityMode = 'COMPATIBLE' | 'EXACT';
 
 export type RequestStatus = 'OPEN' | 'FULFILLED' | 'CLOSED' | 'CANCELLED';
 
+export type AlertDispatchStatus = 'SENT' | 'FAILED' | 'SKIPPED';
+
+export interface AlertDispatchSummary {
+  status: AlertDispatchStatus;
+  donorsAlerted: number;
+  donorsAlertedTotal: number;
+}
+
 /**
  * مطابق للحدود المعرّفة في الخادم (server/src/schemas/bloodRequest.schemas.ts).
  * افتراض أولي للمنصة قابل للمراجعة وليس رقمًا طبيًا معتمدًا.
@@ -47,4 +55,10 @@ export interface ListBloodRequestsResponse {
 export interface BloodRequestMutationResponse {
   message: string;
   bloodRequest: BloodRequestItem;
+  alerts?: AlertDispatchSummary;
+}
+
+export interface RetryBloodRequestAlertsResponse {
+  message: string;
+  alerts: AlertDispatchSummary;
 }

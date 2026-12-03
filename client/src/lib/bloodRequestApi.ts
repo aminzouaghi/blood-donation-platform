@@ -4,6 +4,7 @@ import type {
   CreateBloodRequestPayload,
   ListBloodRequestsResponse,
   RequestStatus,
+  RetryBloodRequestAlertsResponse,
 } from '../types/bloodRequest';
 import { apiFetch } from './api';
 
@@ -32,6 +33,17 @@ export async function cancelBloodRequest(
     {
       method: 'PATCH',
       body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function retryRequestAlerts(
+  requestId: string
+): Promise<RetryBloodRequestAlertsResponse> {
+  return apiFetch<RetryBloodRequestAlertsResponse>(
+    `/blood-requests/${requestId}/alerts/dispatch`,
+    {
+      method: 'POST',
     }
   );
 }
