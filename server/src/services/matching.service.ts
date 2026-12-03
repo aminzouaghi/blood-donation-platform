@@ -216,7 +216,7 @@ function validateQueryOptions(options?: MatchingQueryOptions): void {
   }
 }
 
-async function getMinDaysBetweenDonations(
+export async function getMinDaysBetweenDonations(
   db: MatchingDbClient = prisma
 ): Promise<number> {
   const setting = await db.appSetting.findUnique({
@@ -224,6 +224,26 @@ async function getMinDaysBetweenDonations(
     select: { value: true },
   });
   return parseMinDaysBetweenDonations(setting?.value);
+}
+
+/**
+ * Shared PostgreSQL `CURRENT_DATE` donation-interval check reused across
+ * Step 6 matching and Step 7A donor acceptance validation.
+ */
+export async function isDonorIntervalEligible(
+  db: MatchingDbClient,
+  donorUserId: string,
+  minDays: number
+): Promise<boolean> {
+  const rows = await db.$queryRaw<Array<{ eligible: boolean }>>`
+    SELECT (
+      d."last_donation_date" IS NULL
+      OR d."last_donation_date" <= (CURRENT_DATE - ${minDays}::int)
+    ) AS "eligible"
+    FROM "donors" d
+    WHERE d."user_id" = ${donorUserId}::uuid
+  `;
+  return Boolean(rows[0]?.eligible);
 }
 
 /**

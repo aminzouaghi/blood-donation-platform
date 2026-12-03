@@ -8,8 +8,10 @@ import { prisma } from '../lib/prisma.js';
 import { CreateBloodRequestInput } from '../schemas/bloodRequest.schemas.js';
 import {
   AlertDispatchSummary,
+  DispatchAlertsOptions,
   dispatchAlertsSafely,
 } from './alertDispatch.service.js';
+import { MAX_MATCHING_RADIUS_KM } from './matching.service.js';
 
 export const DEFAULT_ROUND_1_RADIUS_KM = 20.0;
 
@@ -142,7 +144,7 @@ function assertOrgCanAccessOrCancel(org: OrgLockRow | undefined): asserts org is
 function parseRadiusKm(raw: string | undefined, fallback: number): number {
   if (!raw) return fallback;
   const parsed = Number.parseFloat(raw);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
+  if (!Number.isFinite(parsed) || parsed <= 0 || parsed > MAX_MATCHING_RADIUS_KM) {
     return fallback;
   }
   return parsed;
@@ -248,10 +250,14 @@ export interface CreateBloodRequestWithAlertsResult {
  */
 export async function createBloodRequestAndDispatchAlerts(
   actor: OrgActorContext,
-  input: CreateBloodRequestInput
+  input: CreateBloodRequestInput,
+  dispatchFn: (
+    requestId: string,
+    options?: DispatchAlertsOptions
+  ) => Promise<AlertDispatchSummary> = dispatchAlertsSafely
 ): Promise<CreateBloodRequestWithAlertsResult> {
   const bloodRequest = await createBloodRequest(actor, input);
-  const alerts = await dispatchAlertsSafely(bloodRequest.id, {
+  const alerts = await dispatchFn(bloodRequest.id, {
     actorUserId: actor.userId,
   });
 

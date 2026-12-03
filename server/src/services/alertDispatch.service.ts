@@ -23,6 +23,7 @@ export type AlertDispatchStatus = 'SENT' | 'FAILED' | 'SKIPPED';
 export interface AlertDispatchSummary {
   status: AlertDispatchStatus;
   donorsAlerted: number;
+  donorsAlertedTotal: number;
 }
 
 export interface DispatchAlertsOptions {
@@ -91,7 +92,7 @@ export async function dispatchAlertsForRequest(
   });
 
   if (!initialRequest) {
-    return { status: 'SKIPPED', donorsAlerted: 0 };
+    return { status: 'SKIPPED', donorsAlerted: 0, donorsAlertedTotal: 0 };
   }
 
   return prisma.$transaction(async (tx) => {
@@ -106,11 +107,6 @@ export async function dispatchAlertsForRequest(
       FOR UPDATE
     `;
 
-    const lockedOrg = lockedOrgs[0];
-    if (!lockedOrg || !lockedOrg.isVerified || lockedOrg.archivedAt !== null) {
-      return { status: 'SKIPPED', donorsAlerted: 0 };
-    }
-
     // 2. Lock blood request row second and re-verify OPEN state under lock
     const lockedRequests = await tx.$queryRaw<LockedRequestRow[]>`
       SELECT
@@ -124,17 +120,12 @@ export async function dispatchAlertsForRequest(
       FOR UPDATE
     `;
 
+    const lockedOrg = lockedOrgs[0];
     const lockedRequest = lockedRequests[0];
-    if (!lockedRequest || lockedRequest.status !== RequestStatus.OPEN) {
-      return { status: 'SKIPPED', donorsAlerted: 0 };
-    }
 
-    // 3. Enforce per-round donor cap across sequential and concurrent dispatches
-    const maxDonorsSetting = await tx.appSetting.findUnique({
-      where: { key: MAX_DONORS_PER_ROUND_SETTING_KEY },
-      select: { value: true },
-    });
-    const maxDonorsPerRound = parseMaxDonorsPerRound(maxDonorsSetting?.value);
+    if (!lockedRequest) {
+      return { status: 'SKIPPED', donorsAlerted: 0, donorsAlertedTotal: 0 };
+    }
 
     const alreadyAlertedInRound = await tx.requestAlert.count({
       where: {
@@ -144,9 +135,36 @@ export async function dispatchAlertsForRequest(
       },
     });
 
+    if (!lockedOrg || !lockedOrg.isVerified || lockedOrg.archivedAt !== null) {
+      return {
+        status: 'SKIPPED',
+        donorsAlerted: 0,
+        donorsAlertedTotal: alreadyAlertedInRound,
+      };
+    }
+
+    if (lockedRequest.status !== RequestStatus.OPEN) {
+      return {
+        status: 'SKIPPED',
+        donorsAlerted: 0,
+        donorsAlertedTotal: alreadyAlertedInRound,
+      };
+    }
+
+    // 3. Enforce per-round donor cap across sequential and concurrent dispatches
+    const maxDonorsSetting = await tx.appSetting.findUnique({
+      where: { key: MAX_DONORS_PER_ROUND_SETTING_KEY },
+      select: { value: true },
+    });
+    const maxDonorsPerRound = parseMaxDonorsPerRound(maxDonorsSetting?.value);
+
     const remainingQuota = Math.max(0, maxDonorsPerRound - alreadyAlertedInRound);
     if (remainingQuota === 0) {
-      return { status: 'SENT', donorsAlerted: 0 };
+      return {
+        status: 'SENT',
+        donorsAlerted: 0,
+        donorsAlertedTotal: alreadyAlertedInRound,
+      };
     }
 
     // 4. Run geographic & compatibility matching on the same transaction
@@ -159,7 +177,11 @@ export async function dispatchAlertsForRequest(
         err instanceof MatchingRequestNotOpenError ||
         err instanceof MatchingRequestNotFoundError
       ) {
-        return { status: 'SKIPPED', donorsAlerted: 0 };
+        return {
+          status: 'SKIPPED',
+          donorsAlerted: 0,
+          donorsAlertedTotal: alreadyAlertedInRound,
+        };
       }
       throw err;
     }
@@ -167,7 +189,11 @@ export async function dispatchAlertsForRequest(
     // Step 7A: Intentionally ignore `matches.organizations` until Step 7B.
     const selectedDonors = matches.donors.slice(0, remainingQuota);
     if (selectedDonors.length === 0) {
-      return { status: 'SENT', donorsAlerted: 0 };
+      return {
+        status: 'SENT',
+        donorsAlerted: 0,
+        donorsAlertedTotal: alreadyAlertedInRound,
+      };
     }
 
     const alertIds = selectedDonors.map(() => randomUUID());
@@ -189,13 +215,14 @@ export async function dispatchAlertsForRequest(
         ${lockedRequest.currentRound}::int,
         'DONOR'::"RecipientType",
         u."donor_id",
-        NOW()
+        (NOW() AT TIME ZONE 'UTC')
       FROM UNNEST(${alertIds}::uuid[], ${donorIds}::uuid[]) AS u("alert_id", "donor_id")
       ON CONFLICT ("request_id", "recipient_type", "recipient_id") DO NOTHING
       RETURNING "id"
     `;
 
     const donorsAlerted = insertedRows.length;
+    const donorsAlertedTotal = alreadyAlertedInRound + donorsAlerted;
 
     if (donorsAlerted > 0) {
       await tx.auditLog.create({
@@ -207,6 +234,7 @@ export async function dispatchAlertsForRequest(
           newValues: {
             round: lockedRequest.currentRound,
             donorsAlerted,
+            donorsAlertedTotal,
             scope: 'DONORS_ONLY_STEP_7A',
           },
         },
@@ -216,6 +244,7 @@ export async function dispatchAlertsForRequest(
     return {
       status: 'SENT',
       donorsAlerted,
+      donorsAlertedTotal,
     };
   });
 }
@@ -237,9 +266,30 @@ export async function dispatchAlertsSafely(
     console.error(
       `[alertDispatch] Failed to dispatch alerts for request ${requestId}: ${errorName} (${errorCode})`
     );
+
+    let donorsAlertedTotal = 0;
+    try {
+      const req = await prisma.bloodRequest.findUnique({
+        where: { id: requestId },
+        select: { currentRound: true },
+      });
+      if (req) {
+        donorsAlertedTotal = await prisma.requestAlert.count({
+          where: {
+            requestId,
+            round: req.currentRound,
+            recipientType: RecipientType.DONOR,
+          },
+        });
+      }
+    } catch {
+      donorsAlertedTotal = 0;
+    }
+
     return {
       status: 'FAILED',
       donorsAlerted: 0,
+      donorsAlertedTotal,
     };
   }
 }
