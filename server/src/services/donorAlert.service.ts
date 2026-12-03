@@ -253,6 +253,22 @@ export async function markDonorAlertRead(
  *   3. `donors` (`FOR UPDATE`)
  *   4. `donor_responses` (`upsert` guarded by `UNIQUE(request_id, donor_id)`)
  *
+ * WHY WE LOCK THE REQUESTING ORGANIZATION ROW (`organizations ... FOR UPDATE`):
+ * - Prevents donor acceptance from racing with concurrent organization
+ *   suspension/archiving or request cancellation, and keeps the global lock
+ *   order identical to `cancelBloodRequest`, `dispatchAlertsForRequest`, and
+ *   `archiveOrganization`.
+ * - Known trade-off: this serializes concurrent donor responses and new blood
+ *   request creations for the same organization, which is acceptable because
+ *   this transaction is short and does not touch `blood_stock`.
+ *
+ * CONSENT WITHDRAWAL INVARIANT:
+ * - Withdrawing prior consent (`ACCEPTED` -> `DECLINED`) is ALWAYS allowed as
+ *   long as the caller owns the alert and holds `Role.DONOR`, regardless of
+ *   the request status (`OPEN`, `CANCELLED`, etc.) or requesting org status
+ *   (verified, suspended, archived), and records `CONSENT_WITHDRAWN`.
+ * - New declines (without prior `ACCEPTED`) and all acceptances still require
+ *   an `OPEN` request and a verified, non-archived requesting organization.
  * - Re-validates all server-side eligibility rules under locks on ACCEPTED.
  * - Never modifies `blood_requests.units_confirmed` (deferred to Step 9).
  * - Never writes donor phone/email/coordinates to `audit_logs`.
@@ -325,22 +341,6 @@ export async function respondToDonorAlert(
     const lockedOrg = lockedOrgs[0];
     const lockedRequest = lockedRequests[0];
 
-    if (lockedRequest.status !== RequestStatus.OPEN) {
-      throw new DonorAlertServiceError(
-        409,
-        'لم تعد حالة طلب الدم مفتوحة للاستجابة.',
-        'REQUEST_NOT_OPEN'
-      );
-    }
-
-    if (!lockedOrg || !lockedOrg.isVerified || lockedOrg.archivedAt !== null) {
-      throw new DonorAlertServiceError(
-        409,
-        'المؤسسة الطالبة غير مؤهلة حاليًا لتلقي الاستجابات.',
-        'REQUESTING_ORG_INELIGIBLE'
-      );
-    }
-
     // 3. Lock donor row third
     const lockedDonors = await tx.$queryRaw<LockedDonorRow[]>`
       SELECT
@@ -378,6 +378,28 @@ export async function respondToDonorAlert(
         phoneDisclosedAt: true,
       },
     });
+
+    const isConsentWithdrawal =
+      nextStatus === 'DECLINED' &&
+      existingResponse?.status === DonorResponseStatus.ACCEPTED;
+
+    if (!isConsentWithdrawal) {
+      if (lockedRequest.status !== RequestStatus.OPEN) {
+        throw new DonorAlertServiceError(
+          409,
+          'لم تعد حالة طلب الدم مفتوحة للاستجابة.',
+          'REQUEST_NOT_OPEN'
+        );
+      }
+
+      if (!lockedOrg || !lockedOrg.isVerified || lockedOrg.archivedAt !== null) {
+        throw new DonorAlertServiceError(
+          409,
+          'المؤسسة الطالبة غير مؤهلة حاليًا لتلقي الاستجابات.',
+          'REQUESTING_ORG_INELIGIBLE'
+        );
+      }
+    }
 
     if (nextStatus === 'DECLINED') {
       if (existingResponse?.status === DonorResponseStatus.DECLINED) {
