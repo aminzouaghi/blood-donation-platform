@@ -8,13 +8,18 @@ import {
   retryBloodRequestAlertDispatch,
 } from '../services/bloodRequest.service.js';
 import {
+  discloseDonorContact,
+  DonorResponseServiceError,
+  listRequestDonorResponses,
+} from '../services/donorResponse.service.js';
+import {
   CancelBloodRequestInput,
   CreateBloodRequestInput,
   ListBloodRequestsQueryInput,
 } from '../schemas/bloodRequest.schemas.js';
 
 function handleServiceError(res: Response, next: NextFunction, err: unknown): void {
-  if (err instanceof BloodRequestServiceError) {
+  if (err instanceof BloodRequestServiceError || err instanceof DonorResponseServiceError) {
     res.status(err.status).json({
       ...(err.code ? { code: err.code } : {}),
       ...(err.code === 'ORG_ARCHIVED' ? { message: err.message } : {}),
@@ -71,6 +76,49 @@ export const retryBloodRequestAlertsHandler = async (
           : 'تمت معالجة إرسال التنبيهات للطلب.',
       alerts,
     });
+  } catch (err) {
+    handleServiceError(res, next, err);
+  }
+};
+
+export const listRequestDonorResponsesHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  res.setHeader('Cache-Control', 'no-store');
+
+  const { id } = req.params;
+  const actor = {
+    userId: req.user!.userId,
+    organizationId: req.user!.organizationId!,
+  };
+
+  try {
+    const result = await listRequestDonorResponses(actor, id);
+    res.json(result);
+  } catch (err) {
+    handleServiceError(res, next, err);
+  }
+};
+
+export const discloseDonorContactHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
+
+  const { id, responseId } = req.params;
+  const actor = {
+    userId: req.user!.userId,
+    organizationId: req.user!.organizationId!,
+  };
+
+  try {
+    const contact = await discloseDonorContact(actor, id, responseId);
+    res.json(contact);
   } catch (err) {
     handleServiceError(res, next, err);
   }
