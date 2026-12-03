@@ -35,8 +35,7 @@ const RESPONSE_NOT_ACCEPTED_MESSAGE =
   'لا يمكن كشف رقم الهاتف إلا عندما تكون استجابة المتبرع في حالة موافقة نشطة.';
 const DONOR_UNAVAILABLE_MESSAGE =
   'المتبرع لم يعد متاحًا للتبرع حاليًا، لذا لا يمكن كشف رقم هاتفه.';
-const DISCLOSURE_RATE_LIMIT_MESSAGE =
-  'تم تجاوز الحد المسموح به لطلبات كشف أرقام المتبرعين (20 طلبًا خلال 15 دقيقة). يرجى المحاولة لاحقًا.';
+const DISCLOSURE_RATE_LIMIT_MESSAGE = `تم تجاوز الحد المسموح به لطلبات كشف أرقام المتبرعين (${DISCLOSURE_RATE_LIMIT_MAX_COUNT} طلبًا خلال ${DISCLOSURE_RATE_LIMIT_WINDOW_MINUTES} دقيقة). يرجى المحاولة لاحقًا.`;
 
 export class DonorResponseServiceError extends Error {
   status: number;
@@ -136,8 +135,12 @@ function assertOrgVerifiedAndActive(org: OrgStateRow | undefined): asserts org i
 }
 
 /**
- * List current-round donor response summary and accepted donor summaries
- * for a blood request belonging to the caller's verified, non-archived org.
+ * List cumulative donor response summary across all rounds and accepted donor
+ * summaries for a blood request belonging to the caller's verified, non-archived org.
+ *
+ * - Summary counts (`alerted`, `accepted`, `declined`, `pending`) aggregate
+ *   across all rounds for the request so `summary.accepted` always equals
+ *   `accepted.length` and `pending = alerted - accepted - declined`.
  *
  * PRIVACY INVARIANT:
  * - Never returns donor userId, donorId, alertId, phone, email, coordinates,
@@ -164,7 +167,6 @@ export async function listRequestDonorResponses(
     select: {
       id: true,
       organizationId: true,
-      currentRound: true,
     },
   });
 
@@ -187,7 +189,6 @@ export async function listRequestDonorResponses(
         ON dr."request_id" = ra."request_id"
         AND dr."donor_id" = ra."recipient_id"
       WHERE ra."request_id" = ${request.id}::uuid
-        AND ra."round" = ${request.currentRound}::int
         AND ra."recipient_type" = 'DONOR'::"RecipientType"
     `,
     prisma.$queryRaw<RawAcceptedDonorRow[]>`
@@ -254,7 +255,13 @@ export async function listRequestDonorResponses(
  * - Returns 404 (never 403) if the request belongs to another org or the
  *   response does not belong to the specified request, preventing enumeration.
  * - Sets `phone_disclosed_at` with `COALESCE(..., SQL_UTC_NOW)` (first disclosure).
- * - Enforces DB-backed per-user limit (20 disclosures per 15 min) inside the tx.
+ * - Locking the requesting organization row (`organizations ... FOR UPDATE`)
+ *   serializes concurrent disclosures by users belonging to that organization,
+ *   preventing any race between counting recent disclosures and inserting the
+ *   new `DONOR_PHONE_DISCLOSED` audit row.
+ * - Enforces a DB-backed per-user limit (`DISCLOSURE_RATE_LIMIT_MAX_COUNT` per
+ *   `DISCLOSURE_RATE_LIMIT_WINDOW_MINUTES`, per `actorUserId` — not per
+ *   organization) inside the transaction.
  * - Logs `DONOR_PHONE_DISCLOSED` to `audit_logs` on every disclosure without
  *   storing the phone number itself, and never logs the phone number anywhere.
  */
