@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { RecipientType, RequestStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { SQL_UTC_NOW } from '../lib/sqlTime.js';
 import {
   findMatchesForRequest,
   InvalidMatchingOptionsError,
@@ -215,7 +216,7 @@ export async function dispatchAlertsForRequest(
         ${lockedRequest.currentRound}::int,
         'DONOR'::"RecipientType",
         u."donor_id",
-        (NOW() AT TIME ZONE 'UTC')
+        ${SQL_UTC_NOW}
       FROM UNNEST(${alertIds}::uuid[], ${donorIds}::uuid[]) AS u("alert_id", "donor_id")
       ON CONFLICT ("request_id", "recipient_type", "recipient_id") DO NOTHING
       RETURNING "id"

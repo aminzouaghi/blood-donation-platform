@@ -9,6 +9,7 @@ import {
   UrgencyLevel,
 } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { SQL_UTC_NOW } from '../lib/sqlTime.js';
 import { getCompatibleDonorBloodTypes } from '../lib/bloodCompatibility.js';
 import {
   getMinDaysBetweenDonations,
@@ -184,7 +185,7 @@ export async function listDonorAlerts(
         br."status" = 'OPEN'::"RequestStatus"
         OR (
           br."status" = 'CANCELLED'::"RequestStatus"
-          AND br."cancelled_at" >= ((NOW() AT TIME ZONE 'UTC') - make_interval(days => ${CANCELLED_ALERT_VISIBILITY_DAYS}::int))
+          AND br."cancelled_at" >= (${SQL_UTC_NOW} - make_interval(days => ${CANCELLED_ALERT_VISIBILITY_DAYS}::int))
         )
       )
     ORDER BY ra."sent_at" DESC, ra."id" ASC
@@ -227,7 +228,7 @@ export async function markDonorAlertRead(
 ): Promise<DonorAlertReadResultDto> {
   const updated = await prisma.$queryRaw<Array<{ alertId: string; readAt: Date }>>`
     UPDATE "request_alerts"
-    SET "read_at" = COALESCE("read_at", (NOW() AT TIME ZONE 'UTC'))
+    SET "read_at" = COALESCE("read_at", ${SQL_UTC_NOW})
     WHERE "id" = ${alertId}::uuid
       AND "recipient_type" = 'DONOR'::"RecipientType"
       AND "recipient_id" = ${donorUserId}::uuid

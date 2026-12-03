@@ -5,6 +5,7 @@ import {
   UrgencyLevel,
 } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { SQL_UTC_NOW } from '../lib/sqlTime.js';
 import { CreateBloodRequestInput } from '../schemas/bloodRequest.schemas.js';
 import {
   AlertDispatchSummary,
@@ -414,8 +415,8 @@ export async function cancelBloodRequest(
       UPDATE "blood_requests"
       SET "status" = 'CANCELLED'::"RequestStatus",
           "cancellation_reason" = ${reason},
-          "cancelled_at" = NOW(),
-          "updated_at" = NOW()
+          "cancelled_at" = ${SQL_UTC_NOW},
+          "updated_at" = ${SQL_UTC_NOW}
       WHERE "id" = ${requestId}::uuid
         AND "organization_id" = ${actor.organizationId}::uuid
         AND "status" = 'OPEN'::"RequestStatus"
