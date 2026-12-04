@@ -41,7 +41,7 @@ import {
 import { formatWilayaWithCode } from '../../lib/wilayas';
 import { BloodTypeLabel, Button } from '../ui';
 import {
-  buildPhoneDisclosedCardLine,
+  buildPhoneDisclosedCardParts,
   getDonorAlertActionState,
   getOrganizationTypeLabel,
 } from './donorAlertHelpers';
@@ -193,8 +193,13 @@ export const DonorAlertCard: FC<DonorAlertCardProps> = ({
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <h4 className="text-sm sm:text-base font-bold text-ink break-words [overflow-wrap:anywhere]">
-              <bdi dir="auto">{alert.organization.name}</bdi>
+            <h4 className="text-sm sm:text-base font-bold text-ink min-w-0 max-w-full break-words [overflow-wrap:anywhere]">
+              <bdi
+                dir="auto"
+                className="inline-block max-w-full break-words [overflow-wrap:anywhere]"
+              >
+                {alert.organization.name}
+              </bdi>
             </h4>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold whitespace-nowrap">
               {alert.organization.type === 'HOSPITAL' ? (
@@ -295,17 +300,29 @@ export const DonorAlertCard: FC<DonorAlertCardProps> = ({
       )}
 
       {/* Phone Disclosed History Notice */}
-      {actionState.showPhoneDisclosedNotice && alert.phoneDisclosedAt && (
-        <div className="p-3 rounded-xl bg-info-50 border border-info-200 text-info-700 text-xs font-semibold flex items-start gap-2 leading-relaxed break-words [overflow-wrap:anywhere]">
-          <ShieldCheck className="w-4 h-4 text-info-500 shrink-0 mt-0.5" />
-          <span>
-            {buildPhoneDisclosedCardLine(
-              alert.organization.name,
-              alert.phoneDisclosedAt
-            )}
-          </span>
-        </div>
-      )}
+      {actionState.showPhoneDisclosedNotice &&
+        alert.phoneDisclosedAt &&
+        (() => {
+          const disclosedParts = buildPhoneDisclosedCardParts(
+            alert.organization.name,
+            alert.phoneDisclosedAt
+          );
+          return (
+            <div className="p-3 rounded-xl bg-info-50 border border-info-200 text-info-700 text-xs font-semibold flex items-start gap-2 leading-relaxed break-words [overflow-wrap:anywhere]">
+              <ShieldCheck className="w-4 h-4 text-info-500 shrink-0 mt-0.5" />
+              <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                {disclosedParts.beforeOrg}
+                <bdi
+                  dir="auto"
+                  className="font-bold break-words [overflow-wrap:anywhere]"
+                >
+                  {disclosedParts.orgName}
+                </bdi>
+                {disclosedParts.afterOrg}
+              </span>
+            </div>
+          );
+        })()}
 
       {/* Expandable Details */}
       {isExpanded && (

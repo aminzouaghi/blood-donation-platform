@@ -181,18 +181,30 @@ export function getOrganizationTypeLabel(type: OrganizationType): string {
   return type === 'HOSPITAL' ? 'مستشفى' : 'مركز حقن الدم';
 }
 
+export interface OrgSentenceParts {
+  beforeOrg: string;
+  orgName: string;
+  afterOrg: string;
+}
+
 export interface AcceptDialogCopy {
   title: string;
   body: string;
+  bodyParts: OrgSentenceParts;
   confirmLabel: string;
   cancelLabel: string;
 }
 
 export function buildAcceptDialogCopy(orgName: string): AcceptDialogCopy {
+  const beforeOrg =
+    'قبولك استعداد للتبرع وليس موعدًا. سيتمكن طاقم ';
+  const afterOrg =
+    ' من الاطلاع على رقم هاتفك للتواصل معك، ولا يمكن استرجاع رقم اطُّلع عليه بعد سحب الموافقة.';
   return {
     title: 'تأكيد المشاركة',
-    body: `قبولك استعداد للتبرع وليس موعدًا. سيتمكن طاقم ${orgName} من الاطلاع على رقم هاتفك للتواصل معك، ولا يمكن استرجاع رقم اطُّلع عليه بعد سحب الموافقة.`,
-    confirmLabel: `أوافق على مشاركة رقمي مع ${orgName}`,
+    body: `${beforeOrg}${orgName}${afterOrg}`,
+    bodyParts: { beforeOrg, orgName, afterOrg },
+    confirmLabel: 'أوافق على مشاركة رقمي',
     cancelLabel: 'تراجع',
   };
 }
@@ -200,6 +212,7 @@ export function buildAcceptDialogCopy(orgName: string): AcceptDialogCopy {
 export interface WithdrawDialogCopy {
   title: string;
   body: string;
+  bodyParts: OrgSentenceParts;
   disclosedLine: string | null;
   confirmLabel: string;
   cancelLabel: string;
@@ -209,9 +222,13 @@ export function buildWithdrawDialogCopy(
   orgName: string,
   phoneDisclosedAt: string | null
 ): WithdrawDialogCopy {
+  const beforeOrg = 'سيُمنع طاقم ';
+  const afterOrg =
+    ' من الاطلاع على رقمك من الآن. إن كانوا قد اطّلعوا عليه بالفعل فلا يمكن استرجاعه.';
   return {
     title: 'تأكيد سحب الموافقة',
-    body: `سيُمنع طاقم ${orgName} من الاطلاع على رقمك من الآن. إن كانوا قد اطّلعوا عليه بالفعل فلا يمكن استرجاعه.`,
+    body: `${beforeOrg}${orgName}${afterOrg}`,
+    bodyParts: { beforeOrg, orgName, afterOrg },
     disclosedLine: phoneDisclosedAt
       ? `اطّلعت المؤسسة على رقمك بتاريخ ${formatDateTime(phoneDisclosedAt)}.`
       : null,
@@ -220,9 +237,21 @@ export function buildWithdrawDialogCopy(
   };
 }
 
+export function buildPhoneDisclosedCardParts(
+  orgName: string,
+  phoneDisclosedAt: string
+): OrgSentenceParts {
+  return {
+    beforeOrg: 'اطّلعت مؤسسة ',
+    orgName,
+    afterOrg: ` على رقمك بتاريخ ${formatDateTime(phoneDisclosedAt)}.`,
+  };
+}
+
 export function buildPhoneDisclosedCardLine(
   orgName: string,
   phoneDisclosedAt: string
 ): string {
-  return `اطّلعت مؤسسة ${orgName} على رقمك بتاريخ ${formatDateTime(phoneDisclosedAt)}.`;
+  const parts = buildPhoneDisclosedCardParts(orgName, phoneDisclosedAt);
+  return `${parts.beforeOrg}${parts.orgName}${parts.afterOrg}`;
 }

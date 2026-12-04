@@ -162,7 +162,14 @@ export const DonorAcceptDialog: FC<DonorAcceptDialogProps> = ({
           </div>
 
           <p className="text-sm text-ink leading-relaxed break-words [overflow-wrap:anywhere]">
-            {copy.body}
+            {copy.bodyParts.beforeOrg}
+            <bdi
+              dir="auto"
+              className="font-semibold break-words [overflow-wrap:anywhere]"
+            >
+              {copy.bodyParts.orgName}
+            </bdi>
+            {copy.bodyParts.afterOrg}
           </p>
 
           {serverError && (

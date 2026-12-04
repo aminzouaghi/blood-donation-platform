@@ -520,39 +520,42 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
           </div>
         ) : (
           <>
-            {/* Desktop Table (lg+ so all 7 columns fit without clipping) */}
-            <div className="hidden lg:block border border-border-subtle rounded-2xl overflow-hidden">
-              <table className="w-full text-start text-sm border-collapse">
-                <thead className="bg-app border-b border-border-subtle text-xs font-semibold text-ink-muted">
-                  <tr>
-                    <th className="py-3.5 px-3 text-start">الفصيلة</th>
-                    <th className="py-3.5 px-3 text-start">المؤكد / المطلوب</th>
-                    <th className="py-3.5 px-3 text-start">الاستعجال</th>
-                    <th className="py-3.5 px-3 text-start">نمط التطابق</th>
-                    <th className="py-3.5 px-3 text-start">الحالة</th>
-                    <th className="py-3.5 px-3 text-start">تاريخ التسجيل</th>
-                    <th className="py-3.5 px-3 text-end">الإجراءات</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-divider bg-surface">
-                  {requests.map((req) => {
-                    const isExpanded =
-                      !isSuspended &&
-                      req.status === 'OPEN' &&
-                      expandedRequestId === req.id;
+            {/* Desktop Grid Table (lg+ fits cleanly inside 910px inner width without horizontal clipping) */}
+            <div className="hidden lg:block border border-border-subtle rounded-2xl bg-surface">
+              <div
+                role="row"
+                className="grid grid-cols-[68px_124px_88px_minmax(100px,1fr)_100px_88px_180px] items-center gap-2 bg-app border-b border-border-subtle text-xs font-semibold text-ink-muted py-3.5 px-3 rounded-t-2xl"
+              >
+                <div role="columnheader" className="text-start">الفصيلة</div>
+                <div role="columnheader" className="text-start">المؤكد / المطلوب</div>
+                <div role="columnheader" className="text-start">الاستعجال</div>
+                <div role="columnheader" className="text-start">نمط التطابق</div>
+                <div role="columnheader" className="text-start">الحالة</div>
+                <div role="columnheader" className="text-start">تاريخ التسجيل</div>
+                <div role="columnheader" className="text-end">الإجراءات</div>
+              </div>
 
-                    return (
-                      <Fragment key={req.id}>
-                        <tr className="hover:bg-app/60 transition-colors">
-                          <td className="py-3.5 px-3 whitespace-nowrap">
+              <div className="divide-y divide-border-divider">
+                {requests.map((req) => {
+                  const isExpanded =
+                    !isSuspended &&
+                    req.status === 'OPEN' &&
+                    expandedRequestId === req.id;
+
+                  return (
+                    <Fragment key={req.id}>
+                      <div className="hover:bg-app/60 transition-colors">
+                        <div className="grid grid-cols-[68px_124px_88px_minmax(100px,1fr)_100px_88px_180px] items-center gap-2 py-3.5 px-3">
+                          <div className="min-w-0">
                             <BloodTypeLabel
                               value={req.bloodType}
                               showBadge
                               variant="soft"
                               size="md"
                             />
-                          </td>
-                          <td className="py-3.5 px-3 whitespace-nowrap text-xs sm:text-sm">
+                          </div>
+
+                          <div className="text-xs sm:text-sm min-w-0">
                             <span className="font-bold text-ink">
                               {formatUnits(req.unitsConfirmed)}
                             </span>
@@ -560,35 +563,40 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                               {' '}
                               / {formatUnits(req.unitsNeeded)}
                             </span>
-                          </td>
-                          <td className="py-3.5 px-3 whitespace-nowrap">
+                          </div>
+
+                          <div className="min-w-0">
                             <UrgencyBadge urgency={req.urgency} />
-                          </td>
-                          <td className="py-3.5 px-3 text-xs font-medium text-ink">
+                          </div>
+
+                          <div className="text-xs font-medium text-ink min-w-0 break-words">
                             {getCompatibilityModeLabel(req.compatibilityMode)}
-                          </td>
-                          <td className="py-3.5 px-3 whitespace-nowrap">
+                          </div>
+
+                          <div className="min-w-0">
                             <div className="space-y-1">
                               <RequestStatusBadge status={req.status} />
                               {req.status === 'CANCELLED' &&
                                 req.cancellationReason && (
                                   <p
-                                    className="text-xs text-ink-helper max-w-[180px] truncate"
+                                    className="text-xs text-ink-helper truncate"
                                     title={req.cancellationReason}
                                   >
                                     السبب: {req.cancellationReason}
                                   </p>
                                 )}
                             </div>
-                          </td>
-                          <td className="py-3.5 px-3 text-xs text-ink-helper whitespace-nowrap">
+                          </div>
+
+                          <div className="text-xs text-ink-helper min-w-0">
                             <span title={formatDateTime(req.createdAt)}>
                               {formatRelativeTime(req.createdAt)}
                             </span>
-                          </td>
-                          <td className="py-3.5 px-3 whitespace-nowrap text-end">
+                          </div>
+
+                          <div className="text-end min-w-0">
                             {req.status === 'OPEN' ? (
-                              <div className="inline-flex items-center justify-end gap-2">
+                              <div className="flex flex-col items-stretch gap-1.5">
                                 {!isSuspended && (
                                   <Button
                                     type="button"
@@ -607,7 +615,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                                         <ChevronDown className="w-4 h-4" />
                                       )
                                     }
-                                    className="min-h-[44px] text-xs"
+                                    className="w-full min-h-[44px] px-3 text-xs"
                                   >
                                     استجابات المتبرعين
                                   </Button>
@@ -624,7 +632,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                                   icon={
                                     <XCircle className="w-4 h-4 text-danger-700" />
                                   }
-                                  className="min-h-[44px] border-danger-200 text-danger-700 hover:bg-danger-50 hover:text-danger-800 hover:border-danger-200 text-xs"
+                                  className="w-full min-h-[44px] px-3 border-danger-200 text-danger-700 hover:bg-danger-50 hover:text-danger-800 hover:border-danger-200 text-xs"
                                 >
                                   إلغاء الطلب
                                 </Button>
@@ -632,21 +640,19 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                             ) : (
                               <span className="text-xs text-ink-helper">—</span>
                             )}
-                          </td>
-                        </tr>
+                          </div>
+                        </div>
 
                         {isExpanded && (
-                          <tr className="bg-surface">
-                            <td colSpan={7} className="p-4">
-                              <RequestDonorResponsesSection requestId={req.id} />
-                            </td>
-                          </tr>
+                          <div className="px-4 pb-4 pt-1">
+                            <RequestDonorResponsesSection requestId={req.id} />
+                          </div>
                         )}
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
+                      </div>
+                    </Fragment>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Mobile & Tablet Cards */}

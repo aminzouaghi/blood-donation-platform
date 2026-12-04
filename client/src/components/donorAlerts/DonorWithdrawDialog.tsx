@@ -133,7 +133,14 @@ export const DonorWithdrawDialog: FC<DonorWithdrawDialogProps> = ({
 
           <div className="space-y-2.5">
             <p className="text-sm text-ink leading-relaxed break-words [overflow-wrap:anywhere]">
-              {copy.body}
+              {copy.bodyParts.beforeOrg}
+              <bdi
+                dir="auto"
+                className="font-semibold break-words [overflow-wrap:anywhere]"
+              >
+                {copy.bodyParts.orgName}
+              </bdi>
+              {copy.bodyParts.afterOrg}
             </p>
             {copy.disclosedLine && (
               <p className="p-3 rounded-xl bg-info-50 border border-info-200 text-info-700 text-xs font-semibold leading-relaxed break-words [overflow-wrap:anywhere]">

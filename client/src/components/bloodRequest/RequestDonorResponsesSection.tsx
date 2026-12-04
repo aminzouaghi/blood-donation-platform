@@ -258,9 +258,9 @@ export const RequestDonorResponsesSection: FC<
                 return (
                   <div
                     key={item.responseId}
-                    className="p-3.5 rounded-xl bg-surface border border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-3.5 rounded-xl bg-surface border border-border-subtle flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3"
                   >
-                    <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-2.5 text-xs min-w-0">
                       <BloodTypeLabel
                         value={item.bloodType}
                         showBadge
