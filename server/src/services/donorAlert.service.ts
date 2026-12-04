@@ -120,7 +120,8 @@ interface LockedDonorRow {
 
 /**
  * List up to 50 most recent in-platform alerts belonging to the authenticated donor.
- * Includes OPEN requests and CANCELLED requests from the last 7 days.
+ * Includes OPEN requests and CANCELLED requests from the last 7 days only when
+ * the donor's response is ACCEPTED (Decision 7: notify consenting responders).
  * Never returns any donor phone, email, coordinates, or other donors' data.
  */
 export async function listDonorAlerts(
@@ -186,6 +187,7 @@ export async function listDonorAlerts(
         OR (
           br."status" = 'CANCELLED'::"RequestStatus"
           AND br."cancelled_at" >= (${SQL_UTC_NOW} - make_interval(days => ${CANCELLED_ALERT_VISIBILITY_DAYS}::int))
+          AND dr."status" = 'ACCEPTED'::"DonorResponseStatus"
         )
       )
     ORDER BY ra."sent_at" DESC, ra."id" ASC
