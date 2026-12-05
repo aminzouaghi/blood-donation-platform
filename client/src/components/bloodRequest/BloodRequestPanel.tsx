@@ -520,11 +520,11 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
           </div>
         ) : (
           <>
-            {/* Desktop Grid Table (lg+ fits cleanly inside 910px inner width without horizontal clipping) */}
+            {/* Desktop Grid Table (lg+ minimum 890px <= 910px inner width without horizontal clipping) */}
             <div className="hidden lg:block border border-border-subtle rounded-2xl bg-surface">
               <div
                 role="row"
-                className="grid grid-cols-[68px_124px_88px_minmax(100px,1fr)_100px_88px_180px] items-center gap-2 bg-app border-b border-border-subtle text-xs font-semibold text-ink-muted py-3.5 px-3 rounded-t-2xl"
+                className="grid grid-cols-[64px_156px_82px_minmax(120px,1fr)_152px_84px_176px] items-center gap-1.5 bg-app border-b border-border-subtle text-xs font-semibold text-ink-muted py-3.5 px-2.5 rounded-t-2xl"
               >
                 <div role="columnheader" className="text-start">الفصيلة</div>
                 <div role="columnheader" className="text-start">المؤكد / المطلوب</div>
@@ -545,7 +545,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                   return (
                     <Fragment key={req.id}>
                       <div className="hover:bg-app/60 transition-colors">
-                        <div className="grid grid-cols-[68px_124px_88px_minmax(100px,1fr)_100px_88px_180px] items-center gap-2 py-3.5 px-3">
+                        <div className="grid grid-cols-[64px_156px_82px_minmax(120px,1fr)_152px_84px_176px] items-center gap-1.5 py-3.5 px-2.5">
                           <div className="min-w-0">
                             <BloodTypeLabel
                               value={req.bloodType}
@@ -555,7 +555,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                             />
                           </div>
 
-                          <div className="text-xs sm:text-sm min-w-0">
+                          <div className="text-xs whitespace-nowrap min-w-0">
                             <span className="font-bold text-ink">
                               {formatUnits(req.unitsConfirmed)}
                             </span>
@@ -579,7 +579,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                               {req.status === 'CANCELLED' &&
                                 req.cancellationReason && (
                                   <p
-                                    className="text-xs text-ink-helper truncate"
+                                    className="text-xs text-ink-helper leading-relaxed line-clamp-2 break-words [overflow-wrap:anywhere]"
                                     title={req.cancellationReason}
                                   >
                                     السبب: {req.cancellationReason}

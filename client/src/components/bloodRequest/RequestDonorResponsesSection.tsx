@@ -290,7 +290,7 @@ export const RequestDonorResponsesSection: FC<
                       {item.phoneDisclosed && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-info-50 border border-info-200 text-info-700 text-xs font-semibold whitespace-nowrap">
                           <Eye className="w-3.5 h-3.5 text-info-500 shrink-0" />
-                          <span>اطّلعتَ على الرقم</span>
+                          <span>اطّلعت مؤسستك على الرقم</span>
                         </span>
                       )}
                     </div>
