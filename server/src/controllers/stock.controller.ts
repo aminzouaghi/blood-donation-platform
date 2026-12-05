@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { BloodType, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { SQL_UTC_NOW } from '../lib/sqlTime.js';
 import { UpdateStockInput } from '../schemas/stock.schemas.js';
 
 export const ALL_BLOOD_TYPES: BloodType[] = [
@@ -291,7 +292,7 @@ export const updateOrganizationStock = async (
           UPDATE "blood_stock"
           SET "units_available" = "units_available" + ${value},
               "last_updated_by_user_id" = ${actor.userId}::uuid,
-              "updated_at" = NOW()
+              "updated_at" = ${SQL_UTC_NOW}
           WHERE "organization_id" = ${id}::uuid
             AND "blood_type" = ${bloodType}::"BloodType"
             AND "units_available" + ${value} >= 0
@@ -328,13 +329,13 @@ export const updateOrganizationStock = async (
             ${bloodType}::"BloodType",
             ${value},
             ${actor.userId}::uuid,
-            NOW()
+            ${SQL_UTC_NOW}
           )
           ON CONFLICT ("organization_id", "blood_type")
           DO UPDATE SET
             "units_available" = "blood_stock"."units_available" + EXCLUDED."units_available",
             "last_updated_by_user_id" = EXCLUDED."last_updated_by_user_id",
-            "updated_at" = NOW()
+            "updated_at" = ${SQL_UTC_NOW}
           RETURNING
             "id",
             "organization_id" AS "organizationId",
@@ -373,7 +374,7 @@ export const updateOrganizationStock = async (
               ${bloodType}::"BloodType",
               0,
               ${actor.userId}::uuid,
-              NOW()
+              ${SQL_UTC_NOW}
             )
             ON CONFLICT ("organization_id", "blood_type") DO NOTHING
           `;
@@ -393,7 +394,7 @@ export const updateOrganizationStock = async (
           UPDATE "blood_stock"
           SET "units_available" = ${value},
               "last_updated_by_user_id" = ${actor.userId}::uuid,
-              "updated_at" = NOW()
+              "updated_at" = ${SQL_UTC_NOW}
           WHERE "organization_id" = ${id}::uuid
             AND "blood_type" = ${bloodType}::"BloodType"
           RETURNING

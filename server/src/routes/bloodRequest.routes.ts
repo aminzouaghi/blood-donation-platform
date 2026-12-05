@@ -2,10 +2,14 @@ import { Router } from 'express';
 import {
   cancelBloodRequestHandler,
   createBloodRequestHandler,
+  discloseDonorContactHandler,
   getBloodRequestByIdHandler,
   listBloodRequestsHandler,
+  listRequestDonorResponsesHandler,
+  retryBloodRequestAlertsHandler,
 } from '../controllers/bloodRequest.controller.js';
 import { authenticateToken, requireOrgMember } from '../middleware/auth.js';
+import { rateLimiter } from '../middleware/rateLimiter.js';
 import {
   validateBody,
   validateParams,
@@ -15,6 +19,7 @@ import {
   bloodRequestIdParamSchema,
   cancelBloodRequestSchema,
   createBloodRequestSchema,
+  donorResponseContactParamsSchema,
   listBloodRequestsQuerySchema,
 } from '../schemas/bloodRequest.schemas.js';
 
@@ -46,6 +51,27 @@ router.patch(
   validateParams(bloodRequestIdParamSchema),
   validateBody(cancelBloodRequestSchema),
   cancelBloodRequestHandler
+);
+
+router.post(
+  '/:id/alerts/dispatch',
+  rateLimiter(15 * 60 * 1000, 30),
+  validateParams(bloodRequestIdParamSchema),
+  retryBloodRequestAlertsHandler
+);
+
+router.get(
+  '/:id/donor-responses',
+  rateLimiter(15 * 60 * 1000, 60),
+  validateParams(bloodRequestIdParamSchema),
+  listRequestDonorResponsesHandler
+);
+
+router.post(
+  '/:id/donor-responses/:responseId/contact',
+  rateLimiter(15 * 60 * 1000, 30),
+  validateParams(donorResponseContactParamsSchema),
+  discloseDonorContactHandler
 );
 
 export default router;

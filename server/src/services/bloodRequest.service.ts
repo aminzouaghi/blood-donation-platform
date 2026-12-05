@@ -5,7 +5,14 @@ import {
   UrgencyLevel,
 } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { SQL_UTC_NOW } from '../lib/sqlTime.js';
 import { CreateBloodRequestInput } from '../schemas/bloodRequest.schemas.js';
+import {
+  AlertDispatchSummary,
+  DispatchAlertsOptions,
+  dispatchAlertsSafely,
+} from './alertDispatch.service.js';
+import { MAX_MATCHING_RADIUS_KM } from './matching.service.js';
 
 export const DEFAULT_ROUND_1_RADIUS_KM = 20.0;
 
@@ -138,7 +145,7 @@ function assertOrgCanAccessOrCancel(org: OrgLockRow | undefined): asserts org is
 function parseRadiusKm(raw: string | undefined, fallback: number): number {
   if (!raw) return fallback;
   const parsed = Number.parseFloat(raw);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
+  if (!Number.isFinite(parsed) || parsed <= 0 || parsed > MAX_MATCHING_RADIUS_KM) {
     return fallback;
   }
   return parsed;
@@ -229,6 +236,85 @@ export async function createBloodRequest(
     });
 
     return formatBloodRequest(created);
+  });
+}
+
+export interface CreateBloodRequestWithAlertsResult {
+  bloodRequest: BloodRequestResponseDto;
+  alerts: AlertDispatchSummary;
+}
+
+/**
+ * Create a blood request in its own committed transaction, then dispatch alerts
+ * in a separate transaction so unexpected dispatch failures never roll back the
+ * saved blood request.
+ */
+export async function createBloodRequestAndDispatchAlerts(
+  actor: OrgActorContext,
+  input: CreateBloodRequestInput,
+  dispatchFn: (
+    requestId: string,
+    options?: DispatchAlertsOptions
+  ) => Promise<AlertDispatchSummary> = dispatchAlertsSafely
+): Promise<CreateBloodRequestWithAlertsResult> {
+  const bloodRequest = await createBloodRequest(actor, input);
+  const alerts = await dispatchFn(bloodRequest.id, {
+    actorUserId: actor.userId,
+  });
+
+  return {
+    bloodRequest,
+    alerts,
+  };
+}
+
+/**
+ * Explicitly retry/re-run idempotent donor alert dispatch for an OPEN request
+ * owned by a verified, non-archived requesting organization.
+ */
+export async function retryBloodRequestAlertDispatch(
+  actor: OrgActorContext,
+  requestId: string
+): Promise<AlertDispatchSummary> {
+  const org = await prisma.organization.findUnique({
+    where: { id: actor.organizationId },
+    select: {
+      id: true,
+      isVerified: true,
+      suspendedAt: true,
+      archivedAt: true,
+    },
+  });
+
+  assertOrgCanCreateRequest(org ?? undefined);
+
+  const request = await prisma.bloodRequest.findUnique({
+    where: { id: requestId },
+    select: {
+      id: true,
+      organizationId: true,
+      status: true,
+    },
+  });
+
+  if (!request) {
+    throw new BloodRequestServiceError(404, REQUEST_NOT_FOUND_MESSAGE);
+  }
+
+  if (request.organizationId !== actor.organizationId) {
+    throw new BloodRequestServiceError(403, REQUEST_FORBIDDEN_OTHER_ORG_MESSAGE);
+  }
+
+  if (request.status !== RequestStatus.OPEN) {
+    throw new BloodRequestServiceError(
+      409,
+      'لا يمكن إرسال تنبيهات لطلب دم لم تعد حالته مفتوحة.',
+      'REQUEST_NOT_OPEN'
+    );
+  }
+
+  return dispatchAlertsSafely(request.id, {
+    actorUserId: actor.userId,
   });
 }
 
@@ -329,8 +415,8 @@ export async function cancelBloodRequest(
       UPDATE "blood_requests"
       SET "status" = 'CANCELLED'::"RequestStatus",
           "cancellation_reason" = ${reason},
-          "cancelled_at" = NOW(),
-          "updated_at" = NOW()
+          "cancelled_at" = ${SQL_UTC_NOW},
+          "updated_at" = ${SQL_UTC_NOW}
       WHERE "id" = ${requestId}::uuid
         AND "organization_id" = ${actor.organizationId}::uuid
         AND "status" = 'OPEN'::"RequestStatus"

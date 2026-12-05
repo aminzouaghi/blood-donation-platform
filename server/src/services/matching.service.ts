@@ -1,5 +1,8 @@
-import { BloodType, CompatibilityMode, RequestStatus } from '@prisma/client';
+import { BloodType, CompatibilityMode, Prisma, RequestStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { SQL_UTC_NOW, SQL_UTC_TODAY } from '../lib/sqlTime.js';
+
+export type MatchingDbClient = Prisma.TransactionClient | typeof prisma;
 import {
   getCompatibleDonorBloodTypes,
   isExactBloodTypeMatch,
@@ -30,9 +33,12 @@ import {
  *    lacks a `blood_type` column. Adding `blood_type` to `org_responses` and
  *    subtracting active non-expired `RESERVED` units is deferred to Step 7.
  * 2. Donor eligibility interval (`min_days_between_donations`, fallback 90 days)
- *    is enforced server-side here for the first time using PostgreSQL `CURRENT_DATE`
- *    compared against `donors.last_donation_date` (`DATE`). Note that the DB
- *    server timezone may differ from Algeria time (`Africa/Algiers`, UTC+1).
+ *    is enforced server-side here using UTC (`((NOW() AT TIME ZONE 'UTC')::date)`)
+ *    compared against `donors.last_donation_date` (`DATE`), while all raw SQL
+ *    timestamp writes and comparisons use `(NOW() AT TIME ZONE 'UTC')`. Because
+ *    `last_donation_date` is a calendar date, the remaining timezone boundary
+ *    limitation applies only to the donation day itself (one hour around
+ *    midnight relative to Algeria time, `Africa/Algiers`, UTC+1).
  * 3. Requesting Organization Guard (Decision 20): Suspended organizations may
  *    retain existing `OPEN` requests so they can cancel them, which means `OPEN`
  *    requests can belong to non-verified organizations. Matching MUST verify that
@@ -214,12 +220,34 @@ function validateQueryOptions(options?: MatchingQueryOptions): void {
   }
 }
 
-async function getMinDaysBetweenDonations(): Promise<number> {
-  const setting = await prisma.appSetting.findUnique({
+export async function getMinDaysBetweenDonations(
+  db: MatchingDbClient = prisma
+): Promise<number> {
+  const setting = await db.appSetting.findUnique({
     where: { key: 'min_days_between_donations' },
     select: { value: true },
   });
   return parseMinDaysBetweenDonations(setting?.value);
+}
+
+/**
+ * Shared PostgreSQL UTC date (`(NOW() AT TIME ZONE 'UTC')::date`) donation-interval
+ * check reused across Step 6 matching and Step 7A donor acceptance validation.
+ */
+export async function isDonorIntervalEligible(
+  db: MatchingDbClient,
+  donorUserId: string,
+  minDays: number
+): Promise<boolean> {
+  const rows = await db.$queryRaw<Array<{ eligible: boolean }>>`
+    SELECT (
+      d."last_donation_date" IS NULL
+      OR d."last_donation_date" <= (${SQL_UTC_TODAY} - ${minDays}::int)
+    ) AS "eligible"
+    FROM "donors" d
+    WHERE d."user_id" = ${donorUserId}::uuid
+  `;
+  return Boolean(rows[0]?.eligible);
 }
 
 /**
@@ -233,7 +261,8 @@ async function getMinDaysBetweenDonations(): Promise<number> {
  */
 export async function findMatchesForRequest(
   requestId: string,
-  options?: MatchingQueryOptions
+  options?: MatchingQueryOptions,
+  db: MatchingDbClient = prisma
 ): Promise<MatchingResult> {
   if (!UUID_REGEX.test(requestId)) {
     throw new InvalidMatchingOptionsError(
@@ -243,7 +272,7 @@ export async function findMatchesForRequest(
 
   validateQueryOptions(options);
 
-  const request = await prisma.bloodRequest.findUnique({
+  const request = await db.bloodRequest.findUnique({
     where: { id: requestId },
     select: {
       id: true,
@@ -333,10 +362,10 @@ export async function findMatchesForRequest(
     effectiveRadiusKm
   );
 
-  const minDonationIntervalDays = await getMinDaysBetweenDonations();
+  const minDonationIntervalDays = await getMinDaysBetweenDonations(db);
 
-  const [rawOrgRows, rawDonorRows] = await Promise.all([
-    prisma.$queryRaw<RawOrgStockRow[]>`
+  const runOrgQuery = () =>
+    db.$queryRaw<RawOrgStockRow[]>`
       SELECT
         o."id" AS "organizationId",
         o."name" AS "name",
@@ -350,7 +379,7 @@ export async function findMatchesForRequest(
         bs."blood_type" AS "bloodType",
         bs."units_available" AS "unitsAvailable",
         bs."updated_at" AS "updatedAt",
-        (bs."updated_at" < (NOW() - make_interval(days => ${STOCK_STALE_DAYS}::int))) AS "isStale"
+        (bs."updated_at" < (${SQL_UTC_NOW} - make_interval(days => ${STOCK_STALE_DAYS}::int))) AS "isStale"
       FROM "organizations" o
       INNER JOIN "blood_stock" bs
         ON bs."organization_id" = o."id"
@@ -384,8 +413,10 @@ export async function findMatchesForRequest(
         "distanceKm" ASC,
         (bs."blood_type" = ${request.bloodType}::"BloodType") DESC,
         o."id" ASC
-    `,
-    prisma.$queryRaw<RawDonorRow[]>`
+    `;
+
+  const runDonorQuery = () =>
+    db.$queryRaw<RawDonorRow[]>`
       SELECT
         d."user_id" AS "userId",
         d."blood_type" AS "bloodType",
@@ -403,7 +434,7 @@ export async function findMatchesForRequest(
         AND d."blood_type" = ANY(${compatibleTypes}::"BloodType"[])
         AND (
           d."last_donation_date" IS NULL
-          OR d."last_donation_date" <= (CURRENT_DATE - ${minDonationIntervalDays}::int)
+          OR d."last_donation_date" <= (${SQL_UTC_TODAY} - ${minDonationIntervalDays}::int)
         )
         AND d."lat" BETWEEN ${bbox.minLat}::double precision AND ${bbox.maxLat}::double precision
         AND d."lng" BETWEEN ${bbox.minLng}::double precision AND ${bbox.maxLng}::double precision
@@ -430,8 +461,12 @@ export async function findMatchesForRequest(
         "distanceKm" ASC,
         (d."blood_type" = ${request.bloodType}::"BloodType") DESC,
         d."user_id" ASC
-    `,
-  ]);
+    `;
+
+  const [rawOrgRows, rawDonorRows] =
+    db === prisma
+      ? await Promise.all([runOrgQuery(), runDonorQuery()])
+      : [await runOrgQuery(), await runDonorQuery()];
 
   const orgMap = new Map<string, MatchedOrganization>();
   for (const row of rawOrgRows) {

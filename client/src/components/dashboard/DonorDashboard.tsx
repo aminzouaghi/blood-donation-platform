@@ -21,11 +21,13 @@ import type { DonorProfile, Wilaya } from '../../types/auth';
 import { Card, Badge, BloodTypeLabel, Button } from '../ui';
 import { apiFetch } from '../../lib/api';
 import { formatDays } from '../../lib/formatters';
+import {
+  computeDonorIntervalStatus,
+  DONOR_MIN_INTERVAL_DAYS,
+  DonorAlertsPanel,
+} from '../donorAlerts';
 
-// TODO: قيمة افتراضية مبدئية، تُراجع مع الجهة الصحية المختصة أو المشرف الأكاديمي، ويجب أن يطبّقها الخادم عند قبول طلبات التبرع.
-export const DONOR_MIN_INTERVAL_DAYS = 90;
-
-export { formatDays };
+export { DONOR_MIN_INTERVAL_DAYS, formatDays };
 
 interface DonorDashboardProps {
   donor: DonorProfile;
@@ -231,9 +233,12 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
     badgeVariant = 'success';
     showProgressBar = false;
   } else {
-    const lastDate = new Date(donor.lastDonationDate);
-    daysPassed = Math.floor((Date.now() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
-    if (daysPassed >= DONOR_MIN_INTERVAL_DAYS) {
+    const interval = computeDonorIntervalStatus(
+      donor.lastDonationDate,
+      DONOR_MIN_INTERVAL_DAYS
+    );
+    daysPassed = interval.daysPassed;
+    if (interval.isIntervalComplete) {
       // Case B: 90 days or more
       eligibilityTitle = 'الفاصل الزمني مكتمل';
       eligibilityNote =
@@ -243,16 +248,13 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
       showProgressBar = false;
     } else {
       // Case C: Less than 90 days
-      daysRemaining = DONOR_MIN_INTERVAL_DAYS - daysPassed;
+      daysRemaining = interval.daysRemaining;
       eligibilityTitle = `متبقٍ ${formatDays(daysRemaining)} على اكتمال الفاصل الزمني`;
       eligibilityNote = `المدة المنقضية: ${formatDays(daysPassed)} من أصل ${formatDays(DONOR_MIN_INTERVAL_DAYS)} حسب سياسة المنصة.`;
       badgeText = 'ضمن الفاصل الزمني';
       badgeVariant = 'warning';
       showProgressBar = true;
-      progressPercentage = Math.min(
-        100,
-        Math.max(0, Math.round((daysPassed / DONOR_MIN_INTERVAL_DAYS) * 100))
-      );
+      progressPercentage = interval.progressPercentage;
     }
   }
 
@@ -437,6 +439,9 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
           </div>
         </Card>
       </div>
+
+      {/* Incoming Blood Donation Alerts (Step 7A) */}
+      <DonorAlertsPanel donor={donor} />
 
       {/* Row 2: Natural content height (items-start) for Time Eligibility & Profile Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-start">

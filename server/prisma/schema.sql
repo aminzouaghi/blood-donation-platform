@@ -165,6 +165,7 @@ CREATE TABLE IF NOT EXISTS request_alerts (
     recipient_type recipient_type_enum NOT NULL,
     recipient_id UUID NOT NULL,
     sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    read_at TIMESTAMPTZ,
     -- Enforce requirement: Never alert the same recipient twice for the same request
     CONSTRAINT uq_request_recipient UNIQUE (request_id, recipient_type, recipient_id)
 );
@@ -193,6 +194,7 @@ CREATE TABLE IF NOT EXISTS donor_responses (
     donor_id UUID NOT NULL REFERENCES donors(user_id) ON DELETE CASCADE,
     status donor_response_status_enum NOT NULL DEFAULT 'PENDING',
     responded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    phone_disclosed_at TIMESTAMPTZ,
     CONSTRAINT uq_request_donor UNIQUE (request_id, donor_id)
 );
 

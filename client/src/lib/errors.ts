@@ -12,7 +12,16 @@ const SERVER_CODE_MAP: Record<string, string> = {
     'تم رفض طلب مؤسستك أو أرشفتها. للاستفسار تواصل مع إدارة المنصة.',
   INSUFFICIENT_STOCK: 'الرصيد المتاح لا يكفي لتنفيذ هذه العملية',
   DUPLICATE_OPEN_REQUEST: 'يوجد طلب دم مفتوح حاليًا لهذه الفصيلة في مؤسستك.',
-  REQUEST_NOT_OPEN: 'لا يمكن إلغاء هذا الطلب لأن حالته لم تعد مفتوحة.',
+  REQUEST_NOT_OPEN: 'لم تعد حالة طلب الدم مفتوحة لتنفيذ هذا الإجراء.',
+  REQUESTING_ORG_INELIGIBLE: 'المؤسسة الطالبة غير مؤهلة حاليًا لتلقي الاستجابات.',
+  DONOR_NOT_AVAILABLE: 'حالتك الحالية غير جاهزة للتبرع. يرجى تفعيل الجاهزية أولًا.',
+  DONOR_INTERVAL_NOT_ELAPSED: 'لم ينقضِ الفاصل الزمني المطلوب منذ آخر تبرع مسجل.',
+  DONOR_BLOOD_TYPE_INCOMPATIBLE: 'فصيلة دمك المسجلة لا تتطابق مع متطلبات هذا الطلب.',
+  DONOR_ROLE_REQUIRED: 'هذا الحساب غير مؤهل للاستجابة كمتبرع.',
+  RESPONSE_NOT_ACCEPTED: 'لا يمكن كشف رقم الهاتف إلا عندما تكون استجابة المتبرع في حالة موافقة نشطة.',
+  DONOR_UNAVAILABLE: 'المتبرع لم يعد متاحًا للتبرع حاليًا، لذا لا يمكن كشف رقم هاتفه.',
+  DISCLOSURE_RATE_LIMIT_EXCEEDED:
+    'تم تجاوز الحد المسموح به لطلبات كشف أرقام المتبرعين (20 طلبًا خلال 15 دقيقة). يرجى المحاولة لاحقًا.',
 };
 
 const SERVER_ERROR_MAP: Record<string, string> = {
@@ -62,6 +71,7 @@ const SERVER_ERROR_MAP: Record<string, string> = {
 
   // 5. حدود الطلبات والشبكة
   'Too many requests from this IP, please try again after 15 minutes': 'تم تجاوز الحد المسموح به من الطلبات، يرجى الانتظار 15 دقيقة ثم المحاولة مجددًا.',
+  'Too many requests. Please try again later.': 'تم إرسال عدد كبير من الطلبات، يرجى الانتظار قليلًا ثم المحاولة مجددًا.',
   'Failed to fetch': 'تعذر الاتصال بالخادم، يرجى التحقق من اتصال الإنترنت.',
   'NetworkError when attempting to fetch resource.': 'تعذر الاتصال بالخادم، يرجى التحقق من اتصال الإنترنت.',
 };

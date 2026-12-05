@@ -149,6 +149,30 @@ export function formatDate(dateString: string): string {
 }
 
 /**
+ * دالة مساعدة لتنسيق عدد المتبرعين المتطابقين بالصيغة العربية الصحيحة
+ */
+export function formatDonorsCount(n: number): string {
+  return formatCount(n, {
+    zero: 'لا يوجد متبرعون',
+    one: 'متبرع واحد',
+    two: 'متبرعان',
+    few: 'متبرعين',
+    many: 'متبرعًا',
+  });
+}
+
+/**
+ * دالة مساعدة لتنسيق عبارة عدد المتبرعين المسبوقة بحرف الجر (لـ ...) مع تطابق الضمير
+ */
+export function formatAlertedDonorsTarget(n: number): string {
+  if (n <= 0) return 'لأي متبرع';
+  if (n === 1) return 'لمتبرع متطابق واحد داخل حسابه';
+  if (n === 2) return 'لمتبرعَين متطابقَين داخل حسابيهما';
+  if (n >= 3 && n <= 10) return `لـ ${n} متبرعين متطابقين داخل حساباتهم`;
+  return `لـ ${n} متبرعًا متطابقًا داخل حساباتهم`;
+}
+
+/**
  * دالة لتنسيق التاريخ والوقت كاملين باللغة العربية (لعرض التلميح title)
  */
 export function formatDateTime(dateString: string): string {

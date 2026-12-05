@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FC } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type FC } from 'react';
 import {
   BellRing,
   Plus,
@@ -12,6 +12,10 @@ import {
   XCircle,
   Archive,
   Inbox,
+  Users,
+  ChevronDown,
+  ChevronUp,
+  Send,
 } from 'lucide-react';
 import type {
   BloodRequestItem,
@@ -23,6 +27,7 @@ import {
   cancelBloodRequest,
   createBloodRequest,
   fetchBloodRequests,
+  retryRequestAlerts,
 } from '../../lib/bloodRequestApi';
 import {
   getCompatibilityModeLabel,
@@ -38,6 +43,13 @@ import {
 import { Alert, BloodTypeLabel, Button, Card, CardContent } from '../ui';
 import { BloodRequestCreateDialog } from './BloodRequestCreateDialog';
 import { BloodRequestCancelDialog } from './BloodRequestCancelDialog';
+import { RequestDonorResponsesSection } from './RequestDonorResponsesSection';
+import {
+  BLOOD_REQUEST_PANEL_NOTICE,
+  SUSPENDED_RESPONSES_NOTICE,
+  formatBloodRequestCreationFeedback,
+  formatRetryAlertsFeedback,
+} from './bloodRequestHelpers';
 
 const VISIBILITY_REFETCH_MIN_MS = 30_000;
 
@@ -149,6 +161,13 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [warningFeedback, setWarningFeedback] = useState<{
+    requestId: string;
+    message: string;
+    showRetry: boolean;
+  } | null>(null);
+  const [isRetryingCreateAlerts, setIsRetryingCreateAlerts] = useState<boolean>(false);
+  const [expandedRequestId, setExpandedRequestId] = useState<string | null>(null);
 
   const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
   const [isCreating, setIsCreating] = useState<boolean>(false);
@@ -250,7 +269,19 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
         setStatusFilter('ALL');
       }
       setIsCreateOpen(false);
-      showStatusMessage('تم تسجيل طلب الدم في سجل المؤسسة.');
+
+      const feedback = formatBloodRequestCreationFeedback(res.alerts);
+      if (feedback.variant === 'success') {
+        setWarningFeedback(null);
+        showStatusMessage(feedback.message);
+      } else {
+        setStatusMessage(null);
+        setWarningFeedback({
+          requestId: res.bloodRequest.id,
+          message: feedback.message,
+          showRetry: feedback.showRetry,
+        });
+      }
     } catch (err: any) {
       if (err?.handled) return;
       setCreateError(
@@ -258,6 +289,38 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
       );
     } finally {
       setIsCreating(false);
+    }
+  };
+
+  const handleRetryWarningAlerts = async () => {
+    if (!warningFeedback || isRetryingCreateAlerts) return;
+    setIsRetryingCreateAlerts(true);
+
+    try {
+      const res = await retryRequestAlerts(warningFeedback.requestId);
+      const feedback = formatRetryAlertsFeedback(res.alerts);
+      if (feedback.variant === 'success') {
+        setWarningFeedback(null);
+        showStatusMessage(feedback.message);
+      } else {
+        setWarningFeedback({
+          requestId: warningFeedback.requestId,
+          message: feedback.message,
+          showRetry: res.alerts.status === 'FAILED',
+        });
+      }
+    } catch (err: any) {
+      if (err?.handled) return;
+      setWarningFeedback({
+        requestId: warningFeedback.requestId,
+        message: toArabicError(
+          err,
+          'تعذر إعادة محاولة إرسال التنبيهات، يرجى المحاولة مجددًا.'
+        ),
+        showRetry: true,
+      });
+    } finally {
+      setIsRetryingCreateAlerts(false);
     }
   };
 
@@ -278,6 +341,12 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
           )
         );
       });
+      if (expandedRequestId === res.bloodRequest.id) {
+        setExpandedRequestId(null);
+      }
+      if (warningFeedback?.requestId === res.bloodRequest.id) {
+        setWarningFeedback(null);
+      }
       setCancellingItem(null);
       showStatusMessage('تم تسجيل إلغاء طلب الدم في سجل المؤسسة.');
     } catch (err: any) {
@@ -347,26 +416,48 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
 
       <CardContent className="p-5 sm:p-6 space-y-5">
         {/* Permanent honest phase notice */}
-        <Alert variant="warning">
-          هذه المرحلة تسجّل الطلب فقط ولا تُرسل تنبيهات للمتبرعين أو المؤسسات. لا تعتمد عليها في حالة طارئة.
-        </Alert>
+        <Alert variant="warning">{BLOOD_REQUEST_PANEL_NOTICE}</Alert>
 
         {/* Suspended org notice */}
         {isSuspended && !canCreate && (
-          <p className="text-xs sm:text-sm font-semibold text-danger-700 bg-danger-50 border border-danger-200 rounded-xl px-4 py-3">
-            لا يمكن إنشاء طلبات جديدة أثناء تعليق التوثيق.
-          </p>
+          <div className="text-xs sm:text-sm font-semibold text-danger-700 bg-danger-50 border border-danger-200 rounded-xl px-4 py-3 space-y-1">
+            <p>لا يمكن إنشاء طلبات جديدة أثناء تعليق التوثيق.</p>
+            <p>{SUSPENDED_RESPONSES_NOTICE}</p>
+          </div>
         )}
 
         {/* Live feedback region */}
         <div role="status" aria-live="polite" className="min-h-0">
           {statusMessage && (
-            <div className="p-3.5 rounded-xl bg-success-50 border border-success-200 text-success-700 text-xs sm:text-sm font-semibold flex items-center gap-2.5">
+            <div className="p-3.5 rounded-xl bg-success-50 border border-success-200 text-success-700 text-xs sm:text-sm font-semibold flex items-center gap-2.5 transition-opacity motion-reduce:transition-none">
               <CheckCircle2 className="w-4 h-4 text-success-500 shrink-0" />
               <span>{statusMessage}</span>
             </div>
           )}
         </div>
+
+        {/* Warning feedback after FAILED/SKIPPED dispatch */}
+        {warningFeedback && (
+          <Alert variant="warning">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <span>{warningFeedback.message}</span>
+              {warningFeedback.showRetry && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  isLoading={isRetryingCreateAlerts}
+                  disabled={isRetryingCreateAlerts}
+                  onClick={handleRetryWarningAlerts}
+                  icon={<Send className="w-3.5 h-3.5" />}
+                  className="min-h-[44px] text-xs shrink-0"
+                >
+                  إعادة محاولة إرسال التنبيهات
+                </Button>
+              )}
+            </div>
+          </Alert>
+        )}
 
         {/* Status Filter */}
         <div
@@ -429,169 +520,252 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
           </div>
         ) : (
           <>
-            {/* Desktop Table (lg+ so all 7 columns fit without clipping) */}
-            <div className="hidden lg:block border border-border-subtle rounded-2xl overflow-hidden">
-              <table className="w-full text-start text-sm border-collapse">
-                <thead className="bg-app border-b border-border-subtle text-xs font-semibold text-ink-muted">
-                  <tr>
-                    <th className="py-3.5 px-3 text-start">الفصيلة</th>
-                    <th className="py-3.5 px-3 text-start">المؤكد / المطلوب</th>
-                    <th className="py-3.5 px-3 text-start">الاستعجال</th>
-                    <th className="py-3.5 px-3 text-start">نمط التطابق</th>
-                    <th className="py-3.5 px-3 text-start">الحالة</th>
-                    <th className="py-3.5 px-3 text-start">تاريخ التسجيل</th>
-                    <th className="py-3.5 px-3 text-end">الإجراءات</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-divider bg-surface">
-                  {requests.map((req) => (
-                    <tr
-                      key={req.id}
-                      className="hover:bg-app/60 transition-colors"
-                    >
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <BloodTypeLabel
-                          value={req.bloodType}
-                          showBadge
-                          variant="soft"
-                          size="md"
-                        />
-                      </td>
-                      <td className="py-3.5 px-3 whitespace-nowrap text-xs sm:text-sm">
-                        <span className="font-bold text-ink">
-                          {formatUnits(req.unitsConfirmed)}
-                        </span>
-                        <span className="text-ink-helper">
-                          {' '}
-                          / {formatUnits(req.unitsNeeded)}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <UrgencyBadge urgency={req.urgency} />
-                      </td>
-                      <td className="py-3.5 px-3 text-xs font-medium text-ink">
-                        {getCompatibilityModeLabel(req.compatibilityMode)}
-                      </td>
-                      <td className="py-3.5 px-3 whitespace-nowrap">
-                        <div className="space-y-1">
-                          <RequestStatusBadge status={req.status} />
-                          {req.status === 'CANCELLED' &&
-                            req.cancellationReason && (
-                              <p
-                                className="text-xs text-ink-helper max-w-[180px] truncate"
-                                title={req.cancellationReason}
-                              >
-                                السبب: {req.cancellationReason}
-                              </p>
+            {/* Desktop Grid Table (lg+ minimum 890px <= 910px inner width without horizontal clipping) */}
+            <div className="hidden lg:block border border-border-subtle rounded-2xl bg-surface">
+              <div
+                role="row"
+                className="grid grid-cols-[64px_156px_82px_minmax(120px,1fr)_152px_84px_176px] items-center gap-1.5 bg-app border-b border-border-subtle text-xs font-semibold text-ink-muted py-3.5 px-2.5 rounded-t-2xl"
+              >
+                <div role="columnheader" className="text-start">الفصيلة</div>
+                <div role="columnheader" className="text-start">المؤكد / المطلوب</div>
+                <div role="columnheader" className="text-start">الاستعجال</div>
+                <div role="columnheader" className="text-start">نمط التطابق</div>
+                <div role="columnheader" className="text-start">الحالة</div>
+                <div role="columnheader" className="text-start">تاريخ التسجيل</div>
+                <div role="columnheader" className="text-end">الإجراءات</div>
+              </div>
+
+              <div className="divide-y divide-border-divider">
+                {requests.map((req) => {
+                  const isExpanded =
+                    !isSuspended &&
+                    req.status === 'OPEN' &&
+                    expandedRequestId === req.id;
+
+                  return (
+                    <Fragment key={req.id}>
+                      <div className="hover:bg-app/60 transition-colors">
+                        <div className="grid grid-cols-[64px_156px_82px_minmax(120px,1fr)_152px_84px_176px] items-center gap-1.5 py-3.5 px-2.5">
+                          <div className="min-w-0">
+                            <BloodTypeLabel
+                              value={req.bloodType}
+                              showBadge
+                              variant="soft"
+                              size="md"
+                            />
+                          </div>
+
+                          <div className="text-xs whitespace-nowrap min-w-0">
+                            <span className="font-bold text-ink">
+                              {formatUnits(req.unitsConfirmed)}
+                            </span>
+                            <span className="text-ink-helper">
+                              {' '}
+                              / {formatUnits(req.unitsNeeded)}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0">
+                            <UrgencyBadge urgency={req.urgency} />
+                          </div>
+
+                          <div className="text-xs font-medium text-ink min-w-0 break-words">
+                            {getCompatibilityModeLabel(req.compatibilityMode)}
+                          </div>
+
+                          <div className="min-w-0">
+                            <div className="space-y-1">
+                              <RequestStatusBadge status={req.status} />
+                              {req.status === 'CANCELLED' &&
+                                req.cancellationReason && (
+                                  <p
+                                    className="text-xs text-ink-helper leading-relaxed line-clamp-2 break-words [overflow-wrap:anywhere]"
+                                    title={req.cancellationReason}
+                                  >
+                                    السبب: {req.cancellationReason}
+                                  </p>
+                                )}
+                            </div>
+                          </div>
+
+                          <div className="text-xs text-ink-helper min-w-0">
+                            <span title={formatDateTime(req.createdAt)}>
+                              {formatRelativeTime(req.createdAt)}
+                            </span>
+                          </div>
+
+                          <div className="text-end min-w-0">
+                            {req.status === 'OPEN' ? (
+                              <div className="flex flex-col items-stretch gap-1.5">
+                                {!isSuspended && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="md"
+                                    aria-expanded={isExpanded}
+                                    onClick={() =>
+                                      setExpandedRequestId((prev) =>
+                                        prev === req.id ? null : req.id
+                                      )
+                                    }
+                                    icon={
+                                      isExpanded ? (
+                                        <ChevronUp className="w-4 h-4" />
+                                      ) : (
+                                        <ChevronDown className="w-4 h-4" />
+                                      )
+                                    }
+                                    className="w-full min-h-[44px] px-3 text-xs"
+                                  >
+                                    استجابات المتبرعين
+                                  </Button>
+                                )}
+
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="md"
+                                  onClick={() => {
+                                    setCancelError(null);
+                                    setCancellingItem(req);
+                                  }}
+                                  icon={
+                                    <XCircle className="w-4 h-4 text-danger-700" />
+                                  }
+                                  className="w-full min-h-[44px] px-3 border-danger-200 text-danger-700 hover:bg-danger-50 hover:text-danger-800 hover:border-danger-200 text-xs"
+                                >
+                                  إلغاء الطلب
+                                </Button>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-ink-helper">—</span>
                             )}
+                          </div>
                         </div>
-                      </td>
-                      <td className="py-3.5 px-3 text-xs text-ink-helper whitespace-nowrap">
-                        <span title={formatDateTime(req.createdAt)}>
-                          {formatRelativeTime(req.createdAt)}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-3 whitespace-nowrap text-end">
-                        {req.status === 'OPEN' ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="md"
-                            onClick={() => {
-                              setCancelError(null);
-                              setCancellingItem(req);
-                            }}
-                            icon={<XCircle className="w-4 h-4 text-danger-700" />}
-                            className="min-h-[44px] border-danger-200 text-danger-700 hover:bg-danger-50 hover:text-danger-800 hover:border-danger-200 text-xs"
-                          >
-                            إلغاء الطلب
-                          </Button>
-                        ) : (
-                          <span className="text-xs text-ink-helper">—</span>
+
+                        {isExpanded && (
+                          <div className="px-4 pb-4 pt-1">
+                            <RequestDonorResponsesSection requestId={req.id} />
+                          </div>
                         )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </div>
+                    </Fragment>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Mobile & Tablet Cards */}
             <div className="block lg:hidden space-y-3">
-              {requests.map((req) => (
-                <div
-                  key={req.id}
-                  className="p-4 rounded-xl bg-surface border border-border-subtle space-y-3 shadow-sm"
-                >
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <BloodTypeLabel
-                      value={req.bloodType}
-                      showBadge
-                      variant="soft"
-                      size="md"
-                    />
-                    <RequestStatusBadge status={req.status} />
-                  </div>
+              {requests.map((req) => {
+                const isExpanded =
+                  !isSuspended &&
+                  req.status === 'OPEN' &&
+                  expandedRequestId === req.id;
 
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-ink-muted font-medium">
-                      المؤكد / المطلوب:
-                    </span>
-                    <span className="font-bold text-ink">
-                      {formatUnits(req.unitsConfirmed)} /{' '}
-                      {formatUnits(req.unitsNeeded)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-ink-muted font-medium">
-                      الاستعجال:
-                    </span>
-                    <UrgencyBadge urgency={req.urgency} />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-ink-muted font-medium">
-                      نمط التطابق:
-                    </span>
-                    <span className="font-semibold text-ink">
-                      {getCompatibilityModeLabel(req.compatibilityMode)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 text-xs text-ink-helper">
-                    <span>تاريخ التسجيل:</span>
-                    <span title={formatDateTime(req.createdAt)}>
-                      {formatRelativeTime(req.createdAt)}
-                    </span>
-                  </div>
-
-                  {req.status === 'CANCELLED' && req.cancellationReason && (
-                    <div className="p-2.5 rounded-xl bg-app border border-border-subtle text-xs text-ink-muted break-words [overflow-wrap:anywhere]">
-                      <span className="font-semibold text-ink">سبب الإلغاء: </span>
-                      {req.cancellationReason}
-                    </div>
-                  )}
-
-                  {req.status === 'OPEN' && (
-                    <div className="pt-2.5 border-t border-border-divider">
-                      <Button
-                        type="button"
-                        variant="outline"
+                return (
+                  <div
+                    key={req.id}
+                    className="p-4 rounded-xl bg-surface border border-border-subtle space-y-3 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <BloodTypeLabel
+                        value={req.bloodType}
+                        showBadge
+                        variant="soft"
                         size="md"
-                        onClick={() => {
-                          setCancelError(null);
-                          setCancellingItem(req);
-                        }}
-                        icon={<XCircle className="w-4 h-4 text-danger-700" />}
-                        className="w-full min-h-[44px] border-danger-200 text-danger-700 hover:bg-danger-50 hover:text-danger-800 hover:border-danger-200 text-xs"
-                      >
-                        إلغاء الطلب
-                      </Button>
+                      />
+                      <RequestStatusBadge status={req.status} />
                     </div>
-                  )}
-                </div>
-              ))}
+
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-ink-muted font-medium">
+                        المؤكد / المطلوب:
+                      </span>
+                      <span className="font-bold text-ink">
+                        {formatUnits(req.unitsConfirmed)} /{' '}
+                        {formatUnits(req.unitsNeeded)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-ink-muted font-medium">
+                        الاستعجال:
+                      </span>
+                      <UrgencyBadge urgency={req.urgency} />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-ink-muted font-medium">
+                        نمط التطابق:
+                      </span>
+                      <span className="font-semibold text-ink">
+                        {getCompatibilityModeLabel(req.compatibilityMode)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-xs text-ink-helper">
+                      <span>تاريخ التسجيل:</span>
+                      <span title={formatDateTime(req.createdAt)}>
+                        {formatRelativeTime(req.createdAt)}
+                      </span>
+                    </div>
+
+                    {req.status === 'CANCELLED' && req.cancellationReason && (
+                      <div className="p-2.5 rounded-xl bg-app border border-border-subtle text-xs text-ink-muted break-words [overflow-wrap:anywhere]">
+                        <span className="font-semibold text-ink">سبب الإلغاء: </span>
+                        {req.cancellationReason}
+                      </div>
+                    )}
+
+                    {req.status === 'OPEN' && (
+                      <div className="pt-2.5 border-t border-border-divider space-y-2">
+                        {!isSuspended && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="md"
+                            aria-expanded={isExpanded}
+                            onClick={() =>
+                              setExpandedRequestId((prev) =>
+                                prev === req.id ? null : req.id
+                              )
+                            }
+                            icon={
+                              isExpanded ? (
+                                <ChevronUp className="w-4 h-4" />
+                              ) : (
+                                <Users className="w-4 h-4" />
+                              )
+                            }
+                            className="w-full min-h-[44px] text-xs"
+                          >
+                            استجابات المتبرعين
+                          </Button>
+                        )}
+
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="md"
+                          onClick={() => {
+                            setCancelError(null);
+                            setCancellingItem(req);
+                          }}
+                          icon={<XCircle className="w-4 h-4 text-danger-700" />}
+                          className="w-full min-h-[44px] border-danger-200 text-danger-700 hover:bg-danger-50 hover:text-danger-800 hover:border-danger-200 text-xs"
+                        >
+                          إلغاء الطلب
+                        </Button>
+                      </div>
+                    )}
+
+                    {isExpanded && (
+                      <RequestDonorResponsesSection requestId={req.id} />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </>
         )}
