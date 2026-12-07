@@ -32,12 +32,15 @@ import { getOrgStatus } from '../../lib/organization';
 import { ALGERIA_WILAYAS } from '../../lib/wilayas';
 import { toArabicError } from '../../lib/errors';
 
+export type SuperAdminPage = 'organizations' | 'blood-requests';
+
 interface SuperAdminDashboardProps {
   organizations: OrganizationDetail[];
   archivedOrganizations?: OrganizationDetail[];
   isLoadingOrgs: boolean;
   actionOrgId: string | null;
   statusMessage?: string | null;
+  activePage?: SuperAdminPage;
   onToggleVerification: (orgId: string, currentStatus: boolean) => Promise<void>;
   onArchiveOrganization: (orgId: string, reason?: string) => Promise<void>;
   onRestoreOrganization: (orgId: string) => Promise<void>;
@@ -64,6 +67,7 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
   isLoadingOrgs,
   actionOrgId,
   statusMessage,
+  activePage = 'organizations',
   onToggleVerification,
   onArchiveOrganization,
   onRestoreOrganization,
@@ -453,7 +457,8 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
         </div>
       )}
 
-      {/* 3. Section Card with Accessible Tablist */}
+      {/* 3. Section Card with Accessible Tablist (Page: organizations) */}
+      {activePage === 'organizations' && (
       <Card className="p-5 sm:p-7 bg-surface border-border-subtle shadow-card space-y-6">
         {/* Header & Tabs */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-border-divider">
@@ -870,9 +875,10 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
           )}
         </div>
       </Card>
+      )}
 
-      {/* 4. Super Admin Read-Only Blood Requests Monitoring */}
-      <AdminBloodRequestsPanel />
+      {/* 4. Super Admin Read-Only Blood Requests Monitoring (Page: blood-requests) */}
+      {activePage === 'blood-requests' && <AdminBloodRequestsPanel />}
 
       {/* 5. Accessible Confirmation Modal */}
       {confirmDialog.isOpen && confirmDialog.org && (
