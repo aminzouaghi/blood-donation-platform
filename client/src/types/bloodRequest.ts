@@ -1,4 +1,4 @@
-import type { BloodType } from './auth';
+import type { BloodType, OrganizationType } from './auth';
 
 export type UrgencyLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
@@ -63,4 +63,35 @@ export interface BloodRequestMutationResponse {
 export interface RetryBloodRequestAlertsResponse {
   message: string;
   alerts: AlertDispatchSummary;
+}
+
+export interface AdminBloodRequestItem extends BloodRequestItem {
+  organization: {
+    id: string;
+    name: string;
+    type: OrganizationType;
+    wilayaCode: number;
+  };
+  counts: {
+    donorsAlerted: number;
+    donorsAccepted: number;
+    donorsConfirmed: number;
+    orgsAlerted: number;
+    orgsOffered: number;
+    orgsReserved: number;
+    orgsConfirmed: number;
+  };
+}
+
+export interface AdminBloodRequestsSummary {
+  total: number;
+  open: number;
+  fulfilled: number;
+  closed: number;
+  cancelled: number;
+}
+
+export interface AdminBloodRequestsResponse {
+  summary: AdminBloodRequestsSummary;
+  bloodRequests: AdminBloodRequestItem[];
 }

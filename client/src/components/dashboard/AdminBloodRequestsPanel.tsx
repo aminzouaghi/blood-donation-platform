@@ -1,0 +1,413 @@
+import { useCallback, useEffect, useRef, useState, type FC } from 'react';
+import {
+  Activity,
+  Building2,
+  Droplet,
+  Inbox,
+  RefreshCw,
+  Users,
+} from 'lucide-react';
+import type {
+  AdminBloodRequestItem,
+  AdminBloodRequestsSummary,
+  RequestStatus,
+} from '../../types/bloodRequest';
+import { fetchAdminBloodRequests } from '../../lib/bloodRequestApi';
+import { getCompatibilityModeLabel } from '../../lib/bloodRequestLabels';
+import { toArabicError } from '../../lib/errors';
+import {
+  formatDateTime,
+  formatRelativeTime,
+  formatUnits,
+} from '../../lib/formatters';
+import { ALGERIA_WILAYAS } from '../../lib/wilayas';
+import { Alert, BloodTypeLabel, Button, Card } from '../ui';
+import { RequestStatusBadge, UrgencyBadge } from '../bloodRequest/BloodRequestBadges';
+
+const VISIBILITY_REFETCH_MIN_MS = 30_000;
+
+type AdminStatusFilter = 'ALL' | RequestStatus;
+
+const DEFAULT_SUMMARY: AdminBloodRequestsSummary = {
+  total: 0,
+  open: 0,
+  fulfilled: 0,
+  closed: 0,
+  cancelled: 0,
+};
+
+const FILTER_TABS: readonly { id: AdminStatusFilter; label: string }[] = [
+  { id: 'ALL', label: 'الكل' },
+  { id: 'OPEN', label: 'مفتوح' },
+  { id: 'FULFILLED', label: 'مكتمل' },
+  { id: 'CLOSED', label: 'مغلق' },
+  { id: 'CANCELLED', label: 'ملغى' },
+] as const;
+
+export const AdminBloodRequestsPanel: FC = () => {
+  const [statusFilter, setStatusFilter] = useState<AdminStatusFilter>('ALL');
+  const [requests, setRequests] = useState<AdminBloodRequestItem[]>([]);
+  const [summary, setSummary] = useState<AdminBloodRequestsSummary>(DEFAULT_SUMMARY);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const lastFetchAtRef = useRef<number>(0);
+
+  const loadRequests = useCallback(async (filter: AdminStatusFilter) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const apiStatus = filter === 'ALL' ? undefined : filter;
+      const data = await fetchAdminBloodRequests(apiStatus);
+      setRequests(data.bloodRequests);
+      setSummary(data.summary);
+      lastFetchAtRef.current = Date.now();
+    } catch (err) {
+      if ((err as { handled?: boolean })?.handled) {
+        return;
+      }
+      setError(toArabicError(err, 'تعذر تحميل سجل طلبات الدم على المنصة.'));
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRequests(statusFilter);
+  }, [statusFilter, loadRequests]);
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastFetchAtRef.current < VISIBILITY_REFETCH_MIN_MS) return;
+      loadRequests(statusFilter);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [statusFilter, loadRequests]);
+
+  const getTabCount = (tabId: AdminStatusFilter): number => {
+    switch (tabId) {
+      case 'ALL':
+        return summary.total;
+      case 'OPEN':
+        return summary.open;
+      case 'FULFILLED':
+        return summary.fulfilled;
+      case 'CLOSED':
+        return summary.closed;
+      case 'CANCELLED':
+        return summary.cancelled;
+    }
+  };
+
+  return (
+    <Card className="p-5 sm:p-7 bg-surface border-border-subtle shadow-card space-y-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-border-divider">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <Activity className="w-5 h-5 text-primary-700 shrink-0" />
+            <h2 className="text-lg sm:text-xl font-bold text-ink">
+              مراقبة طلبات الدم على المنصة
+            </h2>
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-muted text-ink-muted border border-border-subtle">
+              للقراءة فقط
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-ink-muted">
+            عرض رقابي لحالة الطلبات الجارية والمكتملة وإحصاءات الاستجابات دون كشف أي بيانات شخصية للمتبرعين.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            role="tablist"
+            aria-label="تصفية طلبات الدم"
+            className="flex flex-wrap items-center gap-1.5 bg-app p-1.5 rounded-xl border border-border-subtle"
+          >
+            {FILTER_TABS.map((tab) => {
+              const isActive = statusFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                    isActive
+                      ? 'bg-surface text-ink shadow-sm border border-border-subtle'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold ${
+                      isActive
+                        ? 'bg-primary-50 text-primary-700'
+                        : 'bg-surface-muted text-ink-subtle'
+                    }`}
+                  >
+                    {getTabCount(tab.id)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => loadRequests(statusFilter)}
+            disabled={isLoading}
+            icon={
+              <RefreshCw
+                className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`}
+              />
+            }
+            className="min-h-[42px]"
+          >
+            تحديث
+          </Button>
+        </div>
+      </div>
+
+      {error ? (
+        <Alert variant="danger" title="تعذر تحميل الطلبات">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{error}</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => loadRequests(statusFilter)}
+            >
+              إعادة المحاولة
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+
+      {isLoading ? (
+        <div
+          className="space-y-3 animate-pulse"
+          aria-busy="true"
+          aria-label="جاري تحميل طلبات الدم للمشرف العام"
+        >
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-16 rounded-xl bg-surface-muted border border-border-subtle"
+            />
+          ))}
+        </div>
+      ) : requests.length === 0 ? (
+        <div className="py-12 px-4 text-center rounded-2xl bg-app/50 border border-dashed border-border-subtle space-y-2">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-surface border border-border-subtle flex items-center justify-center text-ink-muted">
+            <Inbox className="w-6 h-6" />
+          </div>
+          <p className="text-sm font-bold text-ink">
+            لا توجد طلبات دم مطابقة للتصفية الحالية
+          </p>
+          <p className="text-xs text-ink-muted">
+            ستظهر هنا جميع طلبات الدم المسجلة من المؤسسات الصحية الموثقة فور إنشائها.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Mobile Cards */}
+          <div className="space-y-3 lg:hidden">
+            {requests.map((req) => {
+              const wilayaName =
+                ALGERIA_WILAYAS[req.organization.wilayaCode] || 'غير محددة';
+              const orgTypeLabel =
+                req.organization.type === 'CTS' ? 'مركز حقن الدم' : 'مستشفى';
+
+              return (
+                <div
+                  key={req.id}
+                  className="p-4 rounded-xl bg-surface border border-border-subtle space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-sm font-bold text-ink break-words [overflow-wrap:anywhere]">
+                        <bdi dir="auto">{req.organization.name}</bdi>
+                      </p>
+                      <p className="text-xs text-ink-muted">
+                        {orgTypeLabel} • {req.organization.wilayaCode} - {wilayaName}
+                      </p>
+                    </div>
+                    <RequestStatusBadge status={req.status} />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <BloodTypeLabel
+                      value={req.bloodType}
+                      showBadge
+                      variant="soft"
+                      size="sm"
+                    />
+                    <UrgencyBadge urgency={req.urgency} />
+                    {req.status === 'OPEN' ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-surface-muted text-ink-muted border border-border-subtle">
+                        الجولة {req.currentRound} من 4
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs bg-app/60 rounded-lg p-2.5 border border-border-subtle">
+                    <div>
+                      <span className="text-ink-muted">الوحدات: </span>
+                      <span className="font-bold text-ink">
+                        {req.unitsConfirmed} / {req.unitsNeeded}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-ink-muted">التوافق: </span>
+                      <span className="font-semibold text-ink">
+                        {getCompatibilityModeLabel(req.compatibilityMode)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 text-ink-muted">
+                      <Users className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        متبرعون: {req.counts.donorsAlerted} منبّه / {req.counts.donorsAccepted} موافق / {req.counts.donorsConfirmed} مؤكد
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 text-ink-muted">
+                      <Building2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        مؤسسات: {req.counts.orgsAlerted} منبّهة / {req.counts.orgsOffered} عرض / {req.counts.orgsReserved} محجوز / {req.counts.orgsConfirmed} مؤكد
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs text-ink-muted">
+                    <span title={formatDateTime(req.createdAt)}>
+                      أُنشئ {formatRelativeTime(req.createdAt)}
+                    </span>
+                  </div>
+
+                  {req.status === 'CANCELLED' && req.cancellationReason ? (
+                    <div className="text-xs text-danger-700 bg-danger-50 border border-danger-200 rounded-lg p-2 break-words [overflow-wrap:anywhere]">
+                      سبب الإلغاء: {req.cancellationReason}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden lg:block overflow-x-auto rounded-xl border border-border-subtle">
+            <table className="w-full text-start border-collapse">
+              <thead>
+                <tr className="bg-app/70 border-b border-border-subtle text-xs font-bold text-ink-muted">
+                  <th className="py-3 px-4 text-start">المؤسسة الطالبة</th>
+                  <th className="py-3 px-4 text-start">الفصيلة والتوافق</th>
+                  <th className="py-3 px-4 text-start">الوحدات</th>
+                  <th className="py-3 px-4 text-start">الاستعجال والحالة</th>
+                  <th className="py-3 px-4 text-start">استجابات المتبرعين</th>
+                  <th className="py-3 px-4 text-start">عروض المؤسسات</th>
+                  <th className="py-3 px-4 text-start">الإنشاء</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-divider text-sm">
+                {requests.map((req) => {
+                  const wilayaName =
+                    ALGERIA_WILAYAS[req.organization.wilayaCode] || 'غير محددة';
+                  const orgTypeLabel =
+                    req.organization.type === 'CTS' ? 'مركز حقن الدم' : 'مستشفى';
+
+                  return (
+                    <tr
+                      key={req.id}
+                      className="hover:bg-app/40 transition-colors align-top"
+                    >
+                      <td className="py-3.5 px-4 max-w-[230px]">
+                        <p className="font-bold text-ink break-words [overflow-wrap:anywhere]">
+                          <bdi dir="auto">{req.organization.name}</bdi>
+                        </p>
+                        <p className="text-xs text-ink-muted mt-0.5">
+                          {orgTypeLabel} • {req.organization.wilayaCode} - {wilayaName}
+                        </p>
+                        {req.status === 'CANCELLED' && req.cancellationReason ? (
+                          <p className="text-xs text-danger-700 mt-1 break-words [overflow-wrap:anywhere]">
+                            سبب الإلغاء: {req.cancellationReason}
+                          </p>
+                        ) : null}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="space-y-1">
+                          <BloodTypeLabel
+                            value={req.bloodType}
+                            showBadge
+                            variant="soft"
+                            size="sm"
+                          />
+                          <p className="text-xs text-ink-muted">
+                            {getCompatibilityModeLabel(req.compatibilityMode)}
+                          </p>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 font-bold text-ink">
+                          <Droplet className="w-4 h-4 text-primary-700 shrink-0" />
+                          <span>
+                            {req.unitsConfirmed} / {formatUnits(req.unitsNeeded)}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-col items-start gap-1.5">
+                          <UrgencyBadge urgency={req.urgency} />
+                          <RequestStatusBadge status={req.status} />
+                          {req.status === 'OPEN' ? (
+                            <span className="text-[11px] font-medium text-ink-muted">
+                              الجولة {req.currentRound} / 4
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-ink-muted whitespace-nowrap">
+                        <div className="space-y-0.5">
+                          <p>منبّهون: {req.counts.donorsAlerted}</p>
+                          <p className="text-ink font-semibold">
+                            موافقون: {req.counts.donorsAccepted}
+                          </p>
+                          <p className="text-success-700 font-semibold">
+                            مؤكدو التبرع: {req.counts.donorsConfirmed}
+                          </p>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-ink-muted whitespace-nowrap">
+                        <div className="space-y-0.5">
+                          <p>منبّهة: {req.counts.orgsAlerted}</p>
+                          <p>معروضة: {req.counts.orgsOffered}</p>
+                          <p className="text-warning-800 font-semibold">
+                            محجوزة: {req.counts.orgsReserved}
+                          </p>
+                          <p className="text-success-700 font-semibold">
+                            مؤكدة: {req.counts.orgsConfirmed}
+                          </p>
+                        </div>
+                      </td>
+                      <td
+                        className="py-3.5 px-4 text-xs text-ink-muted whitespace-nowrap"
+                        title={formatDateTime(req.createdAt)}
+                      >
+                        {formatRelativeTime(req.createdAt)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+};

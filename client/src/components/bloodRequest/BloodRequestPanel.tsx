@@ -1,16 +1,11 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type FC } from 'react';
 import {
+  Archive,
   BellRing,
   Plus,
   RefreshCw,
   CheckCircle2,
-  AlertOctagon,
-  AlertTriangle,
-  Clock,
-  Info,
-  CircleDot,
   XCircle,
-  Archive,
   Inbox,
   Users,
   ChevronDown,
@@ -20,19 +15,16 @@ import {
 import type {
   BloodRequestItem,
   CreateBloodRequestPayload,
-  RequestStatus,
-  UrgencyLevel,
 } from '../../types/bloodRequest';
 import {
   cancelBloodRequest,
+  closeBloodRequest,
   createBloodRequest,
   fetchBloodRequests,
   retryRequestAlerts,
 } from '../../lib/bloodRequestApi';
 import {
   getCompatibilityModeLabel,
-  getRequestStatusLabel,
-  getUrgencyLabel,
 } from '../../lib/bloodRequestLabels';
 import { toArabicError } from '../../lib/errors';
 import {
@@ -41,6 +33,7 @@ import {
   formatUnits,
 } from '../../lib/formatters';
 import { Alert, BloodTypeLabel, Button, Card, CardContent } from '../ui';
+import { RequestStatusBadge, UrgencyBadge } from './BloodRequestBadges';
 import { BloodRequestCreateDialog } from './BloodRequestCreateDialog';
 import { BloodRequestCancelDialog } from './BloodRequestCancelDialog';
 import { RequestDonorResponsesSection } from './RequestDonorResponsesSection';
@@ -60,74 +53,6 @@ export interface BloodRequestPanelProps {
 }
 
 type StatusFilter = 'ALL' | 'OPEN' | 'CANCELLED';
-
-const UrgencyBadge: FC<{ urgency: UrgencyLevel }> = ({ urgency }) => {
-  const config: Record<
-    UrgencyLevel,
-    { className: string; icon: JSX.Element }
-  > = {
-    CRITICAL: {
-      className: 'bg-danger-50 text-danger-700 border-danger-200',
-      icon: <AlertOctagon className="w-3.5 h-3.5 text-danger-700 shrink-0" />,
-    },
-    HIGH: {
-      className: 'bg-primary-50 text-primary-700 border-primary-200',
-      icon: <AlertTriangle className="w-3.5 h-3.5 text-primary-700 shrink-0" />,
-    },
-    MEDIUM: {
-      className: 'bg-warning-50 text-warning-800 border-warning-200',
-      icon: <Clock className="w-3.5 h-3.5 text-warning-800 shrink-0" />,
-    },
-    LOW: {
-      className: 'bg-info-50 text-info-700 border-info-200',
-      icon: <Info className="w-3.5 h-3.5 text-info-700 shrink-0" />,
-    },
-  };
-
-  const current = config[urgency];
-  return (
-    <span
-      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold whitespace-nowrap select-none ${current.className}`}
-    >
-      {current.icon}
-      <span>{getUrgencyLabel(urgency)}</span>
-    </span>
-  );
-};
-
-const RequestStatusBadge: FC<{ status: RequestStatus }> = ({ status }) => {
-  const config: Record<
-    RequestStatus,
-    { className: string; icon: JSX.Element }
-  > = {
-    OPEN: {
-      className: 'bg-secondary-50 text-secondary-700 border-secondary-200',
-      icon: <CircleDot className="w-3.5 h-3.5 text-secondary-700 shrink-0" />,
-    },
-    CANCELLED: {
-      className: 'bg-slate-100 text-slate-700 border-slate-200',
-      icon: <XCircle className="w-3.5 h-3.5 text-slate-700 shrink-0" />,
-    },
-    FULFILLED: {
-      className: 'bg-success-50 text-success-700 border-success-200',
-      icon: <CheckCircle2 className="w-3.5 h-3.5 text-success-700 shrink-0" />,
-    },
-    CLOSED: {
-      className: 'bg-slate-100 text-slate-700 border-slate-200',
-      icon: <Archive className="w-3.5 h-3.5 text-slate-700 shrink-0" />,
-    },
-  };
-
-  const current = config[status];
-  return (
-    <span
-      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold whitespace-nowrap select-none ${current.className}`}
-    >
-      {current.icon}
-      <span>{getRequestStatusLabel(status)}</span>
-    </span>
-  );
-};
 
 const BloodRequestsSkeleton: FC = () => (
   <div
@@ -180,6 +105,8 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
   );
   const [isCancelling, setIsCancelling] = useState<boolean>(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [closingRequestId, setClosingRequestId] = useState<string | null>(null);
+  const [closeError, setCloseError] = useState<string | null>(null);
 
   const lastFetchedAtRef = useRef<number>(0);
   const statusTimerRef = useRef<number | null>(null);
@@ -361,6 +288,31 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
     }
   };
 
+  const handleCloseFulfilled = async (requestId: string) => {
+    if (closingRequestId) return;
+    setCloseError(null);
+    setClosingRequestId(requestId);
+
+    try {
+      const res = await closeBloodRequest(requestId);
+      setRequests((prev) =>
+        sortNewestFirst(
+          prev.map((item) =>
+            item.id === res.bloodRequest.id ? res.bloodRequest : item
+          )
+        )
+      );
+      showStatusMessage(res.message || 'تم إغلاق طلب الدم المكتمل بنجاح.');
+    } catch (err: any) {
+      if (err?.handled) return;
+      setCloseError(
+        toArabicError(err, 'تعذر إغلاق طلب الدم، يرجى المحاولة مجددًا.')
+      );
+    } finally {
+      setClosingRequestId(null);
+    }
+  };
+
   const filterTabs: { key: StatusFilter; label: string }[] = [
     { key: 'ALL', label: 'الكل' },
     { key: 'OPEN', label: 'مفتوح' },
@@ -458,6 +410,13 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                 </Button>
               )}
             </div>
+          </Alert>
+        )}
+
+        {/* Close request error */}
+        {closeError && (
+          <Alert variant="danger" title="تعذر إغلاق الطلب">
+            <p className="text-xs break-words [overflow-wrap:anywhere]">{closeError}</p>
           </Alert>
         )}
 
@@ -578,6 +537,11 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                           <div className="min-w-0">
                             <div className="space-y-1">
                               <RequestStatusBadge status={req.status} />
+                              {req.status === 'OPEN' && (
+                                <span className="block text-xs text-ink-helper">
+                                  الجولة {req.currentRound} من 4
+                                </span>
+                              )}
                               {req.status === 'CANCELLED' &&
                                 req.cancellationReason && (
                                   <p
@@ -639,6 +603,22 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                                   إلغاء الطلب
                                 </Button>
                               </div>
+                            ) : req.status === 'FULFILLED' ? (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="md"
+                                isLoading={closingRequestId === req.id}
+                                disabled={
+                                  closingRequestId !== null &&
+                                  closingRequestId !== req.id
+                                }
+                                onClick={() => handleCloseFulfilled(req.id)}
+                                icon={<Archive className="w-4 h-4" />}
+                                className="w-full min-h-[44px] px-3 text-xs"
+                              >
+                                إغلاق الطلب
+                              </Button>
                             ) : (
                               <span className="text-xs text-ink-helper">—</span>
                             )}
@@ -649,15 +629,19 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                           <div className="px-4 pb-4 pt-1 space-y-4">
                             <RequestDonorResponsesSection
                               requestId={req.id}
+                              unitsNeeded={req.unitsNeeded}
+                              unitsConfirmed={req.unitsConfirmed}
                               onAlertsRetried={() =>
                                 setOrgRefreshSignal((prev) => prev + 1)
                               }
+                              onRequestUpdated={() => loadRequests('refresh')}
                             />
                             <RequestOrgResponsesSection
                               requestId={req.id}
                               unitsNeeded={req.unitsNeeded}
                               unitsConfirmed={req.unitsConfirmed}
                               refreshSignal={orgRefreshSignal}
+                              onRequestUpdated={() => loadRequests('refresh')}
                             />
                           </div>
                         )}
@@ -688,7 +672,14 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                         variant="soft"
                         size="md"
                       />
-                      <RequestStatusBadge status={req.status} />
+                      <div className="flex items-center gap-2">
+                        {req.status === 'OPEN' && (
+                          <span className="text-xs text-ink-helper font-medium">
+                            الجولة {req.currentRound} / 4
+                          </span>
+                        )}
+                        <RequestStatusBadge status={req.status} />
+                      </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 text-xs">
@@ -773,19 +764,43 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                       </div>
                     )}
 
+                    {req.status === 'FULFILLED' && (
+                      <div className="pt-2.5 border-t border-border-divider">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="md"
+                          isLoading={closingRequestId === req.id}
+                          disabled={
+                            closingRequestId !== null &&
+                            closingRequestId !== req.id
+                          }
+                          onClick={() => handleCloseFulfilled(req.id)}
+                          icon={<Archive className="w-4 h-4" />}
+                          className="w-full min-h-[44px] text-xs"
+                        >
+                          إغلاق الطلب
+                        </Button>
+                      </div>
+                    )}
+
                     {isExpanded && (
                       <div className="space-y-4">
                         <RequestDonorResponsesSection
                           requestId={req.id}
+                          unitsNeeded={req.unitsNeeded}
+                          unitsConfirmed={req.unitsConfirmed}
                           onAlertsRetried={() =>
                             setOrgRefreshSignal((prev) => prev + 1)
                           }
+                          onRequestUpdated={() => loadRequests('refresh')}
                         />
                         <RequestOrgResponsesSection
                           requestId={req.id}
                           unitsNeeded={req.unitsNeeded}
                           unitsConfirmed={req.unitsConfirmed}
                           refreshSignal={orgRefreshSignal}
+                          onRequestUpdated={() => loadRequests('refresh')}
                         />
                       </div>
                     )}

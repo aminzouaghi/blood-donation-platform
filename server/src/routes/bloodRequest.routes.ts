@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import {
   cancelBloodRequestHandler,
+  closeBloodRequestHandler,
+  confirmDonorDonationHandler,
+  confirmOrgOfferReceiptHandler,
   createBloodRequestHandler,
   discloseDonorContactHandler,
   getBloodRequestByIdHandler,
@@ -20,6 +23,7 @@ import {
 import {
   bloodRequestIdParamSchema,
   cancelBloodRequestSchema,
+  confirmDonorDonationSchema,
   createBloodRequestSchema,
   donorResponseContactParamsSchema,
   listBloodRequestsQuerySchema,
@@ -56,6 +60,12 @@ router.patch(
   cancelBloodRequestHandler
 );
 
+router.patch(
+  '/:id/close',
+  validateParams(bloodRequestIdParamSchema),
+  closeBloodRequestHandler
+);
+
 router.post(
   '/:id/alerts/dispatch',
   rateLimiter(15 * 60 * 1000, 30),
@@ -77,6 +87,14 @@ router.post(
   discloseDonorContactHandler
 );
 
+router.post(
+  '/:id/donor-responses/:responseId/confirm-donation',
+  rateLimiter(15 * 60 * 1000, 30),
+  validateParams(donorResponseContactParamsSchema),
+  validateBody(confirmDonorDonationSchema),
+  confirmDonorDonationHandler
+);
+
 router.get(
   '/:id/org-responses',
   rateLimiter(15 * 60 * 1000, 60),
@@ -89,6 +107,13 @@ router.post(
   rateLimiter(15 * 60 * 1000, 30),
   validateParams(orgResponseReserveParamsSchema),
   reserveOrgOfferHandler
+);
+
+router.post(
+  '/:id/org-responses/:responseId/confirm',
+  rateLimiter(15 * 60 * 1000, 30),
+  validateParams(orgResponseReserveParamsSchema),
+  confirmOrgOfferReceiptHandler
 );
 
 export default router;

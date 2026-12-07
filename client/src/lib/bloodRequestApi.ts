@@ -1,4 +1,5 @@
 import type {
+  AdminBloodRequestsResponse,
   BloodRequestMutationResponse,
   CancelBloodRequestPayload,
   CreateBloodRequestPayload,
@@ -37,6 +38,17 @@ export async function cancelBloodRequest(
   );
 }
 
+export async function closeBloodRequest(
+  requestId: string
+): Promise<BloodRequestMutationResponse> {
+  return apiFetch<BloodRequestMutationResponse>(
+    `/blood-requests/${requestId}/close`,
+    {
+      method: 'PATCH',
+    }
+  );
+}
+
 export async function retryRequestAlerts(
   requestId: string
 ): Promise<RetryBloodRequestAlertsResponse> {
@@ -46,4 +58,11 @@ export async function retryRequestAlerts(
       method: 'POST',
     }
   );
+}
+
+export async function fetchAdminBloodRequests(
+  status?: RequestStatus
+): Promise<AdminBloodRequestsResponse> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : '';
+  return apiFetch<AdminBloodRequestsResponse>(`/admin/blood-requests${query}`);
 }

@@ -1,4 +1,5 @@
 import type { BloodType, OrganizationType } from './auth';
+import type { RequestStatus } from './bloodRequest';
 import type { OrgResponseStatus } from './orgAlert';
 
 export interface RequestOrgResponsesSummary {
@@ -38,4 +39,12 @@ export interface RequestOrgResponsesResponse {
 export interface ReserveOrgOfferResponse {
   message: string;
   response: OrgResponseListItem;
+}
+
+export interface ConfirmOrgOfferReceiptResponse {
+  message: string;
+  response: OrgResponseListItem;
+  unitsConfirmed: number;
+  unitsNeeded: number;
+  requestStatus: RequestStatus;
 }

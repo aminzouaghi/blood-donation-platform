@@ -50,6 +50,8 @@ import {
  */
 
 export const DEFAULT_MIN_DAYS_BETWEEN_DONATIONS = 90;
+export const DEFAULT_ROUND_2_RADIUS_KM = 50.0;
+export const DEFAULT_ROUND_3_FALLBACK_RADIUS_KM = 100.0;
 export const MAX_MATCHING_RADIUS_KM = 500;
 
 const KM_PER_DEGREE_LAT = 110.574;
@@ -182,11 +184,11 @@ export function computeBoundingBox(
   };
 }
 
-function parseMinDaysBetweenDonations(raw: string | undefined): number {
-  if (!raw) return DEFAULT_MIN_DAYS_BETWEEN_DONATIONS;
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isInteger(parsed) || parsed < 0) {
-    return DEFAULT_MIN_DAYS_BETWEEN_DONATIONS;
+function parseRadiusSetting(raw: string | undefined, fallback: number): number {
+  if (!raw) return fallback;
+  const parsed = Number.parseFloat(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0 || parsed > MAX_MATCHING_RADIUS_KM) {
+    return fallback;
   }
   return parsed;
 }
@@ -218,6 +220,15 @@ function validateQueryOptions(options?: MatchingQueryOptions): void {
       );
     }
   }
+}
+
+function parseMinDaysBetweenDonations(raw: string | undefined): number {
+  if (!raw) return DEFAULT_MIN_DAYS_BETWEEN_DONATIONS;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    return DEFAULT_MIN_DAYS_BETWEEN_DONATIONS;
+  }
+  return parsed;
 }
 
 export async function getMinDaysBetweenDonations(
@@ -255,10 +266,11 @@ export async function isDonorIntervalEligible(
  * after subtracting active unexpired `RESERVED` offers) and eligible available
  * donors for an OPEN blood request.
  *
- * Step 6 supports radial Rounds 1 and 2 using the request's own parameters
- * (`bloodType`, `compatibilityMode`, `currentRound`, `currentRadiusKm`) or
- * validated overrides for simulation/escalation readiness. Rounds 3 and 4 throw
- * `MatchingNotImplementedError` explicitly until Step 8.
+ * - Rounds 1 & 2: Radial geographic search (20 km / 50 km defaults).
+ * - Round 3: Same wilaya + `wilaya_neighbors` rows when populated; otherwise
+ *   falls back cleanly to wider radial search (`round_3_radius_km` / 100 km)
+ *   for wilayas not yet populated in `wilaya_neighbors`.
+ * - Round 4 (Decision 5): Nationwide organizations ONLY (`donors: []`).
  */
 export async function findMatchesForRequest(
   requestId: string,
@@ -287,6 +299,7 @@ export async function findMatchesForRequest(
         select: {
           lat: true,
           lng: true,
+          wilayaCode: true,
           isVerified: true,
           archivedAt: true,
         },
@@ -321,33 +334,70 @@ export async function findMatchesForRequest(
     );
   }
 
-  // Round 3 (same wilaya + neighbor wilayas) is deferred to Step 8.
-  if (effectiveRound === 3) {
-    throw new MatchingNotImplementedError(
-      3,
-      'Round 3 (wilaya and neighbors matching) is not implemented in Step 6 and is deferred to Step 8.'
-    );
-  }
+  type SpatialMode = 'RADIUS' | 'WILAYAS' | 'NATIONWIDE';
+  let spatialMode: SpatialMode = 'RADIUS';
+  let resultRadiusKm: number | null = null;
+  let bbox: BoundingBox | null = null;
+  let targetWilayaCodes: number[] = [];
+  const includeDonors = effectiveRound !== 4;
 
-  // Decision 5: Round 4 skips donors completely and targets organizations nationwide (Step 8).
-  if (effectiveRound === 4) {
-    const includeDonors = false;
-    throw new MatchingNotImplementedError(
-      4,
-      `Round 4 (nationwide organization matching, includeDonors=${String(includeDonors)}) is not implemented in Step 6 and is deferred to Step 8.`
+  if (effectiveRound === 1 || effectiveRound === 2) {
+    const effectiveRadiusKm = options?.radiusKm ?? request.currentRadiusKm;
+    if (
+      typeof effectiveRadiusKm !== 'number' ||
+      !Number.isFinite(effectiveRadiusKm) ||
+      effectiveRadiusKm <= 0 ||
+      effectiveRadiusKm > MAX_MATCHING_RADIUS_KM
+    ) {
+      throw new InvalidMatchingOptionsError(
+        `Invalid effective radiusKm: ${String(effectiveRadiusKm)}. Must be > 0 and <= ${MAX_MATCHING_RADIUS_KM}.`
+      );
+    }
+    spatialMode = 'RADIUS';
+    resultRadiusKm = effectiveRadiusKm;
+    bbox = computeBoundingBox(
+      request.organization.lat,
+      request.organization.lng,
+      effectiveRadiusKm
     );
-  }
+  } else if (effectiveRound === 3) {
+    const neighborRows = await db.wilayaNeighbor.findMany({
+      where: { wilayaCode: request.organization.wilayaCode },
+      select: { neighborCode: true },
+    });
 
-  const effectiveRadiusKm = options?.radiusKm ?? request.currentRadiusKm;
-  if (
-    typeof effectiveRadiusKm !== 'number' ||
-    !Number.isFinite(effectiveRadiusKm) ||
-    effectiveRadiusKm <= 0 ||
-    effectiveRadiusKm > MAX_MATCHING_RADIUS_KM
-  ) {
-    throw new InvalidMatchingOptionsError(
-      `Invalid effective radiusKm: ${String(effectiveRadiusKm)}. Must be > 0 and <= ${MAX_MATCHING_RADIUS_KM}.`
-    );
+    if (neighborRows.length > 0 && options?.radiusKm === undefined) {
+      spatialMode = 'WILAYAS';
+      resultRadiusKm = null;
+      const codeSet = new Set<number>([
+        request.organization.wilayaCode,
+        ...neighborRows.map((n) => n.neighborCode),
+      ]);
+      targetWilayaCodes = Array.from(codeSet);
+    } else {
+      let fallbackRadius = options?.radiusKm;
+      if (fallbackRadius === undefined) {
+        const round3Setting = await db.appSetting.findUnique({
+          where: { key: 'round_3_radius_km' },
+          select: { value: true },
+        });
+        fallbackRadius = parseRadiusSetting(
+          round3Setting?.value,
+          DEFAULT_ROUND_3_FALLBACK_RADIUS_KM
+        );
+      }
+      spatialMode = 'RADIUS';
+      resultRadiusKm = fallbackRadius;
+      bbox = computeBoundingBox(
+        request.organization.lat,
+        request.organization.lng,
+        fallbackRadius
+      );
+    }
+  } else {
+    // Round 4 (Decision 5): Nationwide organizations ONLY, zero donors.
+    spatialMode = 'NATIONWIDE';
+    resultRadiusKm = null;
   }
 
   const compatibleTypes = [
@@ -357,13 +407,41 @@ export async function findMatchesForRequest(
     ),
   ];
 
-  const bbox = computeBoundingBox(
-    request.organization.lat,
-    request.organization.lng,
-    effectiveRadiusKm
-  );
+  const minDonationIntervalDays = includeDonors
+    ? await getMinDaysBetweenDonations(db)
+    : DEFAULT_MIN_DAYS_BETWEEN_DONATIONS;
 
-  const minDonationIntervalDays = await getMinDaysBetweenDonations(db);
+  const orgSpatialFilter =
+    spatialMode === 'NATIONWIDE'
+      ? Prisma.empty
+      : spatialMode === 'WILAYAS'
+      ? Prisma.sql`AND o."wilaya_code" = ANY(${targetWilayaCodes}::int[])`
+      : Prisma.sql`
+          AND o."lat" BETWEEN ${bbox!.minLat}::double precision AND ${bbox!.maxLat}::double precision
+          AND o."lng" BETWEEN ${bbox!.minLng}::double precision AND ${bbox!.maxLng}::double precision
+          AND calculate_distance_km(
+            ${request.organization.lat}::double precision,
+            ${request.organization.lng}::double precision,
+            o."lat",
+            o."lng"
+          ) <= ${resultRadiusKm!}::double precision
+        `;
+
+  const donorSpatialFilter =
+    spatialMode === 'WILAYAS'
+      ? Prisma.sql`AND d."wilaya_code" = ANY(${targetWilayaCodes}::int[])`
+      : spatialMode === 'RADIUS'
+      ? Prisma.sql`
+          AND d."lat" BETWEEN ${bbox!.minLat}::double precision AND ${bbox!.maxLat}::double precision
+          AND d."lng" BETWEEN ${bbox!.minLng}::double precision AND ${bbox!.maxLng}::double precision
+          AND calculate_distance_km(
+            ${request.organization.lat}::double precision,
+            ${request.organization.lng}::double precision,
+            d."lat",
+            d."lng"
+          ) <= ${resultRadiusKm!}::double precision
+        `
+      : Prisma.empty;
 
   const runOrgQuery = () =>
     db.$queryRaw<RawOrgStockRow[]>`
@@ -401,14 +479,7 @@ export async function findMatchesForRequest(
         AND o."archived_at" IS NULL
         AND bs."blood_type" = ANY(${compatibleTypes}::"BloodType"[])
         AND (bs."units_available" - COALESCE(reserved."reserved_units", 0)) > 0
-        AND o."lat" BETWEEN ${bbox.minLat}::double precision AND ${bbox.maxLat}::double precision
-        AND o."lng" BETWEEN ${bbox.minLng}::double precision AND ${bbox.maxLng}::double precision
-        AND calculate_distance_km(
-          ${request.organization.lat}::double precision,
-          ${request.organization.lng}::double precision,
-          o."lat",
-          o."lng"
-        ) <= ${effectiveRadiusKm}::double precision
+        ${orgSpatialFilter}
         AND NOT EXISTS (
           SELECT 1
           FROM "request_alerts" ra
@@ -449,14 +520,7 @@ export async function findMatchesForRequest(
           d."last_donation_date" IS NULL
           OR d."last_donation_date" <= (${SQL_UTC_TODAY} - ${minDonationIntervalDays}::int)
         )
-        AND d."lat" BETWEEN ${bbox.minLat}::double precision AND ${bbox.maxLat}::double precision
-        AND d."lng" BETWEEN ${bbox.minLng}::double precision AND ${bbox.maxLng}::double precision
-        AND calculate_distance_km(
-          ${request.organization.lat}::double precision,
-          ${request.organization.lng}::double precision,
-          d."lat",
-          d."lng"
-        ) <= ${effectiveRadiusKm}::double precision
+        ${donorSpatialFilter}
         AND NOT EXISTS (
           SELECT 1
           FROM "request_alerts" ra
@@ -476,10 +540,11 @@ export async function findMatchesForRequest(
         d."user_id" ASC
     `;
 
-  const [rawOrgRows, rawDonorRows] =
-    db === prisma
+  const [rawOrgRows, rawDonorRows] = includeDonors
+    ? db === prisma
       ? await Promise.all([runOrgQuery(), runDonorQuery()])
-      : [await runOrgQuery(), await runDonorQuery()];
+      : [await runOrgQuery(), await runDonorQuery()]
+    : [await runOrgQuery(), [] as RawDonorRow[]];
 
   const orgMap = new Map<string, MatchedOrganization>();
   for (const row of rawOrgRows) {
@@ -548,7 +613,7 @@ export async function findMatchesForRequest(
   return {
     requestId: request.id,
     round: effectiveRound,
-    radiusKm: effectiveRadiusKm,
+    radiusKm: resultRadiusKm,
     organizations,
     donors,
   };

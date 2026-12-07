@@ -7,8 +7,10 @@ import stockRoutes from './routes/stock.routes.js';
 import bloodRequestRoutes from './routes/bloodRequest.routes.js';
 import donorAlertRoutes from './routes/donorAlert.routes.js';
 import orgAlertRoutes from './routes/orgAlert.routes.js';
+import adminRoutes from './routes/admin.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { prisma } from './lib/prisma.js';
+import { startEscalationScheduler } from './services/escalation.service.js';
 
 dotenv.config();
 
@@ -59,11 +61,17 @@ app.use('/api/donor', donorAlertRoutes);
 // Organization Alerts & Offers API
 app.use('/api/org-alerts', orgAlertRoutes);
 
+// Super Admin Monitoring API
+app.use('/api/admin', adminRoutes);
+
 // Global Error Handler
 app.use(errorHandler);
 
 app.listen(port, () => {
   console.log(`[server]: Blood Network server running on http://localhost:${port}`);
+  if (process.env.NODE_ENV !== 'test') {
+    startEscalationScheduler();
+  }
 });
 
 export default app;

@@ -1,6 +1,10 @@
 import {
   BloodType,
   CompatibilityMode,
+  DonorResponseStatus,
+  OrganizationType,
+  OrgResponseStatus,
+  RecipientType,
   RequestStatus,
   UrgencyLevel,
 } from '@prisma/client';
@@ -517,4 +521,292 @@ export async function cancelBloodRequest(
 
     return formatBloodRequest(cancelled);
   });
+}
+
+/**
+ * Close a fulfilled blood request (`unitsConfirmed >= unitsNeeded`) from OPEN or FULFILLED -> CLOSED.
+ */
+export async function closeBloodRequest(
+  actor: OrgActorContext,
+  requestId: string
+): Promise<BloodRequestResponseDto> {
+  return prisma.$transaction(async (tx) => {
+    const lockedOrgs = await tx.$queryRaw<OrgLockRow[]>`
+      SELECT
+        "id",
+        "is_verified" AS "isVerified",
+        "suspended_at" AS "suspendedAt",
+        "archived_at" AS "archivedAt"
+      FROM "organizations"
+      WHERE "id" = ${actor.organizationId}::uuid
+      FOR UPDATE
+    `;
+
+    assertOrgCanAccessOrCancel(lockedOrgs[0]);
+
+    const lockedRequests = await tx.$queryRaw<
+      Array<BloodRequestResponseDto & { organizationId: string }>
+    >`
+      SELECT
+        "id",
+        "organization_id" AS "organizationId",
+        "blood_type" AS "bloodType",
+        "units_needed"::int AS "unitsNeeded",
+        "units_confirmed"::int AS "unitsConfirmed",
+        "urgency",
+        "compatibility_mode" AS "compatibilityMode",
+        "status",
+        "current_round"::int AS "currentRound",
+        "cancellation_reason" AS "cancellationReason",
+        "cancelled_at" AS "cancelledAt",
+        "created_at" AS "createdAt"
+      FROM "blood_requests"
+      WHERE "id" = ${requestId}::uuid
+      FOR UPDATE
+    `;
+
+    const existing = lockedRequests[0];
+    if (!existing) {
+      throw new BloodRequestServiceError(404, REQUEST_NOT_FOUND_MESSAGE);
+    }
+
+    if (existing.organizationId !== actor.organizationId) {
+      throw new BloodRequestServiceError(403, REQUEST_FORBIDDEN_OTHER_ORG_MESSAGE);
+    }
+
+    if (existing.status === RequestStatus.CLOSED) {
+      return formatBloodRequest(existing);
+    }
+
+    if (existing.status === RequestStatus.CANCELLED) {
+      throw new BloodRequestServiceError(
+        409,
+        REQUEST_NOT_OPEN_MESSAGE,
+        'REQUEST_NOT_OPEN'
+      );
+    }
+
+    if (existing.unitsConfirmed < existing.unitsNeeded) {
+      throw new BloodRequestServiceError(
+        409,
+        'لا يمكن إغلاق الطلب قبل اكتمال الوحدات المؤكدة؛ يمكنك إلغاء الطلب مع ذكر السبب.',
+        'REQUEST_NOT_FULFILLED'
+      );
+    }
+
+    const updatedRows = await tx.$queryRaw<BloodRequestResponseDto[]>`
+      UPDATE "blood_requests"
+      SET "status" = 'CLOSED'::"RequestStatus",
+          "updated_at" = ${SQL_UTC_NOW}
+      WHERE "id" = ${existing.id}::uuid
+      RETURNING
+        "id",
+        "blood_type" AS "bloodType",
+        "units_needed" AS "unitsNeeded",
+        "units_confirmed" AS "unitsConfirmed",
+        "urgency",
+        "compatibility_mode" AS "compatibilityMode",
+        "status",
+        "current_round" AS "currentRound",
+        "cancellation_reason" AS "cancellationReason",
+        "cancelled_at" AS "cancelledAt",
+        "created_at" AS "createdAt"
+    `;
+
+    await tx.$queryRaw`
+      UPDATE "org_responses"
+      SET "status" = 'CANCELLED'::"OrgResponseStatus",
+          "updated_at" = ${SQL_UTC_NOW}
+      WHERE "request_id" = ${existing.id}::uuid
+        AND "status" IN ('OFFERED'::"OrgResponseStatus", 'RESERVED'::"OrgResponseStatus")
+    `;
+
+    await tx.auditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        entityName: 'blood_request',
+        entityId: existing.id,
+        action: 'BLOOD_REQUEST_CLOSED',
+        oldValues: { status: existing.status, unitsConfirmed: existing.unitsConfirmed },
+        newValues: { status: RequestStatus.CLOSED, unitsConfirmed: existing.unitsConfirmed },
+      },
+    });
+
+    return formatBloodRequest(updatedRows[0]);
+  });
+}
+
+export interface AdminBloodRequestItemDto extends BloodRequestResponseDto {
+  organization: {
+    id: string;
+    name: string;
+    type: OrganizationType;
+    wilayaCode: number;
+  };
+  counts: {
+    donorsAlerted: number;
+    donorsAccepted: number;
+    donorsConfirmed: number;
+    orgsAlerted: number;
+    orgsOffered: number;
+    orgsReserved: number;
+    orgsConfirmed: number;
+  };
+}
+
+export interface AdminBloodRequestsSummaryDto {
+  total: number;
+  open: number;
+  fulfilled: number;
+  closed: number;
+  cancelled: number;
+}
+
+export interface AdminBloodRequestsListResult {
+  summary: AdminBloodRequestsSummaryDto;
+  bloodRequests: AdminBloodRequestItemDto[];
+}
+
+export const ADMIN_BLOOD_REQUESTS_LIMIT = 100;
+
+/**
+ * List platform blood requests for SUPER_ADMIN read-only monitoring.
+ * Strictly returns requesting organization identifiers plus aggregate alert,
+ * response, and confirmation counts with zero donor PII.
+ */
+export async function listAdminBloodRequests(
+  status?: RequestStatus
+): Promise<AdminBloodRequestsListResult> {
+  const [statusGroups, rows] = await Promise.all([
+    prisma.bloodRequest.groupBy({
+      by: ['status'],
+      _count: { _all: true },
+    }),
+    prisma.bloodRequest.findMany({
+      where: status ? { status } : undefined,
+      orderBy: { createdAt: 'desc' },
+      take: ADMIN_BLOOD_REQUESTS_LIMIT,
+      select: {
+        ...BLOOD_REQUEST_SELECT,
+        organization: {
+          select: {
+            id: true,
+            name: true,
+            type: true,
+            wilayaCode: true,
+          },
+        },
+      },
+    }),
+  ]);
+
+  const summary: AdminBloodRequestsSummaryDto = {
+    total: 0,
+    open: 0,
+    fulfilled: 0,
+    closed: 0,
+    cancelled: 0,
+  };
+
+  for (const group of statusGroups) {
+    const count = group._count._all;
+    summary.total += count;
+    if (group.status === RequestStatus.OPEN) summary.open = count;
+    else if (group.status === RequestStatus.FULFILLED) summary.fulfilled = count;
+    else if (group.status === RequestStatus.CLOSED) summary.closed = count;
+    else if (group.status === RequestStatus.CANCELLED) summary.cancelled = count;
+  }
+
+  if (rows.length === 0) {
+    return { summary, bloodRequests: [] };
+  }
+
+  const requestIds = rows.map((row) => row.id);
+
+  const [alertGroups, donorAcceptGroups, donationGroups, orgResponseGroups] =
+    await Promise.all([
+      prisma.requestAlert.groupBy({
+        by: ['requestId', 'recipientType'],
+        where: { requestId: { in: requestIds } },
+        _count: { _all: true },
+      }),
+      prisma.donorResponse.groupBy({
+        by: ['requestId'],
+        where: {
+          requestId: { in: requestIds },
+          status: DonorResponseStatus.ACCEPTED,
+        },
+        _count: { _all: true },
+      }),
+      prisma.donation.groupBy({
+        by: ['requestId'],
+        where: { requestId: { in: requestIds } },
+        _count: { _all: true },
+      }),
+      prisma.orgResponse.groupBy({
+        by: ['requestId', 'status'],
+        where: { requestId: { in: requestIds } },
+        _count: { _all: true },
+      }),
+    ]);
+
+  const countsMap = new Map<string, AdminBloodRequestItemDto['counts']>();
+  for (const requestId of requestIds) {
+    countsMap.set(requestId, {
+      donorsAlerted: 0,
+      donorsAccepted: 0,
+      donorsConfirmed: 0,
+      orgsAlerted: 0,
+      orgsOffered: 0,
+      orgsReserved: 0,
+      orgsConfirmed: 0,
+    });
+  }
+
+  for (const row of alertGroups) {
+    const entry = countsMap.get(row.requestId);
+    if (!entry) continue;
+    if (row.recipientType === RecipientType.DONOR) {
+      entry.donorsAlerted = row._count._all;
+    } else if (row.recipientType === RecipientType.ORGANIZATION) {
+      entry.orgsAlerted = row._count._all;
+    }
+  }
+
+  for (const row of donorAcceptGroups) {
+    const entry = countsMap.get(row.requestId);
+    if (entry) entry.donorsAccepted = row._count._all;
+  }
+
+  for (const row of donationGroups) {
+    if (!row.requestId) continue;
+    const entry = countsMap.get(row.requestId);
+    if (entry) entry.donorsConfirmed = row._count._all;
+  }
+
+  for (const row of orgResponseGroups) {
+    const entry = countsMap.get(row.requestId);
+    if (!entry) continue;
+    if (row.status === OrgResponseStatus.OFFERED) {
+      entry.orgsOffered = row._count._all;
+    } else if (row.status === OrgResponseStatus.RESERVED) {
+      entry.orgsReserved = row._count._all;
+    } else if (row.status === OrgResponseStatus.CONFIRMED) {
+      entry.orgsConfirmed = row._count._all;
+    }
+  }
+
+  return {
+    summary,
+    bloodRequests: rows.map((row) => ({
+      ...formatBloodRequest(row),
+      organization: {
+        id: row.organization.id,
+        name: row.organization.name,
+        type: row.organization.type,
+        wilayaCode: row.organization.wilayaCode,
+      },
+      counts: countsMap.get(row.id)!,
+    })),
+  };
 }

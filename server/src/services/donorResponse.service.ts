@@ -5,7 +5,7 @@ import {
   Role,
 } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
-import { SQL_UTC_NOW } from '../lib/sqlTime.js';
+import { SQL_UTC_NOW, SQL_UTC_TODAY } from '../lib/sqlTime.js';
 import { OrgActorContext } from './bloodRequest.service.js';
 
 /**
@@ -62,11 +62,22 @@ export interface AcceptedDonorResponseItemDto {
   distanceKm: number;
   respondedAt: Date;
   phoneDisclosed: boolean;
+  donationConfirmed: boolean;
 }
 
 export interface RequestDonorResponsesListDto {
   summary: RequestDonorResponsesSummaryDto;
   accepted: AcceptedDonorResponseItemDto[];
+}
+
+export interface ConfirmDonorDonationResultDto {
+  donationId: string;
+  requestId: string;
+  responseId: string;
+  units: number;
+  unitsConfirmed: number;
+  unitsNeeded: number;
+  requestStatus: RequestStatus;
 }
 
 export interface DiscloseDonorContactResultDto {
@@ -92,6 +103,7 @@ interface RawAcceptedDonorRow {
   distanceKm: number;
   respondedAt: Date;
   phoneDisclosed: boolean;
+  donationConfirmed: boolean;
 }
 
 interface LockedRequestRow {
@@ -204,7 +216,13 @@ export async function listRequestDonorResponses(
           )
         )::int AS "distanceKm",
         dr."responded_at" AS "respondedAt",
-        (dr."phone_disclosed_at" IS NOT NULL) AS "phoneDisclosed"
+        (dr."phone_disclosed_at" IS NOT NULL) AS "phoneDisclosed",
+        EXISTS (
+          SELECT 1
+          FROM "donations" don
+          WHERE don."request_id" = dr."request_id"
+            AND don."donor_id" = dr."donor_id"
+        ) AS "donationConfirmed"
       FROM "donor_responses" dr
       INNER JOIN "donors" d
         ON d."user_id" = dr."donor_id"
@@ -237,6 +255,7 @@ export async function listRequestDonorResponses(
       distanceKm: Number(row.distanceKm),
       respondedAt: new Date(row.respondedAt),
       phoneDisclosed: Boolean(row.phoneDisclosed),
+      donationConfirmed: Boolean(row.donationConfirmed),
     })),
   };
 }
@@ -434,6 +453,262 @@ export async function discloseDonorContact(
 
     return {
       phone: lockedDonor.phone,
+    };
+  });
+}
+
+/**
+ * Confirm an actual blood donation received from an accepting donor (Step 9).
+ *
+ * DEADLOCK-FREE LOCK ORDERING:
+ *   1. `organizations` (`FOR UPDATE`)
+ *   2. `blood_requests` (`FOR UPDATE`)
+ *   3. `donors` (`FOR UPDATE OF d`)
+ *   4. `donor_responses` (`FOR UPDATE`)
+ *
+ * Atomically records `donations`, updates `donors.last_donation_date` to UTC today
+ * (starting the 90-day medical interval), increments `blood_requests.units_confirmed`,
+ * and transitions the request to `FULFILLED` (releasing leftover org offers/reservations)
+ * once `unitsConfirmed === unitsNeeded`.
+ */
+export async function confirmDonorDonation(
+  actor: OrgActorContext,
+  requestId: string,
+  responseId: string,
+  units: number = 1
+): Promise<ConfirmDonorDonationResultDto> {
+  const orgPrecheck = await prisma.organization.findUnique({
+    where: { id: actor.organizationId },
+    select: {
+      id: true,
+      isVerified: true,
+      suspendedAt: true,
+      archivedAt: true,
+    },
+  });
+
+  assertOrgVerifiedAndActive(orgPrecheck ?? undefined);
+
+  return prisma.$transaction(async (tx) => {
+    const lockedOrgs = await tx.$queryRaw<OrgStateRow[]>`
+      SELECT
+        "id",
+        "is_verified" AS "isVerified",
+        "suspended_at" AS "suspendedAt",
+        "archived_at" AS "archivedAt"
+      FROM "organizations"
+      WHERE "id" = ${actor.organizationId}::uuid
+      FOR UPDATE
+    `;
+
+    assertOrgVerifiedAndActive(lockedOrgs[0]);
+
+    const lockedRequests = await tx.$queryRaw<
+      Array<{
+        id: string;
+        organizationId: string;
+        unitsNeeded: number;
+        unitsConfirmed: number;
+        status: RequestStatus;
+      }>
+    >`
+      SELECT
+        "id",
+        "organization_id" AS "organizationId",
+        "units_needed"::int AS "unitsNeeded",
+        "units_confirmed"::int AS "unitsConfirmed",
+        "status"
+      FROM "blood_requests"
+      WHERE "id" = ${requestId}::uuid
+      FOR UPDATE
+    `;
+
+    const lockedRequest = lockedRequests[0];
+    if (!lockedRequest || lockedRequest.organizationId !== actor.organizationId) {
+      throw new DonorResponseServiceError(404, REQUEST_NOT_FOUND_MESSAGE);
+    }
+
+    if (lockedRequest.status !== RequestStatus.OPEN) {
+      throw new DonorResponseServiceError(
+        409,
+        'لم يعد طلب الدم مفتوحًا لتأكيد تبرعات إضافية.',
+        'REQUEST_NOT_OPEN'
+      );
+    }
+
+    const remainingNeeded = lockedRequest.unitsNeeded - lockedRequest.unitsConfirmed;
+    if (units <= 0 || units > remainingNeeded) {
+      throw new DonorResponseServiceError(
+        409,
+        `الكمية المدخلة (${units}) تتجاوز الوحدات المتبقية المطلوبة (${Math.max(0, remainingNeeded)}).`,
+        'CONFIRM_EXCEEDS_REMAINING_UNITS'
+      );
+    }
+
+    const responseLookup = await tx.donorResponse.findFirst({
+      where: {
+        id: responseId,
+        requestId,
+      },
+      select: {
+        id: true,
+        donorId: true,
+      },
+    });
+
+    if (!responseLookup) {
+      throw new DonorResponseServiceError(404, RESPONSE_NOT_FOUND_MESSAGE);
+    }
+
+    const lockedDonors = await tx.$queryRaw<
+      Array<{ userId: string; role: Role }>
+    >`
+      SELECT
+        d."user_id" AS "userId",
+        u."role" AS "role"
+      FROM "donors" d
+      INNER JOIN "users" u
+        ON u."id" = d."user_id"
+      WHERE d."user_id" = ${responseLookup.donorId}::uuid
+      FOR UPDATE OF d
+    `;
+
+    if (lockedDonors.length === 0 || lockedDonors[0].role !== Role.DONOR) {
+      throw new DonorResponseServiceError(404, RESPONSE_NOT_FOUND_MESSAGE);
+    }
+
+    const lockedResponses = await tx.$queryRaw<LockedDonorResponseRow[]>`
+      SELECT
+        "id",
+        "request_id" AS "requestId",
+        "donor_id" AS "donorId",
+        "status",
+        "phone_disclosed_at" AS "phoneDisclosedAt"
+      FROM "donor_responses"
+      WHERE "id" = ${responseId}::uuid
+        AND "request_id" = ${requestId}::uuid
+      FOR UPDATE
+    `;
+
+    const lockedResponse = lockedResponses[0];
+    if (!lockedResponse) {
+      throw new DonorResponseServiceError(404, RESPONSE_NOT_FOUND_MESSAGE);
+    }
+
+    if (lockedResponse.status !== DonorResponseStatus.ACCEPTED) {
+      throw new DonorResponseServiceError(
+        409,
+        'لا يمكن تأكيد التبرع إلا لاستجابة متبرع بحالة موافقة نشطة.',
+        'RESPONSE_NOT_ACCEPTED'
+      );
+    }
+
+    const existingDonation = await tx.donation.findFirst({
+      where: {
+        requestId: lockedRequest.id,
+        donorId: lockedResponse.donorId,
+      },
+      select: { id: true },
+    });
+
+    if (existingDonation) {
+      throw new DonorResponseServiceError(
+        409,
+        'تم تأكيد تبرع هذا المتبرع لهذا الطلب مسبقًا.',
+        'DONATION_ALREADY_CONFIRMED'
+      );
+    }
+
+    const insertedDonations = await tx.$queryRaw<Array<{ id: string }>>`
+      INSERT INTO "donations" (
+        "id",
+        "donor_id",
+        "organization_id",
+        "request_id",
+        "units",
+        "donated_at",
+        "confirmed_by"
+      )
+      VALUES (
+        gen_random_uuid(),
+        ${lockedResponse.donorId}::uuid,
+        ${actor.organizationId}::uuid,
+        ${lockedRequest.id}::uuid,
+        ${units}::int,
+        ${SQL_UTC_NOW},
+        ${actor.userId}::uuid
+      )
+      RETURNING "id"
+    `;
+
+    await tx.$queryRaw`
+      UPDATE "donors"
+      SET "last_donation_date" = ${SQL_UTC_TODAY},
+          "updated_at" = ${SQL_UTC_NOW}
+      WHERE "user_id" = ${lockedResponse.donorId}::uuid
+    `;
+
+    const newConfirmed = lockedRequest.unitsConfirmed + units;
+    const nextRequestStatus =
+      newConfirmed >= lockedRequest.unitsNeeded
+        ? RequestStatus.FULFILLED
+        : RequestStatus.OPEN;
+
+    await tx.$queryRaw`
+      UPDATE "blood_requests"
+      SET "units_confirmed" = ${newConfirmed}::int,
+          "status" = ${nextRequestStatus}::"RequestStatus",
+          "updated_at" = ${SQL_UTC_NOW}
+      WHERE "id" = ${lockedRequest.id}::uuid
+    `;
+
+    if (nextRequestStatus === RequestStatus.FULFILLED) {
+      await tx.$queryRaw`
+        UPDATE "org_responses"
+        SET "status" = 'CANCELLED'::"OrgResponseStatus",
+            "updated_at" = ${SQL_UTC_NOW}
+        WHERE "request_id" = ${lockedRequest.id}::uuid
+          AND "status" IN ('OFFERED'::"OrgResponseStatus", 'RESERVED'::"OrgResponseStatus")
+      `;
+    }
+
+    await tx.auditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        entityName: 'donation',
+        entityId: insertedDonations[0].id,
+        action: 'DONOR_DONATION_CONFIRMED',
+        newValues: {
+          requestId: lockedRequest.id,
+          responseId: lockedResponse.id,
+          units,
+          unitsConfirmed: newConfirmed,
+          requestStatus: nextRequestStatus,
+        },
+      },
+    });
+
+    if (nextRequestStatus === RequestStatus.FULFILLED) {
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actor.userId,
+          entityName: 'blood_request',
+          entityId: lockedRequest.id,
+          action: 'BLOOD_REQUEST_FULFILLED',
+          oldValues: { status: RequestStatus.OPEN, unitsConfirmed: lockedRequest.unitsConfirmed },
+          newValues: { status: RequestStatus.FULFILLED, unitsConfirmed: newConfirmed },
+        },
+      });
+    }
+
+    return {
+      donationId: insertedDonations[0].id,
+      requestId: lockedRequest.id,
+      responseId: lockedResponse.id,
+      units,
+      unitsConfirmed: newConfirmed,
+      unitsNeeded: lockedRequest.unitsNeeded,
+      requestStatus: nextRequestStatus,
     };
   });
 }

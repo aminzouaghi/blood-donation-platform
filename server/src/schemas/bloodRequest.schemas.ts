@@ -66,6 +66,15 @@ export const cancelBloodRequestSchema = z.object({
     }),
 });
 
+export const confirmDonorDonationSchema = z.object({
+  units: z
+    .number({ invalid_type_error: 'عدد الوحدات يجب أن يكون رقمًا صحيحًا.' })
+    .int('عدد الوحدات يجب أن يكون عددًا صحيحًا.')
+    .min(1, 'الحد الأدنى لتأكيد التبرع هو وحدة واحدة.')
+    .max(REQUEST_UNITS_MAX, `الحد الأقصى للوحدات هو ${REQUEST_UNITS_MAX}.`)
+    .default(1),
+});
+
 export const listBloodRequestsQuerySchema = z.object({
   status: z
     .nativeEnum(RequestStatus, {
@@ -79,4 +88,5 @@ export type DonorResponseContactParamsInput = z.infer<typeof donorResponseContac
 export type OrgResponseReserveParamsInput = z.infer<typeof orgResponseReserveParamsSchema>;
 export type CreateBloodRequestInput = z.infer<typeof createBloodRequestSchema>;
 export type CancelBloodRequestInput = z.infer<typeof cancelBloodRequestSchema>;
+export type ConfirmDonorDonationInput = z.infer<typeof confirmDonorDonationSchema>;
 export type ListBloodRequestsQueryInput = z.infer<typeof listBloodRequestsQuerySchema>;
