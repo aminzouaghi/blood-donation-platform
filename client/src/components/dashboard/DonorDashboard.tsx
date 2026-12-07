@@ -29,11 +29,14 @@ import {
 
 export { DONOR_MIN_INTERVAL_DAYS, formatDays };
 
+export type DonorPage = 'overview' | 'alerts' | 'profile';
+
 interface DonorDashboardProps {
   donor: DonorProfile;
   onToggleAvailability: () => Promise<void>;
   isUpdating: boolean;
   statusMessage?: string | null;
+  activePage?: DonorPage;
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -140,6 +143,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
   onToggleAvailability,
   isUpdating,
   statusMessage,
+  activePage = 'overview',
   isLoading = false,
   error = null,
   onRetry,
@@ -292,8 +296,11 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Row 1: Equal height (items-stretch) for Blood Group & Availability Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
+      {/* Page: Overview (Blood Group, Availability Switch & Time Eligibility) */}
+      {activePage === 'overview' && (
+        <>
+          {/* Row 1: Equal height (items-stretch) for Blood Group & Availability Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
         {/* ========================================================= */}
         {/* Card A: Blood Group Card (Solid Crimson)                  */}
         {/* ========================================================= */}
@@ -440,87 +447,86 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
         </Card>
       </div>
 
-      {/* Incoming Blood Donation Alerts (Step 7A) */}
-      <DonorAlertsPanel donor={donor} />
+          {/* ========================================================= */}
+          {/* Card C: Time Eligibility Card                            */}
+          {/* ========================================================= */}
+          <Card className="p-6 sm:p-7 bg-surface border-border-subtle shadow-card flex flex-col justify-between gap-6">
+            <div>
+              <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-border-divider">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-secondary-700" />
+                  <h3 className="text-base font-bold text-ink">الأهلية الزمنية للتبرع</h3>
+                </div>
 
-      {/* Row 2: Natural content height (items-start) for Time Eligibility & Profile Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-start">
-        {/* ========================================================= */}
-        {/* Card C: Time Eligibility Card                            */}
-        {/* ========================================================= */}
-        <Card className="p-6 sm:p-7 bg-surface border-border-subtle shadow-card flex flex-col justify-between gap-6">
-          <div>
-            <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-border-divider">
-              <div className="flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-secondary-700" />
-                <h3 className="text-base font-bold text-ink">الأهلية الزمنية للتبرع</h3>
+                <Badge variant={badgeVariant} size="md">
+                  {badgeText}
+                </Badge>
               </div>
 
-              <Badge variant={badgeVariant} size="md">
-                {badgeText}
-              </Badge>
-            </div>
+              <div className="space-y-4">
+                <div>
+                  <span className="text-sm font-bold text-ink block mb-1">
+                    {eligibilityTitle}
+                  </span>
+                  <p className="text-xs text-ink-helper leading-relaxed">
+                    {eligibilityNote}
+                  </p>
+                </div>
 
-            <div className="space-y-4">
-              <div>
-                <span className="text-sm font-bold text-ink block mb-1">
-                  {eligibilityTitle}
-                </span>
-                <p className="text-xs text-ink-helper leading-relaxed">
-                  {eligibilityNote}
-                </p>
-              </div>
-
-              {/* Progress Bar (Only shown when within interval: Case C) */}
-              {showProgressBar && (
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs text-ink-muted font-medium">
-                    <span>اكتمال الفاصل الزمني ({formatDays(DONOR_MIN_INTERVAL_DAYS)})</span>
-                    <span className="font-bold text-ink">{progressPercentage}%</span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-valuenow={progressPercentage}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-label="اكتمال فترة الأمان للتبرع"
-                    className="w-full h-2.5 bg-surface-muted rounded-full overflow-hidden border border-border-subtle"
-                  >
+                {/* Progress Bar (Only shown when within interval: Case C) */}
+                {showProgressBar && (
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs text-ink-muted font-medium">
+                      <span>اكتمال الفاصل الزمني ({formatDays(DONOR_MIN_INTERVAL_DAYS)})</span>
+                      <span className="font-bold text-ink">{progressPercentage}%</span>
+                    </div>
                     <div
-                      className="h-full transition-all duration-500 rounded-full bg-amber-700"
-                      style={{ width: `${progressPercentage}%` }}
-                    />
+                      role="progressbar"
+                      aria-valuenow={progressPercentage}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label="اكتمال فترة الأمان للتبرع"
+                      className="w-full h-2.5 bg-surface-muted rounded-full overflow-hidden border border-border-subtle"
+                    >
+                      <div
+                        className="h-full transition-all duration-500 rounded-full bg-amber-700"
+                        style={{ width: `${progressPercentage}%` }}
+                      />
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Last Donation Date Record */}
-              <div className="p-3 rounded-xl bg-app border border-border-subtle flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-ink-muted">
-                  <Clock className="w-4 h-4 text-ink-helper shrink-0" />
-                  <span>تاريخ آخر تبرع مسجل:</span>
+                {/* Last Donation Date Record */}
+                <div className="p-3 rounded-xl bg-app border border-border-subtle flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-ink-muted">
+                    <Clock className="w-4 h-4 text-ink-helper shrink-0" />
+                    <span>تاريخ آخر تبرع مسجل:</span>
+                  </div>
+                  <span className="font-bold text-ink">
+                    {donor.lastDonationDate
+                      ? new Date(donor.lastDonationDate).toLocaleDateString('ar-DZ', {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric',
+                        })
+                      : 'لا يوجد تبرع سابق'}
+                  </span>
                 </div>
-                <span className="font-bold text-ink">
-                  {donor.lastDonationDate
-                    ? new Date(donor.lastDonationDate).toLocaleDateString('ar-DZ', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric',
-                      })
-                    : 'لا يوجد تبرع سابق'}
-                </span>
               </div>
             </div>
-          </div>
 
-          <div className="pt-4 border-t border-border-divider text-xs text-ink-helper leading-relaxed">
-            حسب سياسة المنصة، يُشترط انقضاء {formatDays(DONOR_MIN_INTERVAL_DAYS)} بين كل تبرعين متتاليين.
-          </div>
-        </Card>
+            <div className="pt-4 border-t border-border-divider text-xs text-ink-helper leading-relaxed">
+              حسب سياسة المنصة، يُشترط انقضاء {formatDays(DONOR_MIN_INTERVAL_DAYS)} بين كل تبرعين متتاليين.
+            </div>
+          </Card>
+        </>
+      )}
 
-        {/* ========================================================= */}
-        {/* Card D: Profile & Privacy Card                            */}
-        {/* ========================================================= */}
+      {/* Page: Incoming Blood Donation Alerts (Step 7A) */}
+      {activePage === 'alerts' && <DonorAlertsPanel donor={donor} />}
+
+      {/* Page: Profile & Privacy Card */}
+      {activePage === 'profile' && (
         <Card className="p-6 sm:p-7 bg-surface border-border-subtle shadow-card flex flex-col justify-between gap-6">
           <div>
             <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-border-divider">
@@ -587,7 +593,7 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
             رقم هاتفك وموقعك يُستعملان لتنسيق التبرع فقط.
           </div>
         </Card>
-      </div>
+      )}
     </div>
   );
 };
