@@ -251,8 +251,9 @@ export async function isDonorIntervalEligible(
 }
 
 /**
- * Find eligible matching organizations (with positive compatible blood stock)
- * and eligible available donors for an OPEN blood request.
+ * Find eligible matching organizations (with positive compatible net blood stock
+ * after subtracting active unexpired `RESERVED` offers) and eligible available
+ * donors for an OPEN blood request.
  *
  * Step 6 supports radial Rounds 1 and 2 using the request's own parameters
  * (`bloodType`, `compatibilityMode`, `currentRound`, `currentRadiusKm`) or
@@ -377,17 +378,29 @@ export async function findMatchesForRequest(
           o."lng"
         ) AS "distanceKm",
         bs."blood_type" AS "bloodType",
-        bs."units_available" AS "unitsAvailable",
+        (bs."units_available" - COALESCE(reserved."reserved_units", 0))::int AS "unitsAvailable",
         bs."updated_at" AS "updatedAt",
         (bs."updated_at" < (${SQL_UTC_NOW} - make_interval(days => ${STOCK_STALE_DAYS}::int))) AS "isStale"
       FROM "organizations" o
       INNER JOIN "blood_stock" bs
         ON bs."organization_id" = o."id"
+      LEFT JOIN (
+        SELECT
+          "organization_id",
+          "blood_type",
+          COALESCE(SUM("units_offered"), 0)::int AS "reserved_units"
+        FROM "org_responses"
+        WHERE "status" = 'RESERVED'::"OrgResponseStatus"
+          AND "expires_at" > ${SQL_UTC_NOW}
+        GROUP BY "organization_id", "blood_type"
+      ) reserved
+        ON reserved."organization_id" = bs."organization_id"
+        AND reserved."blood_type" = bs."blood_type"
       WHERE o."id" <> ${request.organizationId}::uuid
         AND o."is_verified" = TRUE
         AND o."archived_at" IS NULL
         AND bs."blood_type" = ANY(${compatibleTypes}::"BloodType"[])
-        AND bs."units_available" > 0
+        AND (bs."units_available" - COALESCE(reserved."reserved_units", 0)) > 0
         AND o."lat" BETWEEN ${bbox.minLat}::double precision AND ${bbox.maxLat}::double precision
         AND o."lng" BETWEEN ${bbox.minLng}::double precision AND ${bbox.maxLng}::double precision
         AND calculate_distance_km(
