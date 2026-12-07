@@ -9,7 +9,7 @@
 
 ## 📌 حالة المشروع (Project Status)
 
-### ما أُنجز حتى الآن (الخطوات 1 إلى 6 والخطوة 7أ)
+### ما أُنجز حتى الآن (الخطوات 1 إلى 7: 7أ و7ب)
 - **الخطوة 1:** تهيئة الـ Monorepo، ومخطط قاعدة البيانات (`Prisma` و`PostgreSQL` مع دالة المسافة `calculate_distance_km` وقيود `CHECK`)، وبذر الولايات الـ 58 والحسابات التجريبية.
 - **الخطوة 2:** نظام المصادقة (`JWT` و`bcryptjs`)، وأدوار المستخدمين، وملف المتبرع، وحساب الأهلية الزمنية وتبديل الجاهزية.
 - **الخطوة 3:** تسجيل المؤسسات الصحية (مستشفيات ومراكز `CTS`) واعتمادها أو تعليقها أو أرشفتها من المشرف العام، وإدارة الطاقم الطبي.
@@ -17,11 +17,11 @@
 - **الخطوة 5:** إنشاء طلب الدم وإلغاؤه المسبَّب مع قفل منع تكرار الطلب المفتوح لنفس الفصيلة داخل المؤسسة.
 - **الخطوة 6:** خدمة المطابقة الجغرافية الداخلية في الخادم (`matching.service.ts`) للجولتين 1 و2 دون كشف مسار HTTP مباشر.
 - **الخطوة 7أ (تنبيه المتبرعين واستجاباتهم):** الإرسال التلقائي المتكرر الآمن لتنبيهات المتبرعين داخل المنصة (بسقف 25 متبرعاً للجولة مع إعادة المحاولة عبر `POST /api/blood-requests/:id/alerts/dispatch`)، وصندوق تنبيهات المتبرع مع القبول وسحب الموافقة الدائم، وقائمة الاستجابات لدى المؤسسة الطالبة مع كشف هاتف المتبرع المدقَّق (بحد 20 طلباً كل 15 دقيقة لكل مستخدم)، وتوحيد التوقيت في استعلامات SQL الخام على `UTC`.
+- **الخطوة 7ب (تنبيه المؤسسات وعروضها وحجزها):** طرح الحجوزات النشطة في المطابقة، وإرسال تنبيهات المؤسسات المتطابقة، وصندوق تنبيهات المؤسسات الواردة لتقديم/تعديل العروض (`OFFERED`) أو الاعتذار (`REJECTED`)، وحجز العروض من المؤسسة الطالبة لمدة 60 دقيقة (`RESERVED`) دون خصم فعلي للمخزون بعد، وتحرير العروض والحجوزات وإشعار المؤسسات الموافِقة عند إلغاء الطلب.
 
 ### ما لم يُبنَ بعد والقيود الصريحة
 - **لا قنوات تنبيه خارج المنصة:** لا تُرسل رسائل نصية (SMS) ولا بريد إلكتروني ولا إشعارات دفع؛ من لم يفتح حسابه داخل المنصة لا يعلم بالطلب.
-- **الخطوة 7ب (مؤجلة):** تنبيه المؤسسات الصحية الأخرى، وعروض الدم (`OFFERED`) والحجز المؤقت (`RESERVED`) وطرح الوحدات المحجوزة، وتحرير الحجوزات وإبلاغ المؤسسات الموافِقة عند الإلغاء.
-- **الخطوة 8 (مؤجلة):** مجدول التصعيد الآلي (`node-cron`) للجولتين 3 و4 وتحرير الحجوزات المنتهية.
+- **الخطوة 8 (مؤجلة):** مجدول التصعيد الآلي (`node-cron`) للجولتين 3 و4 وتحويل الحجوزات المنتهية إلى `EXPIRED`.
 - **الخطوة 9 (مؤجلة):** تأكيد الاستلام الفعلي لوحدات الدم واقتطاع المخزون أو تسجيل التبرع وإغلاق الطلب.
 - **الخطوة 10 (مؤجلة):** لوحة المشرف العام الشاملة لطلبات الدم والمراجعة النهائية للسيناريوهات.
 
@@ -35,11 +35,11 @@
 blood-network/
 ├── client/                      # Frontend SPA (React + TypeScript + Vite + Tailwind CSS)
 │   ├── src/
-│   │   ├── components/          # المكونات: bloodRequest/, dashboard/, donorAlerts/, stock/, ui/, Navbar, ProtectedRoute
+│   │   ├── components/          # المكونات: bloodRequest/, dashboard/, donorAlerts/, orgAlerts/, stock/, ui/, Navbar, ProtectedRoute
 │   │   ├── context/             # سياق الجلسة والمصادقة (AuthContext.tsx)
 │   │   ├── lib/                 # عملاء الـ API ومنسقات العرض وترجمة الأخطاء والولايات
 │   │   ├── pages/               # الصفحات: LoginPage, DonorRegisterPage, OrgRegisterPage, DashboardPage
-│   │   ├── types/               # تعريفات الأنواع: auth, bloodRequest, donorAlert, donorResponse, stock
+│   │   ├── types/               # تعريفات الأنواع: auth, bloodRequest, donorAlert, donorResponse, orgAlert, orgResponse, stock
 │   │   ├── App.tsx              # التوجيه الرئيسي للتطبيق
 │   │   └── main.tsx             # نقطة الدخول للتطبيق
 │   ├── index.html
@@ -49,18 +49,18 @@ blood-network/
 │   └── vite.config.ts
 ├── server/                      # Backend REST API (Node.js + Express + TypeScript Strict)
 │   ├── prisma/
-│   │   ├── migrations/          # 8 هجرات معتمدة بالإصدارات حتى الخطوة 7أ
+│   │   ├── migrations/          # 9 هجرات معتمدة بالإصدارات حتى الخطوة 7ب
 │   │   ├── schema.prisma        # هيكل Prisma ORM
 │   │   ├── schema.sql           # كود PostgreSQL النقي (DDL المرجعي ودالة calculate_distance_km)
 │   │   ├── seed.ts              # بيانات البذر (الولايات الـ 58، الإعدادات، والحسابات التجريبية)
 │   │   └── seed-wilayas.ts      # سكربت بذر وتحديث جدول الولايات الـ 58 فقط
 │   ├── src/
-│   │   ├── controllers/         # auth, organization, stock, bloodRequest, donorAlert
+│   │   ├── controllers/         # auth, organization, stock, bloodRequest, donorAlert, orgAlert
 │   │   ├── lib/                 # prisma, jwt, bloodCompatibility, sqlTime (UTC)
 │   │   ├── middleware/          # auth (RBAC), validate, rateLimiter, errorHandler
-│   │   ├── routes/              # auth, organization, stock, bloodRequest, donorAlert
+│   │   ├── routes/              # auth, organization, stock, bloodRequest, donorAlert, orgAlert
 │   │   ├── schemas/             # مخططات Zod للمصادقة والمؤسسات والمخزون والطلبات والتنبيهات
-│   │   ├── services/            # matching, bloodRequest, alertDispatch, donorAlert, donorResponse
+│   │   ├── services/            # matching, bloodRequest, alertDispatch, donorAlert, donorResponse, orgAlert, orgResponse
 │   │   ├── types/               # auth.types, matching.types, express.d.ts
 │   │   └── index.ts             # نقطة تشغيل خادم Express
 │   ├── .env.example             # متغيرات البيئة النموذجية
