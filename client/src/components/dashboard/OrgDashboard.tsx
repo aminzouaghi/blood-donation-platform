@@ -16,6 +16,8 @@ import {
   Lock,
   Boxes,
   BellRing,
+  FileText,
+  ArrowLeft,
 } from 'lucide-react';
 import type { User, StaffMember } from '../../types/auth';
 import type { StockItem, StockThresholds } from '../../types/stock';
@@ -30,11 +32,19 @@ import { StockPanel, StockReadOnlyTable } from '../stock';
 import { BloodRequestPanel } from '../bloodRequest';
 import { OrgAlertsPanel } from '../orgAlerts';
 
+export type OrgPage = 'overview' | 'stock' | 'requests' | 'alerts' | 'staff';
+
 interface OrgDashboardProps {
   user: User;
+  activePage?: OrgPage;
+  onNavigatePage?: (page: OrgPage) => void;
 }
 
-export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
+export const OrgDashboard: FC<OrgDashboardProps> = ({
+  user,
+  activePage = 'overview',
+  onNavigatePage,
+}) => {
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [isLoadingStaff, setIsLoadingStaff] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -177,8 +187,8 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
         )}
       </div>
 
-      {/* 1.5. مخزون المؤسسة المعلّقة للقراءة فقط تحت الشريط الأحمر */}
-      {orgStatus === 'suspended' && (
+      {/* 1.5. مخزون المؤسسة المعلّقة للقراءة فقط (يظهر في صفحة مخزون الدم) */}
+      {activePage === 'stock' && orgStatus === 'suspended' && (
         <Card className="bg-surface border-border-subtle shadow-card rounded-2xl overflow-hidden">
           <div className="p-5 sm:p-6 border-b border-border-divider flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -203,82 +213,190 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
         </Card>
       )}
 
-      {/* 2. بطاقة معلومات المؤسسة */}
-      <Card className="p-5 sm:p-6 bg-surface border-border-subtle shadow-card rounded-2xl">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-border-divider">
-          <div className="space-y-2 min-w-0">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h2 className="text-lg sm:text-xl font-bold text-ink min-w-0 break-words [overflow-wrap:anywhere]">
-                <bdi dir="auto">{org.name}</bdi>
-              </h2>
-              <Badge
-                variant="neutral"
-                icon={
-                  org.type === 'HOSPITAL' ? (
-                    <Hospital className="w-3.5 h-3.5" />
+      {/* 2. نظرة عامة: بطاقة معلومات المؤسسة + الوصول السريع */}
+      {activePage === 'overview' && (
+        <>
+          <Card className="p-5 sm:p-6 bg-surface border-border-subtle shadow-card rounded-2xl">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-border-divider">
+              <div className="space-y-2 min-w-0">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h2 className="text-lg sm:text-xl font-bold text-ink min-w-0 break-words [overflow-wrap:anywhere]">
+                    <bdi dir="auto">{org.name}</bdi>
+                  </h2>
+                  <Badge
+                    variant="neutral"
+                    icon={
+                      org.type === 'HOSPITAL' ? (
+                        <Hospital className="w-3.5 h-3.5" />
+                      ) : (
+                        <Droplet className="w-3.5 h-3.5" />
+                      )
+                    }
+                  >
+                    {org.type === 'HOSPITAL' ? 'مستشفى' : 'مركز حقن الدم'}
+                  </Badge>
+                </div>
+                <p className="text-xs sm:text-sm text-ink-helper">
+                  معلومات المنشأة الصحية المسجلة في النظام
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-app border border-border-subtle min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-surface flex items-center justify-center text-ink-muted shrink-0 border border-border-subtle">
+                  <MapPin className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-xs text-ink-helper">الولاية</span>
+                  <span className="text-sm font-semibold text-ink min-w-0 break-words">
+                    {formatWilayaWithCode(org.wilayaCode)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-app border border-border-subtle min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-surface flex items-center justify-center text-ink-muted shrink-0 border border-border-subtle">
+                  <Phone className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <span className="block text-xs text-ink-helper">رقم الهاتف</span>
+                  {org.phone ? (
+                    <bdi dir="ltr" className="block text-sm font-semibold text-ink">
+                      {org.phone}
+                    </bdi>
                   ) : (
-                    <Droplet className="w-3.5 h-3.5" />
-                  )
-                }
-              >
-                {org.type === 'HOSPITAL' ? 'مستشفى' : 'مركز حقن الدم'}
-              </Badge>
+                    <span className="text-sm text-ink-helper">غير محدد</span>
+                  )}
+                </div>
+              </div>
             </div>
-            <p className="text-xs sm:text-sm text-ink-helper">
-              معلومات المنشأة الصحية المسجلة في النظام
+          </Card>
+
+          {(orgStatus === 'verified' || orgStatus === 'suspended') && onNavigatePage && (
+            <div className="space-y-3">
+              <h3 className="text-base font-bold text-ink">أقسام المنشأة الصحية</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('stock')}
+                  className="text-start w-full p-5 rounded-2xl bg-surface border border-border-subtle shadow-card hover:shadow-elevated hover:border-primary-200 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 group"
+                >
+                  <div className="flex items-center justify-between gap-3 mb-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-700 shrink-0">
+                      <Boxes className="w-5 h-5" />
+                    </div>
+                    <ArrowLeft className="w-4 h-4 text-ink-helper group-hover:text-primary-600 transition-colors" />
+                  </div>
+                  <h4 className="text-sm font-bold text-ink mb-1">مخزون الدم</h4>
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    {orgStatus === 'suspended'
+                      ? 'استعراض أرصدة الفصائل الثماني المسجلة للقراءة فقط.'
+                      : 'متابعة وتحديث أرصدة الفصائل الثماني داخل المنشأة.'}
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('requests')}
+                  className="text-start w-full p-5 rounded-2xl bg-surface border border-border-subtle shadow-card hover:shadow-elevated hover:border-primary-200 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 group"
+                >
+                  <div className="flex items-center justify-between gap-3 mb-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-700 shrink-0">
+                      <FileText className="w-5 h-5" />
+                    </div>
+                    <ArrowLeft className="w-4 h-4 text-ink-helper group-hover:text-primary-600 transition-colors" />
+                  </div>
+                  <h4 className="text-sm font-bold text-ink mb-1">طلبات الدم</h4>
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    تسجيل ومتابعة طلبات الاستغاثة واستجابات المتبرعين والمؤسسات.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('alerts')}
+                  className="text-start w-full p-5 rounded-2xl bg-surface border border-border-subtle shadow-card hover:shadow-elevated hover:border-primary-200 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 group"
+                >
+                  <div className="flex items-center justify-between gap-3 mb-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-secondary-50 border border-secondary-100 flex items-center justify-center text-secondary-700 shrink-0">
+                      <BellRing className="w-5 h-5" />
+                    </div>
+                    <ArrowLeft className="w-4 h-4 text-ink-helper group-hover:text-primary-600 transition-colors" />
+                  </div>
+                  <h4 className="text-sm font-bold text-ink mb-1">التنبيهات الواردة</h4>
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    مراجعة طلبات الدم الواردة من المؤسسات الأخرى وتقديم عروض الإمداد.
+                  </p>
+                </button>
+
+                {isOrgManager && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigatePage('staff')}
+                    className="text-start w-full p-5 rounded-2xl bg-surface border border-border-subtle shadow-card hover:shadow-elevated hover:border-primary-200 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 group"
+                  >
+                    <div className="flex items-center justify-between gap-3 mb-2.5">
+                      <div className="w-10 h-10 rounded-xl bg-secondary-50 border border-secondary-100 flex items-center justify-center text-secondary-700 shrink-0">
+                        <Users className="w-5 h-5" />
+                      </div>
+                      <ArrowLeft className="w-4 h-4 text-ink-helper group-hover:text-primary-600 transition-colors" />
+                    </div>
+                    <h4 className="text-sm font-bold text-ink mb-1">فريق العمل</h4>
+                    <p className="text-xs text-ink-muted leading-relaxed">
+                      إدارة وإضافة حسابات الطاقم الطبي المصرح لهم بالدخول للمنشأة.
+                    </p>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* 3. صفحات: مخزون الدم، طلبات الدم، التنبيهات */}
+      {activePage === 'stock' && orgStatus === 'verified' && !org.archivedAt && (
+        <StockPanel organizationId={org.id} userRole={user.role} />
+      )}
+
+      {activePage === 'requests' && orgStatus === 'verified' && !org.archivedAt && (
+        <BloodRequestPanel canCreate={true} />
+      )}
+
+      {activePage === 'requests' && orgStatus === 'suspended' && (
+        <BloodRequestPanel canCreate={false} isSuspended={true} />
+      )}
+
+      {activePage === 'alerts' && orgStatus === 'verified' && !org.archivedAt && (
+        <OrgAlertsPanel />
+      )}
+
+      {activePage === 'alerts' && orgStatus === 'suspended' && (
+        <OrgAlertsPanel isSuspended={true} />
+      )}
+
+      {/* تنبيه الميزة المقفلة عند فتح تبويب مقفل لمؤسسة قيد التدقيق */}
+      {orgStatus === 'pending' &&
+        (activePage === 'stock' || activePage === 'requests' || activePage === 'alerts') && (
+          <Card className="p-6 sm:p-8 bg-surface-muted/60 border border-dashed border-border-subtle rounded-2xl text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-surface border border-border-subtle flex items-center justify-center text-secondary-700 mx-auto">
+              <Lock className="w-5 h-5" />
+            </div>
+            <h3 className="text-base font-bold text-ink">
+              {activePage === 'stock'
+                ? 'إدارة مخزون الفصائل'
+                : activePage === 'requests'
+                ? 'طلبات الدم'
+                : 'التنبيهات الواردة'}
+            </h3>
+            <p className="text-xs sm:text-sm text-ink-muted max-w-md mx-auto leading-relaxed">
+              مؤسستك قيد التدقيق من إدارة المنصة. تتاح هذه الميزة فور اعتماد مؤسستك.
             </p>
-          </div>
-        </div>
+          </Card>
+        )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
-          <div className="flex items-center gap-3 p-3 rounded-xl bg-app border border-border-subtle min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-surface flex items-center justify-center text-ink-muted shrink-0 border border-border-subtle">
-              <MapPin className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <span className="block text-xs text-ink-helper">الولاية</span>
-              <span className="text-sm font-semibold text-ink min-w-0 break-words">
-                {formatWilayaWithCode(org.wilayaCode)}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 p-3 rounded-xl bg-app border border-border-subtle min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-surface flex items-center justify-center text-ink-muted shrink-0 border border-border-subtle">
-              <Phone className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <span className="block text-xs text-ink-helper">رقم الهاتف</span>
-              {org.phone ? (
-                <bdi dir="ltr" className="block text-sm font-semibold text-ink">
-                  {org.phone}
-                </bdi>
-              ) : (
-                <span className="text-sm text-ink-helper">غير محدد</span>
-              )}
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      {/* 3. إدارة المخزون وطلبات الدم والتنبيهات الواردة */}
-      {orgStatus === 'verified' && !org.archivedAt && (
-        <>
-          <StockPanel organizationId={org.id} userRole={user.role} />
-          <BloodRequestPanel canCreate={true} />
-          <OrgAlertsPanel />
-        </>
-      )}
-
-      {orgStatus === 'suspended' && (
-        <>
-          <BloodRequestPanel canCreate={false} isSuspended={true} />
-          <OrgAlertsPanel isSuspended={true} />
-        </>
-      )}
-
-      {/* بطاقات الميزات المقفلة تظهر للمؤسسة قيد التدقيق فقط */}
-      {orgStatus === 'pending' && (
+      {/* بطاقات الميزات المقفلة تظهر للمؤسسة قيد التدقيق في نظرة عامة */}
+      {activePage === 'overview' && orgStatus === 'pending' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-bold text-ink">
@@ -328,7 +446,7 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
       )}
 
       {/* 4. إدارة الطاقم (مخصصة للمدير وحده) */}
-      {isOrgManager && (
+      {activePage === 'staff' && isOrgManager && (
         <Card className="bg-surface border-border-subtle shadow-card rounded-2xl overflow-hidden">
           <div className="p-5 sm:p-6 border-b border-border-divider">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
