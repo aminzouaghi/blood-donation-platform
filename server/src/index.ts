@@ -9,6 +9,7 @@ import donorAlertRoutes from './routes/donorAlert.routes.js';
 import orgAlertRoutes from './routes/orgAlert.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { prisma } from './lib/prisma.js';
+import { startEscalationScheduler } from './services/escalation.service.js';
 
 dotenv.config();
 
@@ -64,6 +65,9 @@ app.use(errorHandler);
 
 app.listen(port, () => {
   console.log(`[server]: Blood Network server running on http://localhost:${port}`);
+  if (process.env.NODE_ENV !== 'test') {
+    startEscalationScheduler();
+  }
 });
 
 export default app;

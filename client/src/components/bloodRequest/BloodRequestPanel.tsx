@@ -578,6 +578,11 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                           <div className="min-w-0">
                             <div className="space-y-1">
                               <RequestStatusBadge status={req.status} />
+                              {req.status === 'OPEN' && (
+                                <span className="block text-xs text-ink-helper">
+                                  الجولة {req.currentRound} من 4
+                                </span>
+                              )}
                               {req.status === 'CANCELLED' &&
                                 req.cancellationReason && (
                                   <p
@@ -688,7 +693,14 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                         variant="soft"
                         size="md"
                       />
-                      <RequestStatusBadge status={req.status} />
+                      <div className="flex items-center gap-2">
+                        {req.status === 'OPEN' && (
+                          <span className="text-xs text-ink-helper font-medium">
+                            الجولة {req.currentRound} / 4
+                          </span>
+                        )}
+                        <RequestStatusBadge status={req.status} />
+                      </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 text-xs">
