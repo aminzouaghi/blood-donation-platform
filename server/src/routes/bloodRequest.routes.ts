@@ -6,6 +6,8 @@ import {
   getBloodRequestByIdHandler,
   listBloodRequestsHandler,
   listRequestDonorResponsesHandler,
+  listRequestOrgResponsesHandler,
+  reserveOrgOfferHandler,
   retryBloodRequestAlertsHandler,
 } from '../controllers/bloodRequest.controller.js';
 import { authenticateToken, requireOrgMember } from '../middleware/auth.js';
@@ -21,6 +23,7 @@ import {
   createBloodRequestSchema,
   donorResponseContactParamsSchema,
   listBloodRequestsQuerySchema,
+  orgResponseReserveParamsSchema,
 } from '../schemas/bloodRequest.schemas.js';
 
 const router = Router();
@@ -72,6 +75,20 @@ router.post(
   rateLimiter(15 * 60 * 1000, 30),
   validateParams(donorResponseContactParamsSchema),
   discloseDonorContactHandler
+);
+
+router.get(
+  '/:id/org-responses',
+  rateLimiter(15 * 60 * 1000, 60),
+  validateParams(bloodRequestIdParamSchema),
+  listRequestOrgResponsesHandler
+);
+
+router.post(
+  '/:id/org-responses/:responseId/reserve',
+  rateLimiter(15 * 60 * 1000, 30),
+  validateParams(orgResponseReserveParamsSchema),
+  reserveOrgOfferHandler
 );
 
 export default router;
