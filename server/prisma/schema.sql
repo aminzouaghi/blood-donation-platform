@@ -52,7 +52,7 @@ EXCEPTION
 END $$;
 
 DO $$ BEGIN
-    CREATE TYPE org_response_status_enum AS ENUM ('OFFERED', 'RESERVED', 'CONFIRMED', 'EXPIRED', 'REJECTED');
+    CREATE TYPE org_response_status_enum AS ENUM ('OFFERED', 'RESERVED', 'CONFIRMED', 'EXPIRED', 'REJECTED', 'CANCELLED');
 EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
@@ -177,6 +177,7 @@ CREATE TABLE IF NOT EXISTS org_responses (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     request_id UUID NOT NULL REFERENCES blood_requests(id) ON DELETE CASCADE,
     organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    blood_type blood_type_enum NOT NULL,
     units_offered INT NOT NULL,
     status org_response_status_enum NOT NULL DEFAULT 'OFFERED',
     reserved_at TIMESTAMPTZ,
@@ -243,6 +244,7 @@ CREATE INDEX IF NOT EXISTS idx_donors_matching ON donors (is_available, blood_ty
 CREATE INDEX IF NOT EXISTS idx_blood_stock_lookup ON blood_stock (blood_type, units_available);
 CREATE INDEX IF NOT EXISTS idx_blood_requests_status_urgency ON blood_requests (status, urgency);
 CREATE INDEX IF NOT EXISTS idx_request_alerts_recipient ON request_alerts (recipient_id, recipient_type);
+CREATE INDEX IF NOT EXISTS idx_org_responses_active_reserved ON org_responses (organization_id, blood_type, status, expires_at);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_entity ON audit_logs (entity_name, entity_id);
 
 -- ----------------------------------------------------
