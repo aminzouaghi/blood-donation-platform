@@ -2,32 +2,72 @@
 
 منصة تنسيق رقمية للتبرع بالدم بين المستشفيات، مراكز حقن الدم (CTS)، والمتبرعين في الجزائر.
 
+> [!IMPORTANT]
+> **إخلاء مسؤولية ونطاق الاستخدام:** المنصة **أداة تنسيق واتصال رقمية قيد التطوير التجريبي (MVP)** وليست جاهزة للإنتاج ولا معتمدة طبياً، ولا تعوض الفحوصات والإجراءات الطبية الرسمية المعتمدة في المستشفيات ومراكز حقن الدم. جميع الثوابت الحالية (مصفوفة توافق الفصائل `RBC_COMPATIBILITY_MAP`، فاصل التبرع الافتراضي `90` يوماً، سقف تنبيه المتبرعين `25` متبرعاً للجولة، وحدود المخزون والطلبات وكشف الهاتف) هي **افتراضات أولية للمنصة** قابلة للمراجعة مع جهة صحية مختصة.
+
+---
+
+## 📌 حالة المشروع (Project Status)
+
+### ما أُنجز حتى الآن (الخطوات 1 إلى 6 والخطوة 7أ)
+- **الخطوة 1:** تهيئة الـ Monorepo، ومخطط قاعدة البيانات (`Prisma` و`PostgreSQL` مع دالة المسافة `calculate_distance_km` وقيود `CHECK`)، وبذر الولايات الـ 58 والحسابات التجريبية.
+- **الخطوة 2:** نظام المصادقة (`JWT` و`bcryptjs`)، وأدوار المستخدمين، وملف المتبرع، وحساب الأهلية الزمنية وتبديل الجاهزية.
+- **الخطوة 3:** تسجيل المؤسسات الصحية (مستشفيات ومراكز `CTS`) واعتمادها أو تعليقها أو أرشفتها من المشرف العام، وإدارة الطاقم الطبي.
+- **الخطوة 4:** إدارة مخزون الدم الحي للفصائل الثماني (زيادة ونقصان ذريان، جرد تصحيحي للمدير، وسجل تدقيق، وتنبيهات النقص والقِدَم).
+- **الخطوة 5:** إنشاء طلب الدم وإلغاؤه المسبَّب مع قفل منع تكرار الطلب المفتوح لنفس الفصيلة داخل المؤسسة.
+- **الخطوة 6:** خدمة المطابقة الجغرافية الداخلية في الخادم (`matching.service.ts`) للجولتين 1 و2 دون كشف مسار HTTP مباشر.
+- **الخطوة 7أ (تنبيه المتبرعين واستجاباتهم):** الإرسال التلقائي المتكرر الآمن لتنبيهات المتبرعين داخل المنصة (بسقف 25 متبرعاً للجولة مع إعادة المحاولة عبر `POST /api/blood-requests/:id/alerts/dispatch`)، وصندوق تنبيهات المتبرع مع القبول وسحب الموافقة الدائم، وقائمة الاستجابات لدى المؤسسة الطالبة مع كشف هاتف المتبرع المدقَّق (بحد 20 طلباً كل 15 دقيقة لكل مستخدم)، وتوحيد التوقيت في استعلامات SQL الخام على `UTC`.
+
+### ما لم يُبنَ بعد والقيود الصريحة
+- **لا قنوات تنبيه خارج المنصة:** لا تُرسل رسائل نصية (SMS) ولا بريد إلكتروني ولا إشعارات دفع؛ من لم يفتح حسابه داخل المنصة لا يعلم بالطلب.
+- **الخطوة 7ب (مؤجلة):** تنبيه المؤسسات الصحية الأخرى، وعروض الدم (`OFFERED`) والحجز المؤقت (`RESERVED`) وطرح الوحدات المحجوزة، وتحرير الحجوزات وإبلاغ المؤسسات الموافِقة عند الإلغاء.
+- **الخطوة 8 (مؤجلة):** مجدول التصعيد الآلي (`node-cron`) للجولتين 3 و4 وتحرير الحجوزات المنتهية.
+- **الخطوة 9 (مؤجلة):** تأكيد الاستلام الفعلي لوحدات الدم واقتطاع المخزون أو تسجيل التبرع وإغلاق الطلب.
+- **الخطوة 10 (مؤجلة):** لوحة المشرف العام الشاملة لطلبات الدم والمراجعة النهائية للسيناريوهات.
+
+*(للتفاصيل المعمارية الكاملة والقرارات الهندسية، راجع [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) و[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)).*
+
 ---
 
 ## 📁 هيكل المشروع (Monorepo Folder Structure)
 
 ```text
 blood-network/
-├── client/                      # Frontend (React + TypeScript + Vite)
-│   ├── public/
+├── client/                      # Frontend SPA (React + TypeScript + Vite + Tailwind CSS)
 │   ├── src/
-│   │   ├── App.tsx              # المكون الرئيسي
+│   │   ├── components/          # المكونات: bloodRequest/, dashboard/, donorAlerts/, stock/, ui/, Navbar, ProtectedRoute
+│   │   ├── context/             # سياق الجلسة والمصادقة (AuthContext.tsx)
+│   │   ├── lib/                 # عملاء الـ API ومنسقات العرض وترجمة الأخطاء والولايات
+│   │   ├── pages/               # الصفحات: LoginPage, DonorRegisterPage, OrgRegisterPage, DashboardPage
+│   │   ├── types/               # تعريفات الأنواع: auth, bloodRequest, donorAlert, donorResponse, stock
+│   │   ├── App.tsx              # التوجيه الرئيسي للتطبيق
 │   │   └── main.tsx             # نقطة الدخول للتطبيق
 │   ├── index.html
 │   ├── package.json
+│   ├── tailwind.config.js
 │   ├── tsconfig.json
 │   └── vite.config.ts
-├── server/                      # Backend (Node.js + Express + TypeScript)
+├── server/                      # Backend REST API (Node.js + Express + TypeScript Strict)
 │   ├── prisma/
+│   │   ├── migrations/          # 8 هجرات معتمدة بالإصدارات حتى الخطوة 7أ
 │   │   ├── schema.prisma        # هيكل Prisma ORM
-│   │   ├── schema.sql           # كود PostgreSQL النقي (DDL المرجعي ودالة Haversine)
-│   │   ├── seed.ts              # بيانات البذر (الولايات الـ 58، الإعدادات، الحسابات التجريبية)
-│   │   └── migrations/          # سجل تهجير قاعدة البيانات المنضبط بالإصدارات
+│   │   ├── schema.sql           # كود PostgreSQL النقي (DDL المرجعي ودالة calculate_distance_km)
+│   │   ├── seed.ts              # بيانات البذر (الولايات الـ 58، الإعدادات، والحسابات التجريبية)
+│   │   └── seed-wilayas.ts      # سكربت بذر وتحديث جدول الولايات الـ 58 فقط
 │   ├── src/
-│   │   └── index.ts             # خادم Express الأولي ونقطة الفحص
+│   │   ├── controllers/         # auth, organization, stock, bloodRequest, donorAlert
+│   │   ├── lib/                 # prisma, jwt, bloodCompatibility, sqlTime (UTC)
+│   │   ├── middleware/          # auth (RBAC), validate, rateLimiter, errorHandler
+│   │   ├── routes/              # auth, organization, stock, bloodRequest, donorAlert
+│   │   ├── schemas/             # مخططات Zod للمصادقة والمؤسسات والمخزون والطلبات والتنبيهات
+│   │   ├── services/            # matching, bloodRequest, alertDispatch, donorAlert, donorResponse
+│   │   ├── types/               # auth.types, matching.types, express.d.ts
+│   │   └── index.ts             # نقطة تشغيل خادم Express
 │   ├── .env.example             # متغيرات البيئة النموذجية
 │   ├── package.json
 │   └── tsconfig.json            # إعدادات TypeScript بالنمط الصارم (Strict Mode)
+├── DESIGN_SYSTEM.md             # مرجع نظام التصميم الطبي الموحد
+├── PROJECT_CONTEXT.md           # وثيقة سياق ومعمارية المشروع والقرارات
 ├── .gitignore
 ├── package.json                 # ملف الـ Workspaces المشترك لإدارة المشروع ككل
 └── README.md
@@ -76,14 +116,21 @@ Copy-Item server/.env.example server/.env
 - **`CLIENT_URL`**: رابط تطبيق الواجهة المسموح له بطلبات CORS (الافتراضي: `http://localhost:5173`).
 - **`JWT_SECRET`**: مفتاح تشفير وتوقيع رموز JWT (يحتوي قيمة افتراضية صالحة لبيئة التطوير).
 
-### 4. تطبيق التهجير (Database Migrations)
+### 4. تطبيق التهجير وتوليد عميل Prisma (Database Migrations & Client Generation)
 لمن يسحب المشروع لأول مرة، أمر تطبيق ملفات التهجير الجاهزة على قاعدة البيانات هو `prisma migrate deploy`:
 من المجلد الرئيسي للمشروع:
 ```bash
 # تطبيق كافة التهجيرات المعتمدة
 npm run db:deploy
+
+# توليد Prisma Client للخادم عند الحاجة (أو بعد تحديث schema.prisma)
+npm run db:generate --workspace=server
 ```
-*(أو من داخل مجلد `server`: `npm run db:deploy`)*
+*(أو من داخل مجلد `server`: `npm run db:deploy` و`npm run db:generate`)*
+
+> [!WARNING]
+> **تنبيه لنظام Windows (خطأ `EPERM`):**  
+> قد يفشل الأمر `npm run db:generate --workspace=server` (أو `npm run db:generate` من داخل `server`) بخطأ `EPERM` إذا كان خادم التطوير المحلي يعمل ويقفل ملف المحرك؛ لذا **أوقف الخادم المحلي أولًا** ثم أعد تشغيل الأمر.
 
 > [!NOTE]
 > **متى يُستعمل `npm run db:migrate` (`prisma migrate dev`)؟**  
@@ -110,7 +157,7 @@ npm run db:seed:wilayas
 ```
 يقوم هذا السكربت بعملية `upsert` لجدول الولايات فقط: يضيف الولايات الناقصة، ويحدّث الاسمين العربي واللاتيني للولايات القائمة.
 
-### 6. تشغيل بيئة التطوير (Development Server)
+### 6. تشغيل بيئة التطوير والبناء (Development & Build)
 - **تشغيل الخادم والواجهة معاً بالتزامن:**
   ```bash
   npm run dev
@@ -122,6 +169,10 @@ npm run db:seed:wilayas
 
   # تشغيل واجهة المستخدم (Vite SPA) على http://localhost:5173
   npm run dev:client
+  ```
+- **بناء الخادم والواجهة للتحقق من `TypeScript` و`Vite`:**
+  ```bash
+  npm run build
   ```
 
 ---
