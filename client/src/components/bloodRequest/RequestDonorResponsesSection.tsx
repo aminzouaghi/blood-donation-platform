@@ -27,11 +27,12 @@ const VISIBILITY_REFETCH_MIN_MS = 30_000;
 
 export interface RequestDonorResponsesSectionProps {
   requestId: string;
+  onAlertsRetried?: () => void;
 }
 
 export const RequestDonorResponsesSection: FC<
   RequestDonorResponsesSectionProps
-> = ({ requestId }) => {
+> = ({ requestId, onAlertsRetried }) => {
   const [data, setData] = useState<RequestDonorResponsesResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -103,6 +104,7 @@ export const RequestDonorResponsesSection: FC<
       const res = await retryRequestAlerts(requestId);
       setRetryFeedback(formatRetryAlertsFeedback(res.alerts));
       await loadResponses('refresh');
+      onAlertsRetried?.();
     } catch (err: any) {
       if (err?.handled) return;
       setRetryFeedback({
