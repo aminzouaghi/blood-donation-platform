@@ -46,7 +46,7 @@ export const DashboardHeader: FC<DashboardHeaderProps> = ({ user }) => {
   const roleConfig = ROLE_INFO[user.role] || {
     label: user.role,
     variant: 'primary' as const,
-    subtitle: 'مرحباً بك في شبكة الدم',
+    subtitle: 'مرحباً بك في نبض',
     icon: UserIcon,
   };
 

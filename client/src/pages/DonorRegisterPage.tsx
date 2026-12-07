@@ -1,7 +1,6 @@
 import { useState, useEffect, type FC, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
-  Droplet,
   Mail,
   Lock,
   Eye,
@@ -20,6 +19,7 @@ import { BloodType, Wilaya } from '../types/auth';
 import { apiFetch } from '../lib/api';
 import { toArabicError } from '../lib/errors';
 import { Button, Input, Alert, BloodTypePicker, PasswordRequirements, WilayaSelect } from '../components/ui';
+import nabdLogo from '../assets/nabd-logo.png';
 
 export const DonorRegisterPage: FC = () => {
   const [email, setEmail] = useState('');
@@ -182,11 +182,15 @@ export const DonorRegisterPage: FC = () => {
           {/* Brand Header */}
           <div className="relative z-10 flex items-center gap-3 lg:flex-col lg:items-start lg:gap-4">
             <div className="flex items-center gap-3">
-              <div className="inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 lg:hidden rounded-xl bg-white/10 border border-white/15 shrink-0">
-                <Droplet className="w-5 h-5 text-white fill-white/80" />
+              <div className="inline-flex items-center justify-center rounded-xl bg-white px-2.5 py-1.5 border border-white/20 shrink-0">
+                <img
+                  src={nabdLogo}
+                  alt="نبض"
+                  className="h-7 sm:h-8 w-auto object-contain"
+                />
               </div>
               <span className="hidden lg:inline-block text-xs font-medium tracking-wide text-primary-200">
-                شبكة الدم / BLOOD NETWORK
+                نبض / NABD
               </span>
             </div>
 

@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, type FC } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
-  Droplet,
   LogIn,
   Heart,
   Building2,
@@ -9,7 +8,9 @@ import {
   Menu,
   X,
   User,
+  LayoutDashboard,
 } from 'lucide-react';
+import nabdLogo from '../assets/nabd-logo.png';
 import { useAuth } from '../context/AuthContext';
 import { Button, Badge } from './ui';
 
@@ -83,22 +84,51 @@ export const Navbar: FC = () => {
         {/* Brand Logo & Name */}
         <div className="flex items-center gap-3">
           <Link
-            to="/dashboard"
-            className="flex items-center gap-3 whitespace-nowrap group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-offset-2 rounded-xl px-1 py-0.5"
+            to={user ? '/dashboard' : '/'}
+            aria-label="نبض - الصفحة الرئيسية"
+            className="flex items-center whitespace-nowrap group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-offset-2 rounded-xl px-1 py-0.5"
           >
-            <div className="w-10 h-10 rounded-xl bg-primary-50 border border-primary-200/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-sm">
-              <Droplet className="w-5 h-5 text-primary-600 fill-primary-600" />
-            </div>
-            <span className="text-xl lg:text-2xl font-extrabold tracking-tight text-primary-600 whitespace-nowrap">
-              شبكة الدم
-            </span>
+            <img
+              src={nabdLogo}
+              alt="نبض - معاً لإنقاذ الحياة"
+              className="h-10 sm:h-11 lg:h-12 w-auto object-contain shrink-0 group-hover:scale-[1.02] transition-transform"
+            />
           </Link>
         </div>
+
+        {/* Landing Page Section Links (Desktop only on /) */}
+        {isCurrent('/') && !user && (
+          <nav aria-label="أقسام الصفحة الرئيسية" className="hidden lg:flex items-center gap-6 text-sm font-semibold text-ink-muted">
+            <a href="#about" className="hover:text-primary-600 transition-colors py-2">
+              عن المنصة
+            </a>
+            <a href="#how-it-works" className="hover:text-primary-600 transition-colors py-2">
+              كيف تعمل؟
+            </a>
+            <a href="#for-orgs" className="hover:text-primary-600 transition-colors py-2">
+              للمؤسسات
+            </a>
+            <a href="#faq" className="hover:text-primary-600 transition-colors py-2">
+              الأسئلة الشائعة
+            </a>
+          </nav>
+        )}
 
         {/* Desktop Navigation & Actions (Hidden below lg, visible on lg+ to prevent button squeeze) */}
         <div className="hidden lg:flex items-center gap-3">
           {user ? (
             <div className="flex items-center gap-4 whitespace-nowrap">
+              {isCurrent('/') && (
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => navigate('/dashboard')}
+                  icon={<LayoutDashboard className="w-4 h-4" />}
+                  className="min-h-11 px-4 text-sm font-semibold gap-2"
+                >
+                  لوحة التحكم
+                </Button>
+              )}
               <div className="flex items-center gap-3 pe-4 border-e border-border-subtle">
                 <div className="w-10 h-10 rounded-xl bg-app border border-border-subtle flex items-center justify-center shrink-0 text-ink-muted shadow-sm">
                   <User className="w-5 h-5 text-ink-helper" />

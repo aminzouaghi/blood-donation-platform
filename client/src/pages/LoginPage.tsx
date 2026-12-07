@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { Input, Button, Alert } from '../components/ui';
 import { toArabicError } from '../lib/errors';
+import nabdLogo from '../assets/nabd-logo.png';
 
 export const LoginPage: FC = () => {
   const [email, setEmail] = useState('');
@@ -77,11 +78,15 @@ export const LoginPage: FC = () => {
           {/* Brand Identity Header */}
           <div className="relative z-10 flex items-center gap-3 lg:flex-col lg:items-start lg:gap-3">
             <div className="flex items-center gap-3">
-              <div className="inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 lg:w-12 lg:h-12 rounded-xl lg:rounded-2xl bg-white/10 border border-white/15 shrink-0">
-                <Droplet className="w-5 h-5 sm:w-6 sm:h-6 text-white fill-white/80" />
+              <div className="inline-flex items-center justify-center rounded-xl lg:rounded-2xl bg-white px-2.5 py-1.5 border border-white/20 shrink-0">
+                <img
+                  src={nabdLogo}
+                  alt="نبض"
+                  className="h-7 sm:h-8 lg:h-9 w-auto object-contain"
+                />
               </div>
               <h1 className="hidden lg:block text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight text-balance">
-                شبكة الدم
+                نبض
               </h1>
             </div>
             <p className="text-xs sm:text-sm lg:text-base text-primary-100 font-normal leading-relaxed text-balance">
