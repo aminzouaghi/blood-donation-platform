@@ -17,6 +17,7 @@ import type {
 import {
   fetchRequestOrgResponses,
   reserveOrgOffer,
+  confirmOrgOfferReceipt,
 } from '../../lib/orgResponseApi';
 import { getDistanceKmParts } from '../../lib/donorAlertLabels';
 import { getOrgResponseStatusLabel } from '../../lib/orgAlertLabels';
@@ -38,6 +39,7 @@ export interface RequestOrgResponsesSectionProps {
   unitsNeeded: number;
   unitsConfirmed: number;
   refreshSignal?: number;
+  onRequestUpdated?: () => void;
 }
 
 const STATUS_BADGE_MAP: Record<OrgResponseListItem['status'], string> = {
@@ -54,6 +56,7 @@ export const RequestOrgResponsesSection: FC<RequestOrgResponsesSectionProps> = (
   unitsNeeded,
   unitsConfirmed,
   refreshSignal = 0,
+  onRequestUpdated,
 }) => {
   const [data, setData] = useState<RequestOrgResponsesResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -61,6 +64,7 @@ export const RequestOrgResponsesSection: FC<RequestOrgResponsesSectionProps> = (
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [reservingId, setReservingId] = useState<string | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -121,7 +125,7 @@ export const RequestOrgResponsesSection: FC<RequestOrgResponsesSectionProps> = (
   }, [loadResponses]);
 
   const handleReserve = async (responseId: string) => {
-    if (reservingId) return;
+    if (reservingId || confirmingId) return;
     setActionError(null);
     setStatusMessage(null);
     setReservingId(responseId);
@@ -139,6 +143,29 @@ export const RequestOrgResponsesSection: FC<RequestOrgResponsesSectionProps> = (
       );
     } finally {
       setReservingId(null);
+    }
+  };
+
+  const handleConfirmReceipt = async (responseId: string) => {
+    if (reservingId || confirmingId) return;
+    setActionError(null);
+    setStatusMessage(null);
+    setConfirmingId(responseId);
+
+    try {
+      const res = await confirmOrgOfferReceipt(requestId, responseId);
+      setStatusMessage(
+        res.message || 'تم تأكيد استلام الوحدات واقتطاعها من المخزون بنجاح.'
+      );
+      await loadResponses('refresh');
+      onRequestUpdated?.();
+    } catch (err: any) {
+      if (err?.handled) return;
+      setActionError(
+        toArabicError(err, 'تعذر تأكيد استلام الوحدات، يرجى المحاولة مجددًا.')
+      );
+    } finally {
+      setConfirmingId(null);
     }
   };
 
@@ -368,7 +395,11 @@ export const RequestOrgResponsesSection: FC<RequestOrgResponsesSectionProps> = (
                           variant="secondary"
                           size="md"
                           isLoading={isReservingThis}
-                          disabled={!canReserve || (reservingId !== null && !isReservingThis)}
+                          disabled={
+                            !canReserve ||
+                            confirmingId !== null ||
+                            (reservingId !== null && !isReservingThis)
+                          }
                           onClick={() => handleReserve(item.responseId)}
                           icon={<Timer className="w-3.5 h-3.5" />}
                           className="w-full sm:w-auto min-h-[44px] text-xs"
@@ -376,6 +407,26 @@ export const RequestOrgResponsesSection: FC<RequestOrgResponsesSectionProps> = (
                           {canReserve
                             ? 'حجز لمدة 60 دقيقة'
                             : 'يتجاوز المتبقي المطلوب'}
+                        </Button>
+                      </div>
+                    )}
+
+                    {item.status === 'RESERVED' && !item.isExpired && (
+                      <div className="shrink-0">
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="md"
+                          isLoading={confirmingId === item.responseId}
+                          disabled={
+                            reservingId !== null ||
+                            (confirmingId !== null && confirmingId !== item.responseId)
+                          }
+                          onClick={() => handleConfirmReceipt(item.responseId)}
+                          icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                          className="w-full sm:w-auto min-h-[44px] text-xs"
+                        >
+                          تأكيد الاستلام الفعلي
                         </Button>
                       </div>
                     )}

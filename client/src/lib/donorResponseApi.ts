@@ -1,4 +1,5 @@
 import type {
+  ConfirmDonorDonationResponse,
   DiscloseDonorContactResponse,
   RequestDonorResponsesResponse,
 } from '../types/donorResponse';
@@ -20,6 +21,20 @@ export async function discloseDonorContact(
     `/blood-requests/${requestId}/donor-responses/${responseId}/contact`,
     {
       method: 'POST',
+    }
+  );
+}
+
+export async function confirmDonorDonation(
+  requestId: string,
+  responseId: string,
+  units: number = 1
+): Promise<ConfirmDonorDonationResponse> {
+  return apiFetch<ConfirmDonorDonationResponse>(
+    `/blood-requests/${requestId}/donor-responses/${responseId}/confirm-donation`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ units }),
     }
   );
 }

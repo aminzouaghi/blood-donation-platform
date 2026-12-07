@@ -1,4 +1,5 @@
 import type {
+  ConfirmOrgOfferReceiptResponse,
   RequestOrgResponsesResponse,
   ReserveOrgOfferResponse,
 } from '../types/orgResponse';
@@ -18,6 +19,18 @@ export async function reserveOrgOffer(
 ): Promise<ReserveOrgOfferResponse> {
   return apiFetch<ReserveOrgOfferResponse>(
     `/blood-requests/${requestId}/org-responses/${responseId}/reserve`,
+    {
+      method: 'POST',
+    }
+  );
+}
+
+export async function confirmOrgOfferReceipt(
+  requestId: string,
+  responseId: string
+): Promise<ConfirmOrgOfferReceiptResponse> {
+  return apiFetch<ConfirmOrgOfferReceiptResponse>(
+    `/blood-requests/${requestId}/org-responses/${responseId}/confirm`,
     {
       method: 'POST',
     }

@@ -25,6 +25,7 @@ import type {
 } from '../../types/bloodRequest';
 import {
   cancelBloodRequest,
+  closeBloodRequest,
   createBloodRequest,
   fetchBloodRequests,
   retryRequestAlerts,
@@ -180,6 +181,8 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
   );
   const [isCancelling, setIsCancelling] = useState<boolean>(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [closingRequestId, setClosingRequestId] = useState<string | null>(null);
+  const [closeError, setCloseError] = useState<string | null>(null);
 
   const lastFetchedAtRef = useRef<number>(0);
   const statusTimerRef = useRef<number | null>(null);
@@ -361,6 +364,31 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
     }
   };
 
+  const handleCloseFulfilled = async (requestId: string) => {
+    if (closingRequestId) return;
+    setCloseError(null);
+    setClosingRequestId(requestId);
+
+    try {
+      const res = await closeBloodRequest(requestId);
+      setRequests((prev) =>
+        sortNewestFirst(
+          prev.map((item) =>
+            item.id === res.bloodRequest.id ? res.bloodRequest : item
+          )
+        )
+      );
+      showStatusMessage(res.message || 'تم إغلاق طلب الدم المكتمل بنجاح.');
+    } catch (err: any) {
+      if (err?.handled) return;
+      setCloseError(
+        toArabicError(err, 'تعذر إغلاق طلب الدم، يرجى المحاولة مجددًا.')
+      );
+    } finally {
+      setClosingRequestId(null);
+    }
+  };
+
   const filterTabs: { key: StatusFilter; label: string }[] = [
     { key: 'ALL', label: 'الكل' },
     { key: 'OPEN', label: 'مفتوح' },
@@ -458,6 +486,13 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                 </Button>
               )}
             </div>
+          </Alert>
+        )}
+
+        {/* Close request error */}
+        {closeError && (
+          <Alert variant="danger" title="تعذر إغلاق الطلب">
+            <p className="text-xs break-words [overflow-wrap:anywhere]">{closeError}</p>
           </Alert>
         )}
 
@@ -644,6 +679,22 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                                   إلغاء الطلب
                                 </Button>
                               </div>
+                            ) : req.status === 'FULFILLED' ? (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="md"
+                                isLoading={closingRequestId === req.id}
+                                disabled={
+                                  closingRequestId !== null &&
+                                  closingRequestId !== req.id
+                                }
+                                onClick={() => handleCloseFulfilled(req.id)}
+                                icon={<Archive className="w-4 h-4" />}
+                                className="w-full min-h-[44px] px-3 text-xs"
+                              >
+                                إغلاق الطلب
+                              </Button>
                             ) : (
                               <span className="text-xs text-ink-helper">—</span>
                             )}
@@ -654,15 +705,19 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                           <div className="px-4 pb-4 pt-1 space-y-4">
                             <RequestDonorResponsesSection
                               requestId={req.id}
+                              unitsNeeded={req.unitsNeeded}
+                              unitsConfirmed={req.unitsConfirmed}
                               onAlertsRetried={() =>
                                 setOrgRefreshSignal((prev) => prev + 1)
                               }
+                              onRequestUpdated={() => loadRequests('refresh')}
                             />
                             <RequestOrgResponsesSection
                               requestId={req.id}
                               unitsNeeded={req.unitsNeeded}
                               unitsConfirmed={req.unitsConfirmed}
                               refreshSignal={orgRefreshSignal}
+                              onRequestUpdated={() => loadRequests('refresh')}
                             />
                           </div>
                         )}
@@ -785,19 +840,43 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                       </div>
                     )}
 
+                    {req.status === 'FULFILLED' && (
+                      <div className="pt-2.5 border-t border-border-divider">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="md"
+                          isLoading={closingRequestId === req.id}
+                          disabled={
+                            closingRequestId !== null &&
+                            closingRequestId !== req.id
+                          }
+                          onClick={() => handleCloseFulfilled(req.id)}
+                          icon={<Archive className="w-4 h-4" />}
+                          className="w-full min-h-[44px] text-xs"
+                        >
+                          إغلاق الطلب
+                        </Button>
+                      </div>
+                    )}
+
                     {isExpanded && (
                       <div className="space-y-4">
                         <RequestDonorResponsesSection
                           requestId={req.id}
+                          unitsNeeded={req.unitsNeeded}
+                          unitsConfirmed={req.unitsConfirmed}
                           onAlertsRetried={() =>
                             setOrgRefreshSignal((prev) => prev + 1)
                           }
+                          onRequestUpdated={() => loadRequests('refresh')}
                         />
                         <RequestOrgResponsesSection
                           requestId={req.id}
                           unitsNeeded={req.unitsNeeded}
                           unitsConfirmed={req.unitsConfirmed}
                           refreshSignal={orgRefreshSignal}
+                          onRequestUpdated={() => loadRequests('refresh')}
                         />
                       </div>
                     )}

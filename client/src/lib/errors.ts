@@ -35,6 +35,13 @@ const SERVER_CODE_MAP: Record<string, string> = {
   SUPPLIER_ORG_INELIGIBLE: 'المؤسسة العارضة غير مؤهلة حاليًا لحجز وحداتها.',
   RESERVATION_EXCEEDS_REQUEST_NEED:
     'لا يمكن إتمام الحجز لأن الكمية تتجاوز المتبقي القابل للحجز من الطلب.',
+  ORG_RESPONSE_NOT_RESERVED: 'لا يمكن تأكيد الاستلام إلا لعرض محجوز حاليًا.',
+  ORG_RESERVATION_EXPIRED: 'انتهت صلاحية هذا الحجز المؤقت ولم يعد بالإمكان تأكيده.',
+  CONFIRM_EXCEEDS_REMAINING_UNITS:
+    'الكمية المؤكدة تتجاوز الوحدات المتبقية المطلوبة لهذا الطلب.',
+  DONATION_ALREADY_CONFIRMED: 'تم تأكيد تبرع هذا المتبرع لهذا الطلب مسبقًا.',
+  REQUEST_NOT_FULFILLED:
+    'لا يمكن إغلاق الطلب قبل اكتمال الوحدات المؤكدة؛ يمكنك إلغاء الطلب مع ذكر السبب.',
 };
 
 const SERVER_ERROR_MAP: Record<string, string> = {

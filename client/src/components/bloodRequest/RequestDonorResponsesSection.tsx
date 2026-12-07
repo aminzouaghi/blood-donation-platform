@@ -12,7 +12,10 @@ import type {
   RequestDonorResponsesResponse,
 } from '../../types/donorResponse';
 import { retryRequestAlerts } from '../../lib/bloodRequestApi';
-import { fetchRequestDonorResponses } from '../../lib/donorResponseApi';
+import {
+  confirmDonorDonation,
+  fetchRequestDonorResponses,
+} from '../../lib/donorResponseApi';
 import { getDistanceKmParts } from '../../lib/donorAlertLabels';
 import { toArabicError } from '../../lib/errors';
 import { formatDateTime, formatRelativeTime } from '../../lib/formatters';
@@ -27,18 +30,30 @@ const VISIBILITY_REFETCH_MIN_MS = 30_000;
 
 export interface RequestDonorResponsesSectionProps {
   requestId: string;
+  unitsNeeded?: number;
+  unitsConfirmed?: number;
   onAlertsRetried?: () => void;
+  onRequestUpdated?: () => void;
 }
 
 export const RequestDonorResponsesSection: FC<
   RequestDonorResponsesSectionProps
-> = ({ requestId, onAlertsRetried }) => {
+> = ({
+  requestId,
+  unitsNeeded,
+  unitsConfirmed,
+  onAlertsRetried,
+  onRequestUpdated,
+}) => {
   const [data, setData] = useState<RequestDonorResponsesResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [isRetryingDispatch, setIsRetryingDispatch] = useState<boolean>(false);
+  const [confirmingDonationId, setConfirmingDonationId] = useState<string | null>(null);
+  const [donationStatusMessage, setDonationStatusMessage] = useState<string | null>(null);
+  const [donationError, setDonationError] = useState<string | null>(null);
   const [retryFeedback, setRetryFeedback] =
     useState<RetryAlertFeedback | null>(null);
 
@@ -119,6 +134,32 @@ export const RequestDonorResponsesSection: FC<
     }
   };
 
+  const handleConfirmDonation = async (responseId: string) => {
+    if (confirmingDonationId) return;
+    setDonationError(null);
+    setDonationStatusMessage(null);
+    setConfirmingDonationId(responseId);
+
+    try {
+      const res = await confirmDonorDonation(requestId, responseId, 1);
+      setDonationStatusMessage(res.message || 'تم تسجيل تبرع المتبرع بنجاح.');
+      await loadResponses('refresh');
+      onRequestUpdated?.();
+    } catch (err: any) {
+      if (err?.handled) return;
+      setDonationError(
+        toArabicError(err, 'تعذر تأكيد التبرع، يرجى المحاولة مجددًا.')
+      );
+    } finally {
+      setConfirmingDonationId(null);
+    }
+  };
+
+  const canConfirmMoreUnits =
+    unitsNeeded === undefined ||
+    unitsConfirmed === undefined ||
+    unitsConfirmed < unitsNeeded;
+
   return (
     <div className="p-4 rounded-2xl bg-app border border-border-subtle space-y-4">
       {/* Header & Actions */}
@@ -174,6 +215,19 @@ export const RequestDonorResponsesSection: FC<
             <Alert variant="warning">{retryFeedback.message}</Alert>
           )}
         </div>
+      )}
+
+      {/* Donation Confirmation Feedback */}
+      {donationStatusMessage && (
+        <div role="status" aria-live="polite" className="p-3 rounded-xl bg-success-50 border border-success-200 text-success-700 text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-success-700 shrink-0" />
+          <span>{donationStatusMessage}</span>
+        </div>
+      )}
+      {donationError && (
+        <Alert variant="danger" title="تعذر تأكيد التبرع">
+          <p className="text-xs break-words [overflow-wrap:anywhere]">{donationError}</p>
+        </Alert>
       )}
 
       {/* Body States */}
@@ -295,18 +349,45 @@ export const RequestDonorResponsesSection: FC<
                           <span>اطّلعت مؤسستك على الرقم</span>
                         </span>
                       )}
+
+                      {item.donationConfirmed && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-50 border border-success-200 text-success-700 text-xs font-semibold whitespace-nowrap">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-success-700 shrink-0" />
+                          <span>تم تأكيد التبرع</span>
+                        </span>
+                      )}
                     </div>
 
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="md"
-                      onClick={() => setContactTarget(item)}
-                      icon={<Phone className="w-3.5 h-3.5" />}
-                      className="w-full sm:w-auto min-h-[44px] text-xs shrink-0"
-                    >
-                      عرض رقم الهاتف
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="md"
+                        onClick={() => setContactTarget(item)}
+                        icon={<Phone className="w-3.5 h-3.5" />}
+                        className="w-full sm:w-auto min-h-[44px] text-xs shrink-0"
+                      >
+                        عرض رقم الهاتف
+                      </Button>
+
+                      {!item.donationConfirmed && canConfirmMoreUnits && (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="md"
+                          isLoading={confirmingDonationId === item.responseId}
+                          disabled={
+                            confirmingDonationId !== null &&
+                            confirmingDonationId !== item.responseId
+                          }
+                          onClick={() => handleConfirmDonation(item.responseId)}
+                          icon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                          className="w-full sm:w-auto min-h-[44px] text-xs shrink-0"
+                        >
+                          تأكيد التبرع (+1)
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 );
               })}

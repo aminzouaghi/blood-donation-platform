@@ -37,6 +37,17 @@ export async function cancelBloodRequest(
   );
 }
 
+export async function closeBloodRequest(
+  requestId: string
+): Promise<BloodRequestMutationResponse> {
+  return apiFetch<BloodRequestMutationResponse>(
+    `/blood-requests/${requestId}/close`,
+    {
+      method: 'PATCH',
+    }
+  );
+}
+
 export async function retryRequestAlerts(
   requestId: string
 ): Promise<RetryBloodRequestAlertsResponse> {
