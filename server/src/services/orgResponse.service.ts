@@ -81,6 +81,13 @@ export interface ReserveOrgOfferResultDto {
   response: OrgResponseListItemDto;
 }
 
+export interface ConfirmOrgOfferResultDto {
+  response: OrgResponseListItemDto;
+  unitsConfirmed: number;
+  unitsNeeded: number;
+  requestStatus: RequestStatus;
+}
+
 interface OrgLifecycleRow {
   id: string;
   isVerified: boolean;
@@ -660,6 +667,368 @@ export async function reserveOrgOffer(
         confirmedAt: row.confirmedAt ? new Date(row.confirmedAt) : null,
         updatedAt: new Date(row.updatedAt),
       },
+    };
+  });
+}
+
+/**
+ * Confirm actual physical receipt of a RESERVED organization batch (Step 9).
+ *
+ * DEADLOCK-FREE LOCK ORDERING:
+ *   1. `organizations` (`ORDER BY id ASC FOR UPDATE`)
+ *   2. `blood_requests` (`FOR UPDATE`)
+ *   3. `org_responses` (`FOR UPDATE`)
+ *   4. `blood_stock` (`FOR UPDATE` + atomic decrement `units_available >= units_offered`)
+ *
+ * Transitions `org_responses.status` to `CONFIRMED`, sets `confirmed_at`, atomically
+ * decrements the supplying org's `blood_stock`, increments `blood_requests.units_confirmed`,
+ * and marks the request `FULFILLED` (releasing leftover offers/reservations) when fulfilled.
+ */
+export async function confirmOrgOfferReceipt(
+  actor: OrgActorContext,
+  requestId: string,
+  responseId: string
+): Promise<ConfirmOrgOfferResultDto> {
+  const actorOrg = await prisma.organization.findUnique({
+    where: { id: actor.organizationId },
+    select: {
+      id: true,
+      isVerified: true,
+      suspendedAt: true,
+      archivedAt: true,
+    },
+  });
+
+  assertOrgVerifiedAndActive(actorOrg ?? undefined);
+
+  const requestLookup = await prisma.bloodRequest.findUnique({
+    where: { id: requestId },
+    select: {
+      id: true,
+      organizationId: true,
+    },
+  });
+
+  if (!requestLookup) {
+    throw new OrgResponseServiceError(404, REQUEST_NOT_FOUND_MESSAGE);
+  }
+
+  if (requestLookup.organizationId !== actor.organizationId) {
+    throw new OrgResponseServiceError(403, REQUEST_FORBIDDEN_OTHER_ORG_MESSAGE);
+  }
+
+  const responseLookup = await prisma.orgResponse.findFirst({
+    where: {
+      id: responseId,
+      requestId,
+    },
+    select: {
+      id: true,
+      organizationId: true,
+    },
+  });
+
+  if (!responseLookup) {
+    throw new OrgResponseServiceError(404, RESPONSE_NOT_FOUND_MESSAGE);
+  }
+
+  const orgIdsToLock = [actor.organizationId, responseLookup.organizationId].sort();
+
+  return prisma.$transaction(async (tx) => {
+    const lockedOrgs = await tx.$queryRaw<OrgLifecycleRow[]>`
+      SELECT
+        "id",
+        "is_verified" AS "isVerified",
+        "suspended_at" AS "suspendedAt",
+        "archived_at" AS "archivedAt"
+      FROM "organizations"
+      WHERE "id" = ANY(${orgIdsToLock}::uuid[])
+      ORDER BY "id" ASC
+      FOR UPDATE
+    `;
+
+    const lockedRequestingOrg = lockedOrgs.find((o) => o.id === actor.organizationId);
+    const lockedSupplierOrg = lockedOrgs.find(
+      (o) => o.id === responseLookup.organizationId
+    );
+
+    assertOrgVerifiedAndActive(lockedRequestingOrg);
+
+    const lockedRequests = await tx.$queryRaw<LockedRequestRow[]>`
+      SELECT
+        "id",
+        "organization_id" AS "organizationId",
+        "blood_type" AS "bloodType",
+        "units_needed" AS "unitsNeeded",
+        "units_confirmed" AS "unitsConfirmed",
+        "compatibility_mode" AS "compatibilityMode",
+        "status"
+      FROM "blood_requests"
+      WHERE "id" = ${requestId}::uuid
+        AND "organization_id" = ${actor.organizationId}::uuid
+      FOR UPDATE
+    `;
+
+    const lockedRequest = lockedRequests[0];
+    if (!lockedRequest) {
+      throw new OrgResponseServiceError(404, REQUEST_NOT_FOUND_MESSAGE);
+    }
+
+    if (lockedRequest.status !== RequestStatus.OPEN) {
+      throw new OrgResponseServiceError(
+        409,
+        'لم يعد طلب الدم مفتوحًا لتأكيد استلام الوحدات.',
+        'REQUEST_NOT_OPEN'
+      );
+    }
+
+    if (
+      !lockedSupplierOrg ||
+      !lockedSupplierOrg.isVerified ||
+      lockedSupplierOrg.archivedAt !== null
+    ) {
+      throw new OrgResponseServiceError(
+        409,
+        'المؤسسة العارضة غير مؤهلة حاليًا لإتمام التأكيد.',
+        'SUPPLIER_ORG_INELIGIBLE'
+      );
+    }
+
+    const lockedResponses = await tx.$queryRaw<LockedOrgResponseRow[]>`
+      SELECT
+        "id",
+        "request_id" AS "requestId",
+        "organization_id" AS "organizationId",
+        "blood_type" AS "bloodType",
+        "units_offered"::int AS "unitsOffered",
+        "status",
+        "reserved_at" AS "reservedAt",
+        "expires_at" AS "expiresAt"
+      FROM "org_responses"
+      WHERE "id" = ${responseId}::uuid
+        AND "request_id" = ${requestId}::uuid
+      FOR UPDATE
+    `;
+
+    const lockedResponse = lockedResponses[0];
+    if (!lockedResponse) {
+      throw new OrgResponseServiceError(404, RESPONSE_NOT_FOUND_MESSAGE);
+    }
+
+    if (lockedResponse.status === OrgResponseStatus.CONFIRMED) {
+      throw new OrgResponseServiceError(
+        409,
+        'تم تأكيد استلام هذا العرض مسبقًا.',
+        'ORG_RESPONSE_ALREADY_CONFIRMED'
+      );
+    }
+
+    if (lockedResponse.status !== OrgResponseStatus.RESERVED) {
+      throw new OrgResponseServiceError(
+        409,
+        'لا يمكن تأكيد الاستلام إلا لعرض محجوز حاليًا.',
+        'ORG_RESPONSE_NOT_RESERVED'
+      );
+    }
+
+    const utcCheck = await tx.$queryRaw<Array<{ isActive: boolean }>>`
+      SELECT (${lockedResponse.expiresAt} IS NOT NULL AND ${lockedResponse.expiresAt}::timestamp > ${SQL_UTC_NOW}) AS "isActive"
+    `;
+    if (!utcCheck[0]?.isActive) {
+      throw new OrgResponseServiceError(
+        409,
+        'انتهت صلاحية هذا الحجز المؤقت ولم يعد بالإمكان تأكيده.',
+        'ORG_RESERVATION_EXPIRED'
+      );
+    }
+
+    const remainingNeeded = lockedRequest.unitsNeeded - lockedRequest.unitsConfirmed;
+    if (lockedResponse.unitsOffered > remainingNeeded) {
+      throw new OrgResponseServiceError(
+        409,
+        `الكمية في هذا الحجز (${lockedResponse.unitsOffered}) تتجاوز المتبقي المطلوب (${Math.max(0, remainingNeeded)}).`,
+        'CONFIRM_EXCEEDS_REMAINING_UNITS'
+      );
+    }
+
+    // Atomic decrement of supplier stock
+    const decrementedRows = await tx.$queryRaw<Array<{ unitsAvailable: number }>>`
+      UPDATE "blood_stock"
+      SET "units_available" = "units_available" - ${lockedResponse.unitsOffered}::int,
+          "last_updated_by_user_id" = ${actor.userId}::uuid,
+          "updated_at" = ${SQL_UTC_NOW}
+      WHERE "organization_id" = ${lockedResponse.organizationId}::uuid
+        AND "blood_type" = ${lockedResponse.bloodType}::"BloodType"
+        AND "units_available" >= ${lockedResponse.unitsOffered}::int
+      RETURNING "units_available"::int AS "unitsAvailable"
+    `;
+
+    if (decrementedRows.length === 0) {
+      throw new OrgResponseServiceError(
+        409,
+        'الرصيد الفعلي لدى المؤسسة العارضة لم يعد كافيًا لإتمام الاقتطاع.',
+        'INSUFFICIENT_STOCK'
+      );
+    }
+
+    const newSupplierUnits = Number(decrementedRows[0].unitsAvailable);
+
+    const updatedResponseRows = await tx.$queryRaw<
+      Array<{
+        id: string;
+        confirmedAt: Date;
+        updatedAt: Date;
+      }>
+    >`
+      UPDATE "org_responses"
+      SET "status" = 'CONFIRMED'::"OrgResponseStatus",
+          "confirmed_at" = ${SQL_UTC_NOW},
+          "updated_at" = ${SQL_UTC_NOW}
+      WHERE "id" = ${lockedResponse.id}::uuid
+        AND "status" = 'RESERVED'::"OrgResponseStatus"
+      RETURNING
+        "id",
+        "confirmed_at" AS "confirmedAt",
+        "updated_at" AS "updatedAt"
+    `;
+
+    if (updatedResponseRows.length === 0) {
+      throw new OrgResponseServiceError(
+        409,
+        'تعذر تأكيد الاستلام لأن حالة الحجز تغيرت أثناء العملية.',
+        'ORG_RESPONSE_NOT_RESERVED'
+      );
+    }
+
+    const newConfirmed = lockedRequest.unitsConfirmed + lockedResponse.unitsOffered;
+    const nextRequestStatus =
+      newConfirmed >= lockedRequest.unitsNeeded
+        ? RequestStatus.FULFILLED
+        : RequestStatus.OPEN;
+
+    await tx.$queryRaw`
+      UPDATE "blood_requests"
+      SET "units_confirmed" = ${newConfirmed}::int,
+          "status" = ${nextRequestStatus}::"RequestStatus",
+          "updated_at" = ${SQL_UTC_NOW}
+      WHERE "id" = ${lockedRequest.id}::uuid
+    `;
+
+    if (nextRequestStatus === RequestStatus.FULFILLED) {
+      await tx.$queryRaw`
+        UPDATE "org_responses"
+        SET "status" = 'CANCELLED'::"OrgResponseStatus",
+            "updated_at" = ${SQL_UTC_NOW}
+        WHERE "request_id" = ${lockedRequest.id}::uuid
+          AND "id" <> ${lockedResponse.id}::uuid
+          AND "status" IN ('OFFERED'::"OrgResponseStatus", 'RESERVED'::"OrgResponseStatus")
+      `;
+    }
+
+    await tx.auditLog.createMany({
+      data: [
+        {
+          actorUserId: actor.userId,
+          entityName: 'blood_stock',
+          entityId: lockedResponse.organizationId,
+          action: 'STOCK_DECREMENTED',
+          oldValues: {
+            bloodType: lockedResponse.bloodType,
+            unitsAvailable: newSupplierUnits + lockedResponse.unitsOffered,
+          },
+          newValues: {
+            bloodType: lockedResponse.bloodType,
+            unitsAvailable: newSupplierUnits,
+            delta: -lockedResponse.unitsOffered,
+            reason: `تأكيد استلام لوحدات طلب الدم ${lockedRequest.id}`,
+          },
+        },
+        {
+          actorUserId: actor.userId,
+          entityName: 'org_response',
+          entityId: lockedResponse.id,
+          action: 'ORG_OFFER_CONFIRMED',
+          oldValues: { status: OrgResponseStatus.RESERVED },
+          newValues: {
+            status: OrgResponseStatus.CONFIRMED,
+            requestId: lockedRequest.id,
+            supplierOrganizationId: lockedResponse.organizationId,
+            bloodType: lockedResponse.bloodType,
+            unitsOffered: lockedResponse.unitsOffered,
+            unitsConfirmed: newConfirmed,
+            requestStatus: nextRequestStatus,
+          },
+        },
+      ],
+    });
+
+    if (nextRequestStatus === RequestStatus.FULFILLED) {
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actor.userId,
+          entityName: 'blood_request',
+          entityId: lockedRequest.id,
+          action: 'BLOOD_REQUEST_FULFILLED',
+          oldValues: { status: RequestStatus.OPEN, unitsConfirmed: lockedRequest.unitsConfirmed },
+          newValues: { status: RequestStatus.FULFILLED, unitsConfirmed: newConfirmed },
+        },
+      });
+    }
+
+    const itemRows = await tx.$queryRaw<RawOrgResponseListRow[]>`
+      SELECT
+        r."id" AS "responseId",
+        sup."name" AS "organizationName",
+        sup."type" AS "organizationType",
+        sup."wilaya_code" AS "wilayaCode",
+        sup."phone" AS "phone",
+        ROUND(
+          calculate_distance_km(
+            req_org."lat",
+            req_org."lng",
+            sup."lat",
+            sup."lng"
+          )
+        )::int AS "distanceKm",
+        r."blood_type" AS "bloodType",
+        r."units_offered"::int AS "unitsOffered",
+        r."status" AS "status",
+        FALSE AS "isExpired",
+        r."reserved_at" AS "reservedAt",
+        r."expires_at" AS "expiresAt",
+        r."confirmed_at" AS "confirmedAt",
+        r."updated_at" AS "updatedAt"
+      FROM "org_responses" r
+      INNER JOIN "organizations" sup
+        ON sup."id" = r."organization_id"
+      INNER JOIN "blood_requests" br
+        ON br."id" = r."request_id"
+      INNER JOIN "organizations" req_org
+        ON req_org."id" = br."organization_id"
+      WHERE r."id" = ${lockedResponse.id}::uuid
+    `;
+
+    const r = itemRows[0];
+    return {
+      response: {
+        responseId: r.responseId,
+        organizationName: r.organizationName,
+        organizationType: r.organizationType,
+        wilayaCode: Number(r.wilayaCode),
+        phone: r.phone,
+        distanceKm: Number(r.distanceKm),
+        bloodType: r.bloodType,
+        unitsOffered: Number(r.unitsOffered),
+        status: r.status,
+        isExpired: Boolean(r.isExpired),
+        reservedAt: r.reservedAt ? new Date(r.reservedAt) : null,
+        expiresAt: r.expiresAt ? new Date(r.expiresAt) : null,
+        confirmedAt: r.confirmedAt ? new Date(r.confirmedAt) : null,
+        updatedAt: new Date(r.updatedAt),
+      },
+      unitsConfirmed: newConfirmed,
+      unitsNeeded: lockedRequest.unitsNeeded,
+      requestStatus: nextRequestStatus,
     };
   });
 }

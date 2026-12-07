@@ -518,3 +518,116 @@ export async function cancelBloodRequest(
     return formatBloodRequest(cancelled);
   });
 }
+
+/**
+ * Close a fulfilled blood request (`unitsConfirmed >= unitsNeeded`) from OPEN or FULFILLED -> CLOSED.
+ */
+export async function closeBloodRequest(
+  actor: OrgActorContext,
+  requestId: string
+): Promise<BloodRequestResponseDto> {
+  return prisma.$transaction(async (tx) => {
+    const lockedOrgs = await tx.$queryRaw<OrgLockRow[]>`
+      SELECT
+        "id",
+        "is_verified" AS "isVerified",
+        "suspended_at" AS "suspendedAt",
+        "archived_at" AS "archivedAt"
+      FROM "organizations"
+      WHERE "id" = ${actor.organizationId}::uuid
+      FOR UPDATE
+    `;
+
+    assertOrgCanAccessOrCancel(lockedOrgs[0]);
+
+    const lockedRequests = await tx.$queryRaw<
+      Array<BloodRequestResponseDto & { organizationId: string }>
+    >`
+      SELECT
+        "id",
+        "organization_id" AS "organizationId",
+        "blood_type" AS "bloodType",
+        "units_needed"::int AS "unitsNeeded",
+        "units_confirmed"::int AS "unitsConfirmed",
+        "urgency",
+        "compatibility_mode" AS "compatibilityMode",
+        "status",
+        "current_round"::int AS "currentRound",
+        "cancellation_reason" AS "cancellationReason",
+        "cancelled_at" AS "cancelledAt",
+        "created_at" AS "createdAt"
+      FROM "blood_requests"
+      WHERE "id" = ${requestId}::uuid
+      FOR UPDATE
+    `;
+
+    const existing = lockedRequests[0];
+    if (!existing) {
+      throw new BloodRequestServiceError(404, REQUEST_NOT_FOUND_MESSAGE);
+    }
+
+    if (existing.organizationId !== actor.organizationId) {
+      throw new BloodRequestServiceError(403, REQUEST_FORBIDDEN_OTHER_ORG_MESSAGE);
+    }
+
+    if (existing.status === RequestStatus.CLOSED) {
+      return formatBloodRequest(existing);
+    }
+
+    if (existing.status === RequestStatus.CANCELLED) {
+      throw new BloodRequestServiceError(
+        409,
+        REQUEST_NOT_OPEN_MESSAGE,
+        'REQUEST_NOT_OPEN'
+      );
+    }
+
+    if (existing.unitsConfirmed < existing.unitsNeeded) {
+      throw new BloodRequestServiceError(
+        409,
+        'لا يمكن إغلاق الطلب قبل اكتمال الوحدات المؤكدة؛ يمكنك إلغاء الطلب مع ذكر السبب.',
+        'REQUEST_NOT_FULFILLED'
+      );
+    }
+
+    const updatedRows = await tx.$queryRaw<BloodRequestResponseDto[]>`
+      UPDATE "blood_requests"
+      SET "status" = 'CLOSED'::"RequestStatus",
+          "updated_at" = ${SQL_UTC_NOW}
+      WHERE "id" = ${existing.id}::uuid
+      RETURNING
+        "id",
+        "blood_type" AS "bloodType",
+        "units_needed" AS "unitsNeeded",
+        "units_confirmed" AS "unitsConfirmed",
+        "urgency",
+        "compatibility_mode" AS "compatibilityMode",
+        "status",
+        "current_round" AS "currentRound",
+        "cancellation_reason" AS "cancellationReason",
+        "cancelled_at" AS "cancelledAt",
+        "created_at" AS "createdAt"
+    `;
+
+    await tx.$queryRaw`
+      UPDATE "org_responses"
+      SET "status" = 'CANCELLED'::"OrgResponseStatus",
+          "updated_at" = ${SQL_UTC_NOW}
+      WHERE "request_id" = ${existing.id}::uuid
+        AND "status" IN ('OFFERED'::"OrgResponseStatus", 'RESERVED'::"OrgResponseStatus")
+    `;
+
+    await tx.auditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        entityName: 'blood_request',
+        entityId: existing.id,
+        action: 'BLOOD_REQUEST_CLOSED',
+        oldValues: { status: existing.status, unitsConfirmed: existing.unitsConfirmed },
+        newValues: { status: RequestStatus.CLOSED, unitsConfirmed: existing.unitsConfirmed },
+      },
+    });
+
+    return formatBloodRequest(updatedRows[0]);
+  });
+}

@@ -2,23 +2,27 @@ import { Request, Response, NextFunction } from 'express';
 import {
   BloodRequestServiceError,
   cancelBloodRequest,
+  closeBloodRequest,
   createBloodRequestAndDispatchAlerts,
   getBloodRequestById,
   listBloodRequests,
   retryBloodRequestAlertDispatch,
 } from '../services/bloodRequest.service.js';
 import {
+  confirmDonorDonation,
   discloseDonorContact,
   DonorResponseServiceError,
   listRequestDonorResponses,
 } from '../services/donorResponse.service.js';
 import {
+  confirmOrgOfferReceipt,
   listRequestOrgResponses,
   OrgResponseServiceError,
   reserveOrgOffer,
 } from '../services/orgResponse.service.js';
 import {
   CancelBloodRequestInput,
+  ConfirmDonorDonationInput,
   CreateBloodRequestInput,
   ListBloodRequestsQueryInput,
 } from '../schemas/bloodRequest.schemas.js';
@@ -172,6 +176,83 @@ export const reserveOrgOfferHandler = async (
     res.json({
       message: 'تم حجز عرض المؤسسة لمدة 60 دقيقة.',
       ...result,
+    });
+  } catch (err) {
+    handleServiceError(res, next, err);
+  }
+};
+
+export const confirmOrgOfferReceiptHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  res.setHeader('Cache-Control', 'no-store');
+
+  const { id, responseId } = req.params;
+  const actor = {
+    userId: req.user!.userId,
+    organizationId: req.user!.organizationId!,
+  };
+
+  try {
+    const result = await confirmOrgOfferReceipt(actor, id, responseId);
+    res.json({
+      message:
+        result.requestStatus === 'FULFILLED'
+          ? 'تم تأكيد استلام الوحدات واكتمل الطلب بنجاح.'
+          : 'تم تأكيد استلام الوحدات واقتطاعها من المخزون بنجاح.',
+      ...result,
+    });
+  } catch (err) {
+    handleServiceError(res, next, err);
+  }
+};
+
+export const confirmDonorDonationHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  res.setHeader('Cache-Control', 'no-store');
+
+  const { id, responseId } = req.params;
+  const { units } = (req.body || {}) as ConfirmDonorDonationInput;
+  const actor = {
+    userId: req.user!.userId,
+    organizationId: req.user!.organizationId!,
+  };
+
+  try {
+    const result = await confirmDonorDonation(actor, id, responseId, units ?? 1);
+    res.json({
+      message:
+        result.requestStatus === 'FULFILLED'
+          ? 'تم تسجيل التبرع واكتمل الطلب بنجاح.'
+          : 'تم تسجيل تبرع المتبرع بنجاح.',
+      ...result,
+    });
+  } catch (err) {
+    handleServiceError(res, next, err);
+  }
+};
+
+export const closeBloodRequestHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const { id } = req.params;
+  const actor = {
+    userId: req.user!.userId,
+    organizationId: req.user!.organizationId!,
+  };
+
+  try {
+    const bloodRequest = await closeBloodRequest(actor, id);
+    res.json({
+      message: 'تم إغلاق طلب الدم المكتمل بنجاح.',
+      bloodRequest,
     });
   } catch (err) {
     handleServiceError(res, next, err);
