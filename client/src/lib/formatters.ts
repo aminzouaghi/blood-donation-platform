@@ -173,6 +173,30 @@ export function formatAlertedDonorsTarget(n: number): string {
 }
 
 /**
+ * دالة مساعدة لتنسيق عدد المؤسسات المتطابقة بالصيغة العربية الصحيحة
+ */
+export function formatOrgsCount(n: number): string {
+  return formatCount(n, {
+    zero: 'لا توجد مؤسسات',
+    one: 'مؤسسة واحدة',
+    two: 'مؤسستان',
+    few: 'مؤسسات',
+    many: 'مؤسسة',
+  });
+}
+
+/**
+ * دالة مساعدة لتنسيق عبارة عدد المؤسسات المسبوقة بحرف الجر (لـ ...)
+ */
+export function formatAlertedOrgsTarget(n: number): string {
+  if (n <= 0) return 'لأي مؤسسة';
+  if (n === 1) return 'لمؤسسة متطابقة واحدة';
+  if (n === 2) return 'لمؤسستين متطابقتين';
+  if (n >= 3 && n <= 10) return `لـ ${n} مؤسسات متطابقة`;
+  return `لـ ${n} مؤسسة متطابقة`;
+}
+
+/**
  * دالة لتنسيق التاريخ والوقت كاملين باللغة العربية (لعرض التلميح title)
  */
 export function formatDateTime(dateString: string): string {

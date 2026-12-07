@@ -12,6 +12,8 @@ export interface AlertDispatchSummary {
   status: AlertDispatchStatus;
   donorsAlerted: number;
   donorsAlertedTotal: number;
+  orgsAlerted?: number;
+  orgsAlertedTotal?: number;
 }
 
 /**

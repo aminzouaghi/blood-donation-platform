@@ -22,6 +22,19 @@ const SERVER_CODE_MAP: Record<string, string> = {
   DONOR_UNAVAILABLE: 'المتبرع لم يعد متاحًا للتبرع حاليًا، لذا لا يمكن كشف رقم هاتفه.',
   DISCLOSURE_RATE_LIMIT_EXCEEDED:
     'تم تجاوز الحد المسموح به لطلبات كشف أرقام المتبرعين (20 طلبًا خلال 15 دقيقة). يرجى المحاولة لاحقًا.',
+  CANNOT_RESPOND_OWN_REQUEST: 'لا يمكن للمؤسسة الاستجابة لطلب صادر عنها.',
+  ORG_RESPONSE_ALREADY_RESERVED:
+    'تم حجز هذا العرض بالفعل ولا يمكن تعديله أو سحبه حاليًا.',
+  ORG_RESPONSE_ALREADY_CONFIRMED: 'تم تأكيد هذا العرض مسبقًا ولا يمكن تعديله.',
+  ORG_RESPONSE_CLOSED: 'لم يعد هذا العرض قابلًا للتعديل.',
+  ORG_RESPONSE_NOT_OFFERED: 'لا يمكن حجز هذا العرض لأن حالته لم تعد عرضًا نشطًا.',
+  ORG_BLOOD_TYPE_INCOMPATIBLE: 'فصيلة الدم المختارة غير متوافقة مع متطلبات هذا الطلب.',
+  REQUEST_UNITS_ALREADY_MET: 'اكتملت الوحدات المطلوبة لهذا الطلب بالفعل.',
+  OFFER_EXCEEDS_REMAINING_UNITS: 'عدد الوحدات المعروضة يتجاوز الوحدات المتبقية المطلوبة.',
+  INSUFFICIENT_NET_STOCK: 'الرصيد الصافي المتاح من هذه الفصيلة لا يكفي للكمية المطلوبة.',
+  SUPPLIER_ORG_INELIGIBLE: 'المؤسسة العارضة غير مؤهلة حاليًا لحجز وحداتها.',
+  RESERVATION_EXCEEDS_REQUEST_NEED:
+    'لا يمكن إتمام الحجز لأن الكمية تتجاوز المتبقي القابل للحجز من الطلب.',
 };
 
 const SERVER_ERROR_MAP: Record<string, string> = {
