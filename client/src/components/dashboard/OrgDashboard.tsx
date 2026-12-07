@@ -28,6 +28,7 @@ import { getOrgStatus } from '../../lib/organization';
 import { Card, CardContent, Badge, Button, Input, Alert, PasswordRequirements } from '../ui';
 import { StockPanel, StockReadOnlyTable } from '../stock';
 import { BloodRequestPanel } from '../bloodRequest';
+import { OrgAlertsPanel } from '../orgAlerts';
 
 interface OrgDashboardProps {
   user: User;
@@ -260,16 +261,20 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({ user }) => {
         </div>
       </Card>
 
-      {/* 3. إدارة المخزون وطلبات الدم */}
+      {/* 3. إدارة المخزون وطلبات الدم والتنبيهات الواردة */}
       {orgStatus === 'verified' && !org.archivedAt && (
         <>
           <StockPanel organizationId={org.id} userRole={user.role} />
           <BloodRequestPanel canCreate={true} />
+          <OrgAlertsPanel />
         </>
       )}
 
       {orgStatus === 'suspended' && (
-        <BloodRequestPanel canCreate={false} isSuspended={true} />
+        <>
+          <BloodRequestPanel canCreate={false} isSuspended={true} />
+          <OrgAlertsPanel isSuspended={true} />
+        </>
       )}
 
       {/* بطاقات الميزات المقفلة تظهر للمؤسسة قيد التدقيق فقط */}
