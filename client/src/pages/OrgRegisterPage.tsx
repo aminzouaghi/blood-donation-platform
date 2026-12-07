@@ -228,23 +228,18 @@ export const OrgRegisterPage: FC = () => {
     <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center py-6 px-3 sm:py-8 sm:px-6 lg:px-8">
       <div className="w-full max-w-6xl bg-surface rounded-3xl border border-border-subtle/80 shadow-card grid grid-cols-1 lg:grid-cols-12">
         {/* Identity & Mission Panel (Right in RTL on desktop, compact top banner on mobile) */}
-        <div className="lg:col-span-5 relative bg-primary-800 text-white rounded-t-3xl lg:rounded-t-none lg:rounded-s-3xl p-4 sm:p-6 lg:p-8">
-          {/* Decorative concentric circular rings (bottom-left in RTL) */}
-          <div
-            aria-hidden="true"
-            className="hidden lg:block pointer-events-none select-none absolute inset-0 overflow-hidden rounded-s-3xl"
-          >
+        <div className="lg:col-span-5 bg-primary-800 text-white rounded-t-3xl lg:rounded-t-none lg:rounded-s-3xl">
+          <div className="relative overflow-hidden rounded-t-3xl lg:rounded-t-none lg:rounded-s-3xl p-4 sm:p-6 lg:p-8 lg:sticky lg:top-[88px] lg:h-[calc(100vh-7.5rem)] lg:min-h-[580px] lg:max-h-[700px] flex flex-col justify-between gap-6">
+            {/* Decorative concentric circular rings (bottom-left in RTL) */}
             <svg
+              aria-hidden="true"
               viewBox="0 0 280 280"
               fill="none"
-              className="absolute bottom-0 end-0 w-72 h-72 text-white/10"
+              className="hidden lg:block pointer-events-none select-none absolute bottom-0 end-0 w-72 h-72 text-white/10"
             >
               <circle cx="30" cy="250" r="130" stroke="currentColor" strokeWidth="1.25" />
               <circle cx="30" cy="250" r="205" stroke="currentColor" strokeWidth="1.25" />
             </svg>
-          </div>
-
-          <div className="relative z-10 flex flex-col lg:sticky lg:top-[105px] lg:gap-8">
 
           {/* Brand Header */}
           <div className="relative z-10 flex items-center gap-3 lg:flex-col lg:items-start lg:gap-4">
