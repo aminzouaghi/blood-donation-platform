@@ -22,7 +22,7 @@ import { useAuth } from '../context/AuthContext';
 import { OrganizationType, Wilaya, AuthResponse } from '../types/auth';
 import { apiFetch } from '../lib/api';
 import { toArabicError } from '../lib/errors';
-import { Button, Input, Alert, Card, CardContent, PasswordRequirements, WilayaSelect } from '../components/ui';
+import { Button, Input, Alert, PasswordRequirements, WilayaSelect } from '../components/ui';
 
 interface OrgTypeOption {
   value: OrganizationType;
@@ -225,18 +225,92 @@ export const OrgRegisterPage: FC = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] py-6 sm:py-10 px-4 sm:px-6 lg:px-8 flex justify-center items-center">
-      <Card className="w-full max-w-2xl shadow-elevated border-border-subtle bg-surface">
-        <CardContent className="p-5 sm:p-10 pt-7 sm:pt-10">
-          {/* Header */}
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-secondary-50 border border-secondary-200/60 shadow-sm mb-4 mt-1">
-              <Building2 className="w-6 h-6 text-secondary-700" />
+    <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center py-6 px-3 sm:py-8 sm:px-6 lg:px-8">
+      <div className="w-full max-w-6xl bg-surface rounded-3xl border border-border-subtle/80 shadow-card grid grid-cols-1 lg:grid-cols-12">
+        {/* Identity & Mission Panel (Right in RTL on desktop, compact top banner on mobile) */}
+        <div className="lg:col-span-5 relative bg-primary-800 text-white rounded-t-3xl lg:rounded-t-none lg:rounded-s-3xl p-4 sm:p-6 lg:p-8">
+          {/* Decorative concentric circular rings (bottom-left in RTL) */}
+          <div
+            aria-hidden="true"
+            className="hidden lg:block pointer-events-none select-none absolute inset-0 overflow-hidden rounded-s-3xl"
+          >
+            <svg
+              viewBox="0 0 280 280"
+              fill="none"
+              className="absolute bottom-0 end-0 w-72 h-72 text-white/10"
+            >
+              <circle cx="30" cy="250" r="130" stroke="currentColor" strokeWidth="1.25" />
+              <circle cx="30" cy="250" r="205" stroke="currentColor" strokeWidth="1.25" />
+            </svg>
+          </div>
+
+          <div className="relative z-10 flex flex-col lg:sticky lg:top-[105px] lg:gap-8">
+
+          {/* Brand Header */}
+          <div className="relative z-10 flex items-center gap-3 lg:flex-col lg:items-start lg:gap-4">
+            <div className="flex items-center gap-3">
+              <div className="inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 lg:hidden rounded-xl bg-white/10 border border-white/15 shrink-0">
+                <Building2 className="w-5 h-5 text-white" />
+              </div>
+              <span className="hidden lg:inline-block text-xs font-medium tracking-wide text-primary-200">
+                شبكة الدم / BLOOD NETWORK
+              </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight mb-2">
+
+            <div className="space-y-2 lg:space-y-3">
+              <h2 className="hidden lg:block text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-snug text-balance">
+                رعاية متصلة،
+                <br />
+                استجابة أفضل.
+              </h2>
+              <p className="text-xs sm:text-sm lg:text-base text-primary-100 font-normal leading-relaxed text-balance">
+                أدر مخزون الدم، ونسّق الاحتياج، وتعاون مع المؤسسات ضمن شبكة واحدة.
+              </p>
+            </div>
+          </div>
+
+          {/* Middle Inner Card: Lighter burgundy surface (primary-700) */}
+          <div className="hidden lg:block relative z-10 rounded-2xl bg-primary-700 border border-white/10 p-6">
+            <p className="text-base font-bold text-white leading-relaxed text-balance mb-2">
+              شبكة موثوقة. أثر مشترك.
+            </p>
+            <p className="text-sm text-primary-100 font-normal leading-relaxed text-balance">
+              نربط المتبرعين والمؤسسات الصحية لتسهيل الوصول إلى الدم عند الحاجة.
+            </p>
+          </div>
+
+          {/* Bottom Value Props: Clean numbered list (01, 02, 03) */}
+          <div className="hidden lg:flex lg:flex-col space-y-4 relative z-10">
+            <div className="flex items-baseline gap-3">
+              <span className="text-sm font-bold text-primary-200 tabular-nums shrink-0">01</span>
+              <span className="text-sm font-semibold text-white">تواصل أقرب</span>
+            </div>
+
+            <div className="flex items-baseline gap-3">
+              <span className="text-sm font-bold text-primary-200 tabular-nums shrink-0">02</span>
+              <span className="text-sm font-semibold text-white">خصوصية محفوظة</span>
+            </div>
+
+            <div className="flex items-baseline gap-3">
+              <span className="text-sm font-bold text-primary-200 tabular-nums shrink-0">03</span>
+              <span className="text-sm font-semibold text-white">عطاء يصنع الفرق</span>
+            </div>
+
+            <p className="pt-4 text-xs text-primary-200/90 leading-relaxed">
+              لا نجمع أي بيانات طبية خاصة بالمرضى.
+            </p>
+          </div>
+          </div>
+        </div>
+
+        {/* Form Panel (Left in RTL on desktop, flush with side panel) */}
+        <div className="lg:col-span-7 p-6 sm:p-8 lg:p-8 flex flex-col justify-center">
+          {/* Header */}
+          <div className="mb-6">
+            <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight mb-2">
               تسجيل مؤسسة صحية جديدة
             </h1>
-            <p className="text-sm text-ink-muted leading-relaxed max-w-md mx-auto text-balance">
+            <p className="text-xs sm:text-sm text-ink-muted leading-relaxed text-balance">
               انضمام مستشفى أو مركز حقن دم لشبكة التبرع
             </p>
           </div>
@@ -253,7 +327,7 @@ export const OrgRegisterPage: FC = () => {
             </Alert>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-7">
+          <form onSubmit={handleSubmit} className="space-y-6">
             {/* 1. Organization Data Section */}
             <div className="space-y-4">
               <div className="pb-2 border-b border-border-divider">
@@ -566,7 +640,7 @@ export const OrgRegisterPage: FC = () => {
               variant="secondary"
               size="lg"
               isLoading={isSubmitting}
-              className="w-full min-h-[48px] text-base font-bold shadow-secondary mt-2"
+              className="w-full min-h-[48px] text-base font-bold shadow-none mt-2"
               icon={<ShieldCheck className="w-5 h-5" />}
             >
               {isSubmitting ? 'جاري تسجيل المؤسسة...' : 'تسجيل المؤسسة وحساب المدير'}
@@ -574,7 +648,7 @@ export const OrgRegisterPage: FC = () => {
           </form>
 
           {/* Bottom Login Link */}
-          <div className="mt-8 pt-6 border-t border-border-divider text-center text-sm">
+          <div className="mt-6 pt-6 border-t border-border-divider text-center text-sm">
             <span className="text-ink-muted">لديك حساب مدير بالفعل؟ </span>
             <Link
               to="/login"
@@ -583,8 +657,8 @@ export const OrgRegisterPage: FC = () => {
               تسجيل الدخول
             </Link>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 };
