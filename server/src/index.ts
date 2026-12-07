@@ -6,6 +6,7 @@ import organizationRoutes from './routes/organization.routes.js';
 import stockRoutes from './routes/stock.routes.js';
 import bloodRequestRoutes from './routes/bloodRequest.routes.js';
 import donorAlertRoutes from './routes/donorAlert.routes.js';
+import orgAlertRoutes from './routes/orgAlert.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { prisma } from './lib/prisma.js';
 
@@ -54,6 +55,9 @@ app.use('/api/blood-requests', bloodRequestRoutes);
 
 // Donor Alerts & Responses API
 app.use('/api/donor', donorAlertRoutes);
+
+// Organization Alerts & Offers API
+app.use('/api/org-alerts', orgAlertRoutes);
 
 // Global Error Handler
 app.use(errorHandler);

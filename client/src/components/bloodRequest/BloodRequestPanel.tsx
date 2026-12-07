@@ -44,6 +44,7 @@ import { Alert, BloodTypeLabel, Button, Card, CardContent } from '../ui';
 import { BloodRequestCreateDialog } from './BloodRequestCreateDialog';
 import { BloodRequestCancelDialog } from './BloodRequestCancelDialog';
 import { RequestDonorResponsesSection } from './RequestDonorResponsesSection';
+import { RequestOrgResponsesSection } from './RequestOrgResponsesSection';
 import {
   BLOOD_REQUEST_PANEL_NOTICE,
   SUSPENDED_RESPONSES_NOTICE,
@@ -168,6 +169,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
   } | null>(null);
   const [isRetryingCreateAlerts, setIsRetryingCreateAlerts] = useState<boolean>(false);
   const [expandedRequestId, setExpandedRequestId] = useState<string | null>(null);
+  const [orgRefreshSignal, setOrgRefreshSignal] = useState<number>(0);
 
   const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
   const [isCreating, setIsCreating] = useState<boolean>(false);
@@ -617,7 +619,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                                     }
                                     className="w-full min-h-[44px] px-3 text-xs"
                                   >
-                                    استجابات المتبرعين
+                                    الاستجابات والعروض
                                   </Button>
                                 )}
 
@@ -644,8 +646,19 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                         </div>
 
                         {isExpanded && (
-                          <div className="px-4 pb-4 pt-1">
-                            <RequestDonorResponsesSection requestId={req.id} />
+                          <div className="px-4 pb-4 pt-1 space-y-4">
+                            <RequestDonorResponsesSection
+                              requestId={req.id}
+                              onAlertsRetried={() =>
+                                setOrgRefreshSignal((prev) => prev + 1)
+                              }
+                            />
+                            <RequestOrgResponsesSection
+                              requestId={req.id}
+                              unitsNeeded={req.unitsNeeded}
+                              unitsConfirmed={req.unitsConfirmed}
+                              refreshSignal={orgRefreshSignal}
+                            />
                           </div>
                         )}
                       </div>
@@ -740,7 +753,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                             }
                             className="w-full min-h-[44px] text-xs"
                           >
-                            استجابات المتبرعين
+                            الاستجابات والعروض
                           </Button>
                         )}
 
@@ -761,7 +774,20 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                     )}
 
                     {isExpanded && (
-                      <RequestDonorResponsesSection requestId={req.id} />
+                      <div className="space-y-4">
+                        <RequestDonorResponsesSection
+                          requestId={req.id}
+                          onAlertsRetried={() =>
+                            setOrgRefreshSignal((prev) => prev + 1)
+                          }
+                        />
+                        <RequestOrgResponsesSection
+                          requestId={req.id}
+                          unitsNeeded={req.unitsNeeded}
+                          unitsConfirmed={req.unitsConfirmed}
+                          refreshSignal={orgRefreshSignal}
+                        />
+                      </div>
                     )}
                   </div>
                 );

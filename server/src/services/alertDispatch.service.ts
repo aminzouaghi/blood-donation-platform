@@ -25,6 +25,8 @@ export interface AlertDispatchSummary {
   status: AlertDispatchStatus;
   donorsAlerted: number;
   donorsAlertedTotal: number;
+  orgsAlerted: number;
+  orgsAlertedTotal: number;
 }
 
 export interface DispatchAlertsOptions {
@@ -56,29 +58,29 @@ function parseMaxDonorsPerRound(raw: string | undefined): number {
 /**
  * Dispatch in-platform alerts for the current round of an OPEN blood request.
  *
- * STEP 7A SCOPE:
- * - Targets eligible matched DONORS only (up to `DEFAULT_MAX_DONORS_PER_ROUND` = 25
+ * STEP 7A + 7B SCOPE:
+ * - Targets eligible matched DONORS (up to `DEFAULT_MAX_DONORS_PER_ROUND` = 25
  *   closest/best-matched per round).
- * - Matched organizations returned by `findMatchesForRequest` are intentionally
- *   ignored here; organization alerting/responses are deferred to Step 7B.
+ * - Targets all eligible matched verified ORGANIZATIONS within the current round
+ *   whose net available stock (after active `RESERVED` offers) is positive.
  *
  * UNIFIED LOCK ORDERING INVARIANT (DEADLOCK PREVENTION):
  * Every transaction touching both organizations and blood requests MUST acquire
  * row locks in this exact order:
  *   1. `organizations` (`FOR UPDATE`)
  *   2. `blood_requests` (`FOR UPDATE`)
- *   3. Downstream tables (`donor_responses` / `donors` / `request_alerts`)
+ *   3. Downstream tables (`donor_responses` / `org_responses` / `request_alerts`)
  * To preserve this order when starting from `requestId`, we first read the
  * immutable `organization_id` without a lock, then lock `organizations` before
  * locking `blood_requests` and re-reading their states under the locks.
  *
  * IDEMPOTENCY & CONCURRENCY:
  * - Safe to invoke repeatedly or concurrently for the same request.
- * - Counts existing `DONOR` alerts in the current round under the request lock
- *   so repeated/parallel calls never exceed the per-round cap.
+ * - Counts existing `DONOR` and `ORGANIZATION` alerts in the current round under
+ *   the request lock so repeated/parallel calls never exceed the donor cap.
  * - Inserts via `INSERT ... ON CONFLICT (request_id, recipient_type, recipient_id)
  *   DO NOTHING RETURNING id` (Decision 6) so duplicates are impossible and
- *   `donorsAlerted` reflects only newly inserted rows.
+ *   `donorsAlerted` / `orgsAlerted` reflect only newly inserted rows.
  */
 export async function dispatchAlertsForRequest(
   requestId: string,
@@ -93,7 +95,13 @@ export async function dispatchAlertsForRequest(
   });
 
   if (!initialRequest) {
-    return { status: 'SKIPPED', donorsAlerted: 0, donorsAlertedTotal: 0 };
+    return {
+      status: 'SKIPPED',
+      donorsAlerted: 0,
+      donorsAlertedTotal: 0,
+      orgsAlerted: 0,
+      orgsAlertedTotal: 0,
+    };
   }
 
   return prisma.$transaction(async (tx) => {
@@ -125,22 +133,40 @@ export async function dispatchAlertsForRequest(
     const lockedRequest = lockedRequests[0];
 
     if (!lockedRequest) {
-      return { status: 'SKIPPED', donorsAlerted: 0, donorsAlertedTotal: 0 };
+      return {
+        status: 'SKIPPED',
+        donorsAlerted: 0,
+        donorsAlertedTotal: 0,
+        orgsAlerted: 0,
+        orgsAlertedTotal: 0,
+      };
     }
 
-    const alreadyAlertedInRound = await tx.requestAlert.count({
-      where: {
-        requestId: lockedRequest.id,
-        round: lockedRequest.currentRound,
-        recipientType: RecipientType.DONOR,
-      },
-    });
+    const [alreadyAlertedDonorsInRound, alreadyAlertedOrgsInRound] =
+      await Promise.all([
+        tx.requestAlert.count({
+          where: {
+            requestId: lockedRequest.id,
+            round: lockedRequest.currentRound,
+            recipientType: RecipientType.DONOR,
+          },
+        }),
+        tx.requestAlert.count({
+          where: {
+            requestId: lockedRequest.id,
+            round: lockedRequest.currentRound,
+            recipientType: RecipientType.ORGANIZATION,
+          },
+        }),
+      ]);
 
     if (!lockedOrg || !lockedOrg.isVerified || lockedOrg.archivedAt !== null) {
       return {
         status: 'SKIPPED',
         donorsAlerted: 0,
-        donorsAlertedTotal: alreadyAlertedInRound,
+        donorsAlertedTotal: alreadyAlertedDonorsInRound,
+        orgsAlerted: 0,
+        orgsAlertedTotal: alreadyAlertedOrgsInRound,
       };
     }
 
@@ -148,7 +174,9 @@ export async function dispatchAlertsForRequest(
       return {
         status: 'SKIPPED',
         donorsAlerted: 0,
-        donorsAlertedTotal: alreadyAlertedInRound,
+        donorsAlertedTotal: alreadyAlertedDonorsInRound,
+        orgsAlerted: 0,
+        orgsAlertedTotal: alreadyAlertedOrgsInRound,
       };
     }
 
@@ -159,14 +187,10 @@ export async function dispatchAlertsForRequest(
     });
     const maxDonorsPerRound = parseMaxDonorsPerRound(maxDonorsSetting?.value);
 
-    const remainingQuota = Math.max(0, maxDonorsPerRound - alreadyAlertedInRound);
-    if (remainingQuota === 0) {
-      return {
-        status: 'SENT',
-        donorsAlerted: 0,
-        donorsAlertedTotal: alreadyAlertedInRound,
-      };
-    }
+    const remainingDonorQuota = Math.max(
+      0,
+      maxDonorsPerRound - alreadyAlertedDonorsInRound
+    );
 
     // 4. Run geographic & compatibility matching on the same transaction
     let matches;
@@ -181,49 +205,80 @@ export async function dispatchAlertsForRequest(
         return {
           status: 'SKIPPED',
           donorsAlerted: 0,
-          donorsAlertedTotal: alreadyAlertedInRound,
+          donorsAlertedTotal: alreadyAlertedDonorsInRound,
+          orgsAlerted: 0,
+          orgsAlertedTotal: alreadyAlertedOrgsInRound,
         };
       }
       throw err;
     }
 
-    // Step 7A: Intentionally ignore `matches.organizations` until Step 7B.
-    const selectedDonors = matches.donors.slice(0, remainingQuota);
-    if (selectedDonors.length === 0) {
-      return {
-        status: 'SENT',
-        donorsAlerted: 0,
-        donorsAlertedTotal: alreadyAlertedInRound,
-      };
+    const selectedDonors =
+      remainingDonorQuota > 0
+        ? matches.donors.slice(0, remainingDonorQuota)
+        : [];
+    const selectedOrgs = matches.organizations;
+
+    let donorsAlerted = 0;
+    if (selectedDonors.length > 0) {
+      const donorAlertIds = selectedDonors.map(() => randomUUID());
+      const donorIds = selectedDonors.map((d) => d.userId);
+
+      // 5a. Idempotent donor alert insert guarded by UNIQUE(request_id, recipient_type, recipient_id)
+      const insertedDonorRows = await tx.$queryRaw<Array<{ id: string }>>`
+        INSERT INTO "request_alerts" (
+          "id",
+          "request_id",
+          "round",
+          "recipient_type",
+          "recipient_id",
+          "sent_at"
+        )
+        SELECT
+          u."alert_id",
+          ${lockedRequest.id}::uuid,
+          ${lockedRequest.currentRound}::int,
+          'DONOR'::"RecipientType",
+          u."donor_id",
+          ${SQL_UTC_NOW}
+        FROM UNNEST(${donorAlertIds}::uuid[], ${donorIds}::uuid[]) AS u("alert_id", "donor_id")
+        ON CONFLICT ("request_id", "recipient_type", "recipient_id") DO NOTHING
+        RETURNING "id"
+      `;
+      donorsAlerted = insertedDonorRows.length;
     }
 
-    const alertIds = selectedDonors.map(() => randomUUID());
-    const donorIds = selectedDonors.map((d) => d.userId);
+    let orgsAlerted = 0;
+    if (selectedOrgs.length > 0) {
+      const orgAlertIds = selectedOrgs.map(() => randomUUID());
+      const orgIds = selectedOrgs.map((o) => o.organizationId);
 
-    // 5. Idempotent insert guarded by UNIQUE(request_id, recipient_type, recipient_id)
-    const insertedRows = await tx.$queryRaw<Array<{ id: string }>>`
-      INSERT INTO "request_alerts" (
-        "id",
-        "request_id",
-        "round",
-        "recipient_type",
-        "recipient_id",
-        "sent_at"
-      )
-      SELECT
-        u."alert_id",
-        ${lockedRequest.id}::uuid,
-        ${lockedRequest.currentRound}::int,
-        'DONOR'::"RecipientType",
-        u."donor_id",
-        ${SQL_UTC_NOW}
-      FROM UNNEST(${alertIds}::uuid[], ${donorIds}::uuid[]) AS u("alert_id", "donor_id")
-      ON CONFLICT ("request_id", "recipient_type", "recipient_id") DO NOTHING
-      RETURNING "id"
-    `;
+      // 5b. Idempotent organization alert insert guarded by UNIQUE(request_id, recipient_type, recipient_id)
+      const insertedOrgRows = await tx.$queryRaw<Array<{ id: string }>>`
+        INSERT INTO "request_alerts" (
+          "id",
+          "request_id",
+          "round",
+          "recipient_type",
+          "recipient_id",
+          "sent_at"
+        )
+        SELECT
+          u."alert_id",
+          ${lockedRequest.id}::uuid,
+          ${lockedRequest.currentRound}::int,
+          'ORGANIZATION'::"RecipientType",
+          u."org_id",
+          ${SQL_UTC_NOW}
+        FROM UNNEST(${orgAlertIds}::uuid[], ${orgIds}::uuid[]) AS u("alert_id", "org_id")
+        ON CONFLICT ("request_id", "recipient_type", "recipient_id") DO NOTHING
+        RETURNING "id"
+      `;
+      orgsAlerted = insertedOrgRows.length;
+    }
 
-    const donorsAlerted = insertedRows.length;
-    const donorsAlertedTotal = alreadyAlertedInRound + donorsAlerted;
+    const donorsAlertedTotal = alreadyAlertedDonorsInRound + donorsAlerted;
+    const orgsAlertedTotal = alreadyAlertedOrgsInRound + orgsAlerted;
 
     if (donorsAlerted > 0) {
       await tx.auditLog.create({
@@ -236,7 +291,24 @@ export async function dispatchAlertsForRequest(
             round: lockedRequest.currentRound,
             donorsAlerted,
             donorsAlertedTotal,
-            scope: 'DONORS_ONLY_STEP_7A',
+            scope: 'DONORS_STEP_7A',
+          },
+        },
+      });
+    }
+
+    if (orgsAlerted > 0) {
+      await tx.auditLog.create({
+        data: {
+          actorUserId: options?.actorUserId ?? null,
+          entityName: 'blood_request',
+          entityId: lockedRequest.id,
+          action: 'ORG_ALERTS_DISPATCHED',
+          newValues: {
+            round: lockedRequest.currentRound,
+            orgsAlerted,
+            orgsAlertedTotal,
+            scope: 'ORGANIZATIONS_STEP_7B',
           },
         },
       });
@@ -246,6 +318,8 @@ export async function dispatchAlertsForRequest(
       status: 'SENT',
       donorsAlerted,
       donorsAlertedTotal,
+      orgsAlerted,
+      orgsAlertedTotal,
     };
   });
 }
@@ -269,28 +343,41 @@ export async function dispatchAlertsSafely(
     );
 
     let donorsAlertedTotal = 0;
+    let orgsAlertedTotal = 0;
     try {
       const req = await prisma.bloodRequest.findUnique({
         where: { id: requestId },
         select: { currentRound: true },
       });
       if (req) {
-        donorsAlertedTotal = await prisma.requestAlert.count({
-          where: {
-            requestId,
-            round: req.currentRound,
-            recipientType: RecipientType.DONOR,
-          },
-        });
+        [donorsAlertedTotal, orgsAlertedTotal] = await Promise.all([
+          prisma.requestAlert.count({
+            where: {
+              requestId,
+              round: req.currentRound,
+              recipientType: RecipientType.DONOR,
+            },
+          }),
+          prisma.requestAlert.count({
+            where: {
+              requestId,
+              round: req.currentRound,
+              recipientType: RecipientType.ORGANIZATION,
+            },
+          }),
+        ]);
       }
     } catch {
       donorsAlertedTotal = 0;
+      orgsAlertedTotal = 0;
     }
 
     return {
       status: 'FAILED',
       donorsAlerted: 0,
       donorsAlertedTotal,
+      orgsAlerted: 0,
+      orgsAlertedTotal,
     };
   }
 }

@@ -461,6 +461,26 @@ export async function cancelBloodRequest(
 
     const cancelled = updatedRows[0];
 
+    const releasedOrgResponses = await tx.$queryRaw<
+      Array<{
+        id: string;
+        organizationId: string;
+        bloodType: BloodType;
+        unitsOffered: number;
+      }>
+    >`
+      UPDATE "org_responses"
+      SET "status" = 'CANCELLED'::"OrgResponseStatus",
+          "updated_at" = ${SQL_UTC_NOW}
+      WHERE "request_id" = ${cancelled.id}::uuid
+        AND "status" IN ('OFFERED'::"OrgResponseStatus", 'RESERVED'::"OrgResponseStatus")
+      RETURNING
+        "id",
+        "organization_id" AS "organizationId",
+        "blood_type" AS "bloodType",
+        "units_offered"::int AS "unitsOffered"
+    `;
+
     await tx.auditLog.create({
       data: {
         actorUserId: actor.userId,
@@ -472,9 +492,28 @@ export async function cancelBloodRequest(
           status: RequestStatus.CANCELLED,
           cancellationReason: cancelled.cancellationReason,
           cancelledAt: cancelled.cancelledAt,
+          releasedOrgResponsesCount: releasedOrgResponses.length,
         },
       },
     });
+
+    if (releasedOrgResponses.length > 0) {
+      await tx.auditLog.createMany({
+        data: releasedOrgResponses.map((rel) => ({
+          actorUserId: actor.userId,
+          entityName: 'org_response',
+          entityId: rel.id,
+          action: 'ORG_OFFER_RELEASED_ON_CANCEL',
+          newValues: {
+            status: 'CANCELLED',
+            requestId: cancelled.id,
+            organizationId: rel.organizationId,
+            bloodType: rel.bloodType,
+            unitsOffered: rel.unitsOffered,
+          },
+        })),
+      });
+    }
 
     return formatBloodRequest(cancelled);
   });

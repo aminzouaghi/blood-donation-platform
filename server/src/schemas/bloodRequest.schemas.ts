@@ -22,6 +22,11 @@ export const donorResponseContactParamsSchema = z.object({
   responseId: z.string().uuid({ message: 'معرّف استجابة المتبرع غير صالح.' }),
 });
 
+export const orgResponseReserveParamsSchema = z.object({
+  id: z.string().uuid({ message: 'معرّف طلب الدم غير صالح.' }),
+  responseId: z.string().uuid({ message: 'معرّف عرض المؤسسة غير صالح.' }),
+});
+
 export const createBloodRequestSchema = z.object({
   bloodType: z.nativeEnum(BloodType, {
     errorMap: () => ({ message: 'فصيلة الدم المحددة غير صالحة.' }),
@@ -71,6 +76,7 @@ export const listBloodRequestsQuerySchema = z.object({
 
 export type BloodRequestIdParamInput = z.infer<typeof bloodRequestIdParamSchema>;
 export type DonorResponseContactParamsInput = z.infer<typeof donorResponseContactParamsSchema>;
+export type OrgResponseReserveParamsInput = z.infer<typeof orgResponseReserveParamsSchema>;
 export type CreateBloodRequestInput = z.infer<typeof createBloodRequestSchema>;
 export type CancelBloodRequestInput = z.infer<typeof cancelBloodRequestSchema>;
 export type ListBloodRequestsQueryInput = z.infer<typeof listBloodRequestsQuerySchema>;

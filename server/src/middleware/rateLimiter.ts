@@ -14,8 +14,9 @@ const memoryStore = new Map<string, RateLimitRecord>();
  */
 export const rateLimiter = (windowMs: number = 15 * 60 * 1000, max: number = 15) => {
   return (req: Request, res: Response, next: NextFunction): void => {
-    // In production or behind reverse proxies, use req.ip or x-forwarded-for
-    const clientIp = (req.headers['x-forwarded-for'] as string) || req.ip || 'unknown-ip';
+    // Use Express req.ip (respects `trust proxy` when configured) instead of raw
+    // X-Forwarded-For headers so clients cannot spoof headers to bypass limits.
+    const clientIp = req.ip || req.socket?.remoteAddress || 'unknown-ip';
     const key = `${req.baseUrl || ''}${req.path}:${clientIp}`;
     const now = Date.now();
 
@@ -42,8 +43,8 @@ export const rateLimiter = (windowMs: number = 15 * 60 * 1000, max: number = 15)
   };
 };
 
-// Cleanup expired memory records every 10 minutes
-setInterval(() => {
+// Cleanup expired memory records every 10 minutes without blocking process exit
+const cleanupTimer = setInterval(() => {
   const now = Date.now();
   for (const [key, record] of memoryStore.entries()) {
     if (now > record.resetTime) {
@@ -51,3 +52,4 @@ setInterval(() => {
     }
   }
 }, 10 * 60 * 1000);
+cleanupTimer.unref();

@@ -64,6 +64,7 @@ enum OrgResponseStatus {
   CONFIRMED
   EXPIRED
   REJECTED
+  CANCELLED
 }
 
 enum DonorResponseStatus {
@@ -253,6 +254,7 @@ model OrgResponse {
   id             String            @id @default(uuid()) @db.Uuid
   requestId      String            @map("request_id") @db.Uuid
   organizationId String            @map("organization_id") @db.Uuid
+  bloodType      BloodType         @map("blood_type")
   unitsOffered   Int               @map("units_offered")
   status         OrgResponseStatus @default(OFFERED)
   reservedAt     DateTime?         @map("reserved_at")
@@ -265,6 +267,7 @@ model OrgResponse {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([requestId, organizationId])
+  @@index([organizationId, bloodType, status, expiresAt])
   @@map("org_responses")
 }
 

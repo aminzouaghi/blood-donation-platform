@@ -1,14 +1,16 @@
 import type { AlertDispatchSummary } from '../../types/bloodRequest';
 import {
   formatAlertedDonorsTarget,
+  formatAlertedOrgsTarget,
   formatDonorsCount,
+  formatOrgsCount,
 } from '../../lib/formatters';
 
 export const BLOOD_REQUEST_PANEL_NOTICE =
-  'يظهر الطلب للمتبرعين المتطابقين داخل حساباتهم في المنصة فقط، ولا تُرسل رسائل نصية ولا بريد ولا إشعارات هاتفية، فمن لم يفتح حسابه لن يعلم بالطلب. لا تُنبَّه المؤسسات الأخرى بعد، ولا يتوسع النطاق تلقائيًا. لا تعتمد على المنصة وحدها في حالة طارئة.';
+  'يظهر الطلب للمتبرعين والمؤسسات المتطابقة داخل حساباتهم في المنصة فقط، ولا تُرسل رسائل نصية ولا بريد ولا إشعارات هاتفية، فمن لم يفتح حسابه لن يعلم بالطلب. لا يتوسع النطاق تلقائيًا، وحجز العروض مؤقت لمدة 60 دقيقة دون خصم فعلي للمخزون بعد. لا تعتمد على المنصة وحدها في حالة طارئة.';
 
 export const SUSPENDED_RESPONSES_NOTICE =
-  'لا يمكن الاطلاع على استجابات المتبرعين أثناء تعليق التوثيق.';
+  'لا يمكن الاطلاع على استجابات المتبرعين أو عروض المؤسسات أثناء تعليق التوثيق.';
 
 export const DONOR_CONTACT_CONFIRM_TEXT =
   'سيُسجَّل اطلاعك على هذا الرقم باسمك في سجل المنصة. استعمله للتنسيق مع المتبرع حول التبرع فقط.';
@@ -30,17 +32,34 @@ export function formatBloodRequestCreationFeedback(
     };
   }
 
+  const donorsTotal = alerts.donorsAlertedTotal;
+  const orgsTotal = alerts.orgsAlertedTotal ?? 0;
+
   if (alerts.status === 'SENT') {
-    if (alerts.donorsAlertedTotal > 0) {
+    if (donorsTotal > 0 && orgsTotal > 0) {
       return {
         variant: 'success',
-        message: `سُجّل الطلب وظهر ${formatAlertedDonorsTarget(alerts.donorsAlertedTotal)}.`,
+        message: `سُجّل الطلب وظهر ${formatAlertedDonorsTarget(donorsTotal)} و${formatAlertedOrgsTarget(orgsTotal)}.`,
+        showRetry: false,
+      };
+    }
+    if (donorsTotal > 0) {
+      return {
+        variant: 'success',
+        message: `سُجّل الطلب وظهر ${formatAlertedDonorsTarget(donorsTotal)}.`,
+        showRetry: false,
+      };
+    }
+    if (orgsTotal > 0) {
+      return {
+        variant: 'success',
+        message: `سُجّل الطلب وظهر ${formatAlertedOrgsTarget(orgsTotal)} داخل المنصة.`,
         showRetry: false,
       };
     }
     return {
       variant: 'success',
-      message: 'سُجّل الطلب، ولا يوجد متبرعون مؤهلون ضمن النطاق حاليًا.',
+      message: 'سُجّل الطلب، ولا توجد مؤسسات أو متبرعون مؤهلون ضمن النطاق حاليًا.',
       showRetry: false,
     };
   }
@@ -48,7 +67,7 @@ export function formatBloodRequestCreationFeedback(
   if (alerts.status === 'FAILED') {
     return {
       variant: 'warning',
-      message: 'سُجّل الطلب لكن تعذر تنبيه المتبرعين. أعد المحاولة.',
+      message: 'سُجّل الطلب لكن تعذر إرسال التنبيهات. أعد المحاولة.',
       showRetry: true,
     };
   }
@@ -84,15 +103,34 @@ export function formatRetryAlertsFeedback(
     };
   }
 
-  if (alerts.donorsAlerted > 0) {
+  const donorsNew = alerts.donorsAlerted;
+  const donorsTotal = alerts.donorsAlertedTotal;
+  const orgsNew = alerts.orgsAlerted ?? 0;
+  const orgsTotal = alerts.orgsAlertedTotal ?? 0;
+
+  if (donorsNew > 0 && orgsNew > 0) {
     return {
       variant: 'success',
-      message: `تم تنبيه ${formatDonorsCount(alerts.donorsAlerted)} جديدًا داخل حساباتهم (الإجمالي: ${formatDonorsCount(alerts.donorsAlertedTotal)}).`,
+      message: `تم تنبيه ${formatDonorsCount(donorsNew)} و${formatOrgsCount(orgsNew)} جدد داخل حساباتهم (الإجمالي: ${formatDonorsCount(donorsTotal)} و${formatOrgsCount(orgsTotal)}).`,
+    };
+  }
+
+  if (donorsNew > 0) {
+    return {
+      variant: 'success',
+      message: `تم تنبيه ${formatDonorsCount(donorsNew)} جديدًا داخل حساباتهم (الإجمالي: ${formatDonorsCount(donorsTotal)}).`,
+    };
+  }
+
+  if (orgsNew > 0) {
+    return {
+      variant: 'success',
+      message: `تم تنبيه ${formatOrgsCount(orgsNew)} جديدة داخل المنصة (الإجمالي: ${formatOrgsCount(orgsTotal)}).`,
     };
   }
 
   return {
     variant: 'success',
-    message: 'لا يوجد متبرعون جدد لإرسال التنبيه إليهم في الجولة الحالية.',
+    message: 'لا يوجد متبرعون أو مؤسسات جديدة لإرسال التنبيه إليهم في الجولة الحالية.',
   };
 }
