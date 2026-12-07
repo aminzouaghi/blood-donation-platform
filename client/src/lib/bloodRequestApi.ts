@@ -1,4 +1,5 @@
 import type {
+  AdminBloodRequestsResponse,
   BloodRequestMutationResponse,
   CancelBloodRequestPayload,
   CreateBloodRequestPayload,
@@ -57,4 +58,11 @@ export async function retryRequestAlerts(
       method: 'POST',
     }
   );
+}
+
+export async function fetchAdminBloodRequests(
+  status?: RequestStatus
+): Promise<AdminBloodRequestsResponse> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : '';
+  return apiFetch<AdminBloodRequestsResponse>(`/admin/blood-requests${query}`);
 }

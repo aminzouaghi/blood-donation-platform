@@ -25,6 +25,7 @@ import type { OrganizationDetail } from '../../types/auth';
 import type { StockItem, StockThresholds } from '../../types/stock';
 import { Card, Badge, Button, ModalPortal } from '../ui';
 import { StockReadOnlyTable } from '../stock';
+import { AdminBloodRequestsPanel } from './AdminBloodRequestsPanel';
 import { fetchStock } from '../../lib/stockApi';
 import { formatAccountCount, formatDate } from '../../lib/formatters';
 import { getOrgStatus } from '../../lib/organization';
@@ -869,6 +870,9 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
           )}
         </div>
       </Card>
+
+      {/* 4. Super Admin Read-Only Blood Requests Monitoring */}
+      <AdminBloodRequestsPanel />
 
       {/* 5. Accessible Confirmation Modal */}
       {confirmDialog.isOpen && confirmDialog.org && (

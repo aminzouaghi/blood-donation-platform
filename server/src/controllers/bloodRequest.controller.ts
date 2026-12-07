@@ -5,6 +5,7 @@ import {
   closeBloodRequest,
   createBloodRequestAndDispatchAlerts,
   getBloodRequestById,
+  listAdminBloodRequests,
   listBloodRequests,
   retryBloodRequestAlertDispatch,
 } from '../services/bloodRequest.service.js';
@@ -309,6 +310,21 @@ export const cancelBloodRequestHandler = async (
       message: 'تم إلغاء طلب الدم بنجاح.',
       bloodRequest,
     });
+  } catch (err) {
+    handleServiceError(res, next, err);
+  }
+};
+
+export const listAdminBloodRequestsHandler = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  const { status } = req.query as ListBloodRequestsQueryInput;
+
+  try {
+    const result = await listAdminBloodRequests(status);
+    res.json(result);
   } catch (err) {
     handleServiceError(res, next, err);
   }
