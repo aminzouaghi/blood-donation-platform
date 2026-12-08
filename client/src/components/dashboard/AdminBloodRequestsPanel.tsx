@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState, type FC } from 'react';
 import {
   Activity,
   Building2,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
   Droplet,
   Inbox,
   RefreshCw,
@@ -9,6 +12,7 @@ import {
 } from 'lucide-react';
 import type {
   AdminBloodRequestItem,
+  AdminBloodRequestsPagination,
   AdminBloodRequestsSummary,
   RequestStatus,
 } from '../../types/bloodRequest';
@@ -25,8 +29,10 @@ import { Alert, BloodTypeLabel, Button, Card } from '../ui';
 import { RequestStatusBadge, UrgencyBadge } from '../bloodRequest/BloodRequestBadges';
 
 const VISIBILITY_REFETCH_MIN_MS = 30_000;
+const PAGE_SIZE = 10;
 
-type AdminStatusFilter = 'ALL' | RequestStatus;
+type AdminStatusFilter = 'NON_CANCELLED' | RequestStatus;
+type AdminDaysFilter = '3' | '7' | '30' | 'ALL';
 
 const DEFAULT_SUMMARY: AdminBloodRequestsSummary = {
   total: 0,
@@ -36,61 +42,98 @@ const DEFAULT_SUMMARY: AdminBloodRequestsSummary = {
   cancelled: 0,
 };
 
+const DEFAULT_PAGINATION: AdminBloodRequestsPagination = {
+  page: 1,
+  limit: PAGE_SIZE,
+  totalItems: 0,
+  totalPages: 1,
+};
+
 const FILTER_TABS: readonly { id: AdminStatusFilter; label: string }[] = [
-  { id: 'ALL', label: 'الكل' },
+  { id: 'NON_CANCELLED', label: 'النشطة والمكتملة' },
   { id: 'OPEN', label: 'مفتوح' },
   { id: 'FULFILLED', label: 'مكتمل' },
   { id: 'CLOSED', label: 'مغلق' },
   { id: 'CANCELLED', label: 'ملغى' },
 ] as const;
 
+const DAYS_OPTIONS: readonly { id: AdminDaysFilter; label: string }[] = [
+  { id: '3', label: 'آخر 3 أيام' },
+  { id: '7', label: 'آخر 7 أيام' },
+  { id: '30', label: 'آخر 30 يوماً' },
+  { id: 'ALL', label: 'كل الأوقات' },
+] as const;
+
 export const AdminBloodRequestsPanel: FC = () => {
-  const [statusFilter, setStatusFilter] = useState<AdminStatusFilter>('ALL');
+  const [statusFilter, setStatusFilter] = useState<AdminStatusFilter>('NON_CANCELLED');
+  const [daysFilter, setDaysFilter] = useState<AdminDaysFilter>('3');
+  const [page, setPage] = useState(1);
   const [requests, setRequests] = useState<AdminBloodRequestItem[]>([]);
   const [summary, setSummary] = useState<AdminBloodRequestsSummary>(DEFAULT_SUMMARY);
+  const [pagination, setPagination] =
+    useState<AdminBloodRequestsPagination>(DEFAULT_PAGINATION);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const lastFetchAtRef = useRef<number>(0);
 
-  const loadRequests = useCallback(async (filter: AdminStatusFilter) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const apiStatus = filter === 'ALL' ? undefined : filter;
-      const data = await fetchAdminBloodRequests(apiStatus);
-      setRequests(data.bloodRequests);
-      setSummary(data.summary);
-      lastFetchAtRef.current = Date.now();
-    } catch (err) {
-      if ((err as { handled?: boolean })?.handled) {
-        return;
+  const loadRequests = useCallback(
+    async (filter: AdminStatusFilter, days: AdminDaysFilter, currentPage: number) => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const data = await fetchAdminBloodRequests({
+          status: filter === 'NON_CANCELLED' ? undefined : filter,
+          excludeCancelled: filter === 'NON_CANCELLED',
+          days: days === 'ALL' ? undefined : Number(days),
+          page: currentPage,
+          limit: PAGE_SIZE,
+        });
+        setRequests(data.bloodRequests);
+        setSummary(data.summary);
+        setPagination(data.pagination);
+        lastFetchAtRef.current = Date.now();
+      } catch (err) {
+        if ((err as { handled?: boolean })?.handled) {
+          return;
+        }
+        setError(toArabicError(err, 'تعذر تحميل سجل طلبات الدم على المنصة.'));
+      } finally {
+        setIsLoading(false);
       }
-      setError(toArabicError(err, 'تعذر تحميل سجل طلبات الدم على المنصة.'));
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
-    loadRequests(statusFilter);
-  }, [statusFilter, loadRequests]);
+    loadRequests(statusFilter, daysFilter, page);
+  }, [statusFilter, daysFilter, page, loadRequests]);
 
   useEffect(() => {
     const handleVisibility = () => {
       if (document.visibilityState !== 'visible') return;
       if (Date.now() - lastFetchAtRef.current < VISIBILITY_REFETCH_MIN_MS) return;
-      loadRequests(statusFilter);
+      loadRequests(statusFilter, daysFilter, page);
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [statusFilter, loadRequests]);
+  }, [statusFilter, daysFilter, page, loadRequests]);
+
+  const handleStatusChange = (nextStatus: AdminStatusFilter) => {
+    setStatusFilter(nextStatus);
+    setPage(1);
+  };
+
+  const handleDaysChange = (nextDays: AdminDaysFilter) => {
+    setDaysFilter(nextDays);
+    setPage(1);
+  };
 
   const getTabCount = (tabId: AdminStatusFilter): number => {
     switch (tabId) {
-      case 'ALL':
-        return summary.total;
+      case 'NON_CANCELLED':
+        return summary.open + summary.fulfilled + summary.closed;
       case 'OPEN':
         return summary.open;
       case 'FULFILLED':
@@ -134,7 +177,7 @@ export const AdminBloodRequestsPanel: FC = () => {
                   type="button"
                   role="tab"
                   aria-selected={isActive}
-                  onClick={() => setStatusFilter(tab.id)}
+                  onClick={() => handleStatusChange(tab.id)}
                   className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
                     isActive
                       ? 'bg-surface text-ink shadow-sm border border-border-subtle'
@@ -156,11 +199,30 @@ export const AdminBloodRequestsPanel: FC = () => {
             })}
           </div>
 
+          <div className="flex items-center gap-2 bg-app px-3 py-1.5 rounded-xl border border-border-subtle min-h-[42px]">
+            <Calendar className="w-4 h-4 text-ink-muted shrink-0" />
+            <label htmlFor="admin-days-filter" className="sr-only">
+              النطاق الزمني
+            </label>
+            <select
+              id="admin-days-filter"
+              value={daysFilter}
+              onChange={(e) => handleDaysChange(e.target.value as AdminDaysFilter)}
+              className="bg-transparent text-xs font-semibold text-ink outline-none cursor-pointer"
+            >
+              {DAYS_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => loadRequests(statusFilter)}
+            onClick={() => loadRequests(statusFilter, daysFilter, page)}
             disabled={isLoading}
             icon={
               <RefreshCw
@@ -182,7 +244,7 @@ export const AdminBloodRequestsPanel: FC = () => {
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => loadRequests(statusFilter)}
+              onClick={() => loadRequests(statusFilter, daysFilter, page)}
             >
               إعادة المحاولة
             </Button>
@@ -405,6 +467,38 @@ export const AdminBloodRequestsPanel: FC = () => {
                 })}
               </tbody>
             </table>
+          </div>
+
+          {/* Pagination Footer */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-border-divider text-xs text-ink-muted">
+            <span>
+              صفحة <strong className="text-ink">{pagination.page}</strong> من{' '}
+              <strong className="text-ink">{pagination.totalPages}</strong> (إجمالي{' '}
+              <strong className="text-ink">{pagination.totalItems}</strong> طلب)
+            </span>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isLoading || pagination.page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                icon={<ChevronRight className="w-4 h-4" />}
+              >
+                السابق
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isLoading || pagination.page >= pagination.totalPages}
+                onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                icon={<ChevronLeft className="w-4 h-4" />}
+              >
+                التالي
+              </Button>
+            </div>
           </div>
         </>
       )}

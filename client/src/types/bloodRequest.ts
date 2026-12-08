@@ -91,7 +91,15 @@ export interface AdminBloodRequestsSummary {
   cancelled: number;
 }
 
+export interface AdminBloodRequestsPagination {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+}
+
 export interface AdminBloodRequestsResponse {
   summary: AdminBloodRequestsSummary;
   bloodRequests: AdminBloodRequestItem[];
+  pagination: AdminBloodRequestsPagination;
 }

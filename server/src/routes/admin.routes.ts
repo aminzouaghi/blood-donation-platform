@@ -4,7 +4,7 @@ import { listAdminBloodRequestsHandler } from '../controllers/bloodRequest.contr
 import { authenticateToken, requireRole } from '../middleware/auth.js';
 import { rateLimiter } from '../middleware/rateLimiter.js';
 import { validateQuery } from '../middleware/validate.js';
-import { listBloodRequestsQuerySchema } from '../schemas/bloodRequest.schemas.js';
+import { listAdminBloodRequestsQuerySchema } from '../schemas/bloodRequest.schemas.js';
 
 const router = Router();
 
@@ -13,7 +13,7 @@ router.use(authenticateToken, requireRole(Role.SUPER_ADMIN));
 router.get(
   '/blood-requests',
   rateLimiter(15 * 60 * 1000, 60),
-  validateQuery(listBloodRequestsQuerySchema),
+  validateQuery(listAdminBloodRequestsQuerySchema),
   listAdminBloodRequestsHandler
 );
 

@@ -25,6 +25,7 @@ import {
   CancelBloodRequestInput,
   ConfirmDonorDonationInput,
   CreateBloodRequestInput,
+  ListAdminBloodRequestsQueryInput,
   ListBloodRequestsQueryInput,
 } from '../schemas/bloodRequest.schemas.js';
 
@@ -320,10 +321,17 @@ export const listAdminBloodRequestsHandler = async (
   res: Response,
   next: NextFunction
 ): Promise<void> => {
-  const { status } = req.query as ListBloodRequestsQueryInput;
+  const { status, excludeCancelled, days, page, limit } =
+    req.query as unknown as ListAdminBloodRequestsQueryInput;
 
   try {
-    const result = await listAdminBloodRequests(status);
+    const result = await listAdminBloodRequests({
+      status,
+      excludeCancelled,
+      days,
+      page,
+      limit,
+    });
     res.json(result);
   } catch (err) {
     handleServiceError(res, next, err);

@@ -83,6 +83,21 @@ export const listBloodRequestsQuerySchema = z.object({
     .optional(),
 });
 
+export const listAdminBloodRequestsQuerySchema = z.object({
+  status: z
+    .nativeEnum(RequestStatus, {
+      errorMap: () => ({ message: 'حالة الطلب المحددة غير صالحة.' }),
+    })
+    .optional(),
+  excludeCancelled: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((val) => val === 'true'),
+  days: z.coerce.number().int().min(1).max(365).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
+
 export type BloodRequestIdParamInput = z.infer<typeof bloodRequestIdParamSchema>;
 export type DonorResponseContactParamsInput = z.infer<typeof donorResponseContactParamsSchema>;
 export type OrgResponseReserveParamsInput = z.infer<typeof orgResponseReserveParamsSchema>;
@@ -90,3 +105,4 @@ export type CreateBloodRequestInput = z.infer<typeof createBloodRequestSchema>;
 export type CancelBloodRequestInput = z.infer<typeof cancelBloodRequestSchema>;
 export type ConfirmDonorDonationInput = z.infer<typeof confirmDonorDonationSchema>;
 export type ListBloodRequestsQueryInput = z.infer<typeof listBloodRequestsQuerySchema>;
+export type ListAdminBloodRequestsQueryInput = z.infer<typeof listAdminBloodRequestsQuerySchema>;

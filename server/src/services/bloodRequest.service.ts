@@ -662,12 +662,26 @@ export interface AdminBloodRequestsSummaryDto {
   cancelled: number;
 }
 
+export interface AdminBloodRequestsPaginationDto {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+}
+
 export interface AdminBloodRequestsListResult {
   summary: AdminBloodRequestsSummaryDto;
   bloodRequests: AdminBloodRequestItemDto[];
+  pagination: AdminBloodRequestsPaginationDto;
 }
 
-export const ADMIN_BLOOD_REQUESTS_LIMIT = 100;
+export interface ListAdminBloodRequestsOptions {
+  status?: RequestStatus;
+  excludeCancelled?: boolean;
+  days?: number;
+  page?: number;
+  limit?: number;
+}
 
 /**
  * List platform blood requests for SUPER_ADMIN read-only monitoring.
@@ -675,17 +689,32 @@ export const ADMIN_BLOOD_REQUESTS_LIMIT = 100;
  * response, and confirmation counts with zero donor PII.
  */
 export async function listAdminBloodRequests(
-  status?: RequestStatus
+  options: ListAdminBloodRequestsOptions = {}
 ): Promise<AdminBloodRequestsListResult> {
-  const [statusGroups, rows] = await Promise.all([
+  const { status, excludeCancelled = false, days, page = 1, limit = 10 } = options;
+
+  const createdAtFilter = days
+    ? { createdAt: { gte: new Date(Date.now() - days * 24 * 60 * 60 * 1000) } }
+    : {};
+
+  const where = status
+    ? { status, ...createdAtFilter }
+    : excludeCancelled
+      ? { status: { not: RequestStatus.CANCELLED }, ...createdAtFilter }
+      : createdAtFilter;
+
+  const [statusGroups, totalItems, rows] = await Promise.all([
     prisma.bloodRequest.groupBy({
       by: ['status'],
+      where: createdAtFilter,
       _count: { _all: true },
     }),
+    prisma.bloodRequest.count({ where }),
     prisma.bloodRequest.findMany({
-      where: status ? { status } : undefined,
+      where,
       orderBy: { createdAt: 'desc' },
-      take: ADMIN_BLOOD_REQUESTS_LIMIT,
+      skip: (page - 1) * limit,
+      take: limit,
       select: {
         ...BLOOD_REQUEST_SELECT,
         organization: {
@@ -699,6 +728,14 @@ export async function listAdminBloodRequests(
       },
     }),
   ]);
+
+  const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+  const pagination: AdminBloodRequestsPaginationDto = {
+    page,
+    limit,
+    totalItems,
+    totalPages,
+  };
 
   const summary: AdminBloodRequestsSummaryDto = {
     total: 0,
@@ -718,7 +755,7 @@ export async function listAdminBloodRequests(
   }
 
   if (rows.length === 0) {
-    return { summary, bloodRequests: [] };
+    return { summary, bloodRequests: [], pagination };
   }
 
   const requestIds = rows.map((row) => row.id);
@@ -798,6 +835,7 @@ export async function listAdminBloodRequests(
 
   return {
     summary,
+    pagination,
     bloodRequests: rows.map((row) => ({
       ...formatBloodRequest(row),
       organization: {
