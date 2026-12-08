@@ -32,7 +32,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const errorId = `${inputId}-error`;
     const helperId = `${inputId}-helper`;
 
-    const isLtr = props.dir === 'ltr';
+    const isLtr = props.dir === 'ltr' || props.type === 'tel';
     const paddingLeftClass = isLtr
       ? endIcon
         ? 'pl-14'
