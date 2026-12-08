@@ -178,7 +178,7 @@ export const AdminBloodRequestsPanel: FC = () => {
 
   return (
     <Card className="p-5 sm:p-7 bg-surface border-border-subtle shadow-card space-y-6">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-border-divider">
+      <div className="flex flex-col gap-4 pb-5 border-b border-border-divider">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 flex-wrap">
             <Activity className="w-5 h-5 text-primary-700 shrink-0" />
@@ -194,7 +194,7 @@ export const AdminBloodRequestsPanel: FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div
             role="tablist"
             aria-label="تصفية طلبات الدم"
@@ -230,7 +230,8 @@ export const AdminBloodRequestsPanel: FC = () => {
             })}
           </div>
 
-          <div ref={daysDropdownRef} className="relative">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div ref={daysDropdownRef} className="relative">
             <button
               type="button"
               aria-haspopup="listbox"
@@ -297,6 +298,7 @@ export const AdminBloodRequestsPanel: FC = () => {
           >
             تحديث
           </Button>
+          </div>
         </div>
       </div>
 
