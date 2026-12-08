@@ -4,6 +4,7 @@ import type { StockItem, StockThresholds } from '../../types/stock';
 import type { BloodRequestItem } from '../../types/bloodRequest';
 import { fetchStock } from '../../lib/stockApi';
 import { fetchBloodRequests } from '../../lib/bloodRequestApi';
+import { buildSmoothAreaPath, buildSmoothLinePath } from '../../lib/chartPaths';
 import { BloodTypeLabel, Card } from '../ui';
 
 interface OrgAnalyticsSectionProps {
@@ -157,10 +158,14 @@ export const OrgAnalyticsSection: FC<OrgAnalyticsSectionProps> = ({
     series.length <= 1 ? padX + innerWidth / 2 : padX + (index / (series.length - 1)) * innerWidth;
   const getY = (val: number) => padTop + innerHeight - (val / maxUnits) * innerHeight;
 
+  const buildPoints = (key: 'unitsNeeded' | 'unitsConfirmed') =>
+    series.map((p, idx) => ({ x: getX(idx), y: getY(p[key]) }));
+
   const buildLinePath = (key: 'unitsNeeded' | 'unitsConfirmed') =>
-    series
-      .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${getX(idx).toFixed(1)} ${getY(p[key]).toFixed(1)}`)
-      .join(' ');
+    buildSmoothLinePath(buildPoints(key));
+
+  const buildAreaPath = (key: 'unitsNeeded' | 'unitsConfirmed') =>
+    buildSmoothAreaPath(buildPoints(key), padTop + innerHeight);
 
   const hoveredPoint = hoveredIdx !== null ? series[hoveredIdx] : null;
 
@@ -319,6 +324,17 @@ export const OrgAnalyticsSection: FC<OrgAnalyticsSectionProps> = ({
               role="img"
               aria-label="منحنى نشاط طلبات المؤسسة"
             >
+              <defs>
+                <linearGradient id="orgNeededAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#881337" stopOpacity="0.16" />
+                  <stop offset="100%" stopColor="#881337" stopOpacity="0.01" />
+                </linearGradient>
+                <linearGradient id="orgConfirmedAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0f766e" stopOpacity="0.16" />
+                  <stop offset="100%" stopColor="#0f766e" stopOpacity="0.01" />
+                </linearGradient>
+              </defs>
+
               {[0, 0.5, 1].map((ratio) => {
                 const y = padTop + innerHeight * (1 - ratio);
                 return (
@@ -334,6 +350,9 @@ export const OrgAnalyticsSection: FC<OrgAnalyticsSectionProps> = ({
                   />
                 );
               })}
+
+              <path d={buildAreaPath('unitsNeeded')} fill="url(#orgNeededAreaGrad)" />
+              <path d={buildAreaPath('unitsConfirmed')} fill="url(#orgConfirmedAreaGrad)" />
 
               <path
                 d={buildLinePath('unitsNeeded')}

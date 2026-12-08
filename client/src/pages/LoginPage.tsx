@@ -56,82 +56,77 @@ export const LoginPage: FC = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center py-6 px-3 sm:py-8 sm:px-6 lg:px-8">
-      <div className="w-full max-w-5xl bg-surface rounded-3xl border border-border-subtle/80 shadow-card overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-        {/* Identity & Mission Panel:
-            - Mobile (< lg): Compact top banner showing brand & brief tagline.
-            - Desktop (>= lg): Right-side panel in RTL flush against the form panel,
-              with solid primary-800 surface, lighter inner card (primary-700),
-              clean numbered feature list, and subtle circular background arcs.
-        */}
-        <div className="lg:col-span-5 relative overflow-hidden bg-primary-800 text-white p-4 sm:p-6 lg:p-8 flex flex-col justify-center lg:gap-8">
+    <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center py-4 px-3 sm:py-6 sm:px-4">
+      <div className="w-full max-w-[780px] bg-surface rounded-2xl border border-border-subtle/80 shadow-card overflow-hidden grid grid-cols-1 lg:grid-cols-[240px_1fr]">
+        {/* Identity & Mission Panel */}
+        <div className="relative overflow-hidden bg-primary-800 text-white p-4 sm:p-5 flex flex-col justify-center lg:gap-4">
           {/* Decorative concentric circular rings (bottom-left in RTL) */}
           <svg
             aria-hidden="true"
             viewBox="0 0 280 280"
             fill="none"
-            className="hidden lg:block pointer-events-none select-none absolute bottom-0 end-0 w-72 h-72 text-white/10"
+            className="hidden lg:block pointer-events-none select-none absolute bottom-0 end-0 w-40 h-40 text-white/10"
           >
             <circle cx="30" cy="250" r="130" stroke="currentColor" strokeWidth="1.25" />
             <circle cx="30" cy="250" r="205" stroke="currentColor" strokeWidth="1.25" />
           </svg>
 
           {/* Brand Identity Header */}
-          <div className="relative z-10 flex items-center gap-3 lg:flex-col lg:items-start lg:gap-3">
-            <div className="flex items-center gap-3">
-              <div className="inline-flex items-center justify-center rounded-xl lg:rounded-2xl bg-white px-2.5 py-1.5 border border-white/20 shrink-0">
+          <div className="relative z-10 flex items-center gap-2.5 lg:flex-col lg:items-start lg:gap-1.5">
+            <div className="flex items-center gap-2">
+              <div className="inline-flex items-center justify-center rounded-lg bg-white px-2 py-1 border border-white/20 shrink-0">
                 <img
                   src={nabdLogo}
                   alt="نبض"
-                  className="h-7 sm:h-8 lg:h-9 w-auto object-contain"
+                  className="h-5 sm:h-6 w-auto object-contain"
                 />
               </div>
-              <h1 className="hidden lg:block text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight text-balance">
+              <h1 className="hidden lg:block text-xl lg:text-2xl font-extrabold tracking-tight text-white leading-tight text-balance">
                 نبض
               </h1>
             </div>
-            <p className="text-xs sm:text-sm lg:text-base text-primary-100 font-normal leading-relaxed text-balance">
+            <p className="text-xs text-primary-100 font-normal leading-relaxed text-balance">
               منصة تنسيق التبرع بالدم بالجزائر
             </p>
           </div>
 
           {/* Middle Inner Card: Lighter burgundy surface (primary-700) */}
-          <div className="hidden lg:block relative z-10 rounded-2xl bg-primary-700 border border-white/10 p-6">
-            <p className="text-base font-bold text-white leading-relaxed text-balance mb-2">
+          <div className="hidden lg:block relative z-10 rounded-xl bg-primary-700 border border-white/10 p-3">
+            <p className="text-xs font-bold text-white leading-relaxed text-balance mb-1">
               «قطرة دم واحدة كفيلة بإحياء نفس وإنقاذ حياة»
             </p>
-            <p className="text-sm text-primary-100 font-normal leading-relaxed text-balance">
+            <p className="text-[11px] text-primary-100 font-normal leading-relaxed text-balance">
               تنسيق موثوق ولحظي لإنقاذ الأرواح في 58 ولاية.
             </p>
           </div>
 
           {/* Bottom Value Props: Clean numbered list (01, 02, 03) without boxed icons */}
-          <div className="hidden lg:flex lg:flex-col space-y-4 relative z-10">
-            <div className="flex items-baseline gap-3">
-              <span className="text-sm font-bold text-primary-200 tabular-nums shrink-0">01</span>
+          <div className="hidden lg:flex lg:flex-col space-y-2.5 relative z-10">
+            <div className="flex items-baseline gap-2">
+              <span className="text-[11px] font-bold text-primary-200 tabular-nums shrink-0">01</span>
               <div>
-                <h4 className="text-sm font-bold text-white mb-1 text-balance">ربط وتنسيق موثوق</h4>
-                <p className="text-xs sm:text-sm text-primary-100/90 font-normal leading-relaxed text-balance">
+                <h4 className="text-xs font-bold text-white mb-0.5 text-balance">ربط وتنسيق موثوق</h4>
+                <p className="text-[11px] text-primary-100/90 font-normal leading-relaxed text-balance">
                   شبكة وطنية تربط المنشآت الصحية بالمشرفين والمتبرعين.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-baseline gap-3">
-              <span className="text-sm font-bold text-primary-200 tabular-nums shrink-0">02</span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-[11px] font-bold text-primary-200 tabular-nums shrink-0">02</span>
               <div>
-                <h4 className="text-sm font-bold text-white mb-1 text-balance">اعتماد رسمي موثق</h4>
-                <p className="text-xs sm:text-sm text-primary-100/90 font-normal leading-relaxed text-balance">
+                <h4 className="text-xs font-bold text-white mb-0.5 text-balance">اعتماد رسمي موثق</h4>
+                <p className="text-[11px] text-primary-100/90 font-normal leading-relaxed text-balance">
                   تدقيق معتمد للمنشآت الصحية لحماية المرضى وضمان سلامة البيانات.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-baseline gap-3">
-              <span className="text-sm font-bold text-primary-200 tabular-nums shrink-0">03</span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-[11px] font-bold text-primary-200 tabular-nums shrink-0">03</span>
               <div>
-                <h4 className="text-sm font-bold text-white mb-1 text-balance">مجتمع متبرعين واعد</h4>
-                <p className="text-xs sm:text-sm text-primary-100/90 font-normal leading-relaxed text-balance">
+                <h4 className="text-xs font-bold text-white mb-0.5 text-balance">مجتمع متبرعين واعد</h4>
+                <p className="text-[11px] text-primary-100/90 font-normal leading-relaxed text-balance">
                   جاهزية لحظية واستجابة كريمة لإنقاذ الأرواح في كافة الولايات.
                 </p>
               </div>
@@ -140,9 +135,9 @@ export const LoginPage: FC = () => {
         </div>
 
         {/* Form Panel: Left side in RTL on desktop, flush with the side panel */}
-        <div className="lg:col-span-7 p-6 sm:p-8 lg:p-8 flex flex-col justify-center">
-          <div className="mb-6">
-            <h2 className="text-2xl sm:text-3xl font-bold text-ink mb-2">
+        <div className="p-5 sm:p-6 flex flex-col justify-center">
+          <div className="mb-4">
+            <h2 className="text-xl sm:text-2xl font-bold text-ink mb-1">
               تسجيل الدخول
             </h2>
             <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
@@ -183,7 +178,7 @@ export const LoginPage: FC = () => {
             </Alert>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <Input
               id="login-email"
               type="email"
@@ -196,7 +191,7 @@ export const LoginPage: FC = () => {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="example@bloodnetwork.dz"
               startIcon={<Mail className="w-4 h-4" />}
-              className="min-h-[48px]"
+              className="min-h-[42px]"
             />
 
             <div>
@@ -212,7 +207,7 @@ export const LoginPage: FC = () => {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 startIcon={<Lock className="w-4 h-4" />}
-                className="min-h-[48px]"
+                className="min-h-[42px]"
                 endIcon={
                   <button
                     type="button"
@@ -237,9 +232,9 @@ export const LoginPage: FC = () => {
             <Button
               type="submit"
               variant="primary"
-              size="lg"
+              size="md"
               isLoading={isSubmitting}
-              className="w-full min-h-[48px] shadow-none"
+              className="w-full min-h-[42px] shadow-none"
               icon={<LogIn className="w-4 h-4" />}
             >
               {isSubmitting ? 'جاري التحقق...' : 'دخول'}
@@ -248,56 +243,56 @@ export const LoginPage: FC = () => {
 
           {/* Quick Login Test Profiles (Displayed ONLY in DEV mode) */}
           {import.meta.env.DEV && (
-            <div className="mt-6 pt-6 border-t border-border-divider">
-              <div className="flex items-center gap-2 mb-4">
-                <Sparkles className="w-4 h-4 text-ink-helper shrink-0" />
+            <div className="mt-4 pt-4 border-t border-border-divider">
+              <div className="flex items-center gap-2 mb-2.5">
+                <Sparkles className="w-3.5 h-3.5 text-ink-helper shrink-0" />
                 <p className="text-xs font-semibold text-ink-muted">
                   تجربة سريعة للحسابات النموذجية (Demo Accounts):
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => handleQuickLogin('admin@bloodnetwork.dz', 'AdminPassword123!')}
-                  className="min-h-[44px] flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium rounded-xl bg-surface hover:bg-app text-ink border border-border-subtle hover:border-slate-300 transition-colors duration-150 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+                  className="min-h-[38px] flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-xl bg-surface hover:bg-app text-ink border border-border-subtle hover:border-slate-300 transition-colors duration-150 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
                 >
-                  <Crown className="w-4 h-4 text-ink-muted shrink-0" />
+                  <Crown className="w-3.5 h-3.5 text-ink-muted shrink-0" />
                   <span className="truncate">المشرف العام</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleQuickLogin('manager.cts@bloodnetwork.dz', 'Password123!')}
-                  className="min-h-[44px] flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium rounded-xl bg-surface hover:bg-app text-ink border border-border-subtle hover:border-slate-300 transition-colors duration-150 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+                  className="min-h-[38px] flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-xl bg-surface hover:bg-app text-ink border border-border-subtle hover:border-slate-300 transition-colors duration-150 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
                 >
-                  <Building2 className="w-4 h-4 text-ink-muted shrink-0" />
+                  <Building2 className="w-3.5 h-3.5 text-ink-muted shrink-0" />
                   <span className="truncate">مدير CTS قسنطينة</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleQuickLogin('staff.didouche@bloodnetwork.dz', 'Password123!')}
-                  className="min-h-[44px] flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium rounded-xl bg-surface hover:bg-app text-ink border border-border-subtle hover:border-slate-300 transition-colors duration-150 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+                  className="min-h-[38px] flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-xl bg-surface hover:bg-app text-ink border border-border-subtle hover:border-slate-300 transition-colors duration-150 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
                 >
-                  <Stethoscope className="w-4 h-4 text-ink-muted shrink-0" />
+                  <Stethoscope className="w-3.5 h-3.5 text-ink-muted shrink-0" />
                   <span className="truncate">طاقم مستشفى ديدوش</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => handleQuickLogin('karim.onegat@example.dz', 'Password123!')}
-                  className="min-h-[44px] flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium rounded-xl bg-surface hover:bg-app text-ink border border-border-subtle hover:border-slate-300 transition-colors duration-150 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
+                  onClick={() => handleQuickLogin('aminzouaghi52@gmail.com', 'user1234')}
+                  className="min-h-[38px] flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-xl bg-surface hover:bg-app text-ink border border-border-subtle hover:border-slate-300 transition-colors duration-150 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/20"
                 >
-                  <Droplet className="w-4 h-4 text-ink-muted shrink-0" />
-                  <span className="truncate">متبرع كريم (<bdi dir="ltr" style={{ unicodeBidi: 'isolate' }}>O-</bdi>)</span>
+                  <Droplet className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                  <span className="truncate">متبرع</span>
                 </button>
               </div>
             </div>
           )}
 
           {/* Registration Navigation Links */}
-          <div className="mt-6 pt-6 border-t border-border-divider text-center space-y-3 text-xs sm:text-sm">
+          <div className="mt-4 pt-4 border-t border-border-divider text-center space-y-2 text-xs">
             <div>
               <span className="text-ink-muted">أنت متبرع جديد؟ </span>
               <Link

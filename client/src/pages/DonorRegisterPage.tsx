@@ -169,77 +169,77 @@ export const DonorRegisterPage: FC = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center py-6 px-3 sm:py-8 sm:px-6 lg:px-8">
-      <div className="w-full max-w-5xl bg-surface rounded-3xl border border-border-subtle/80 shadow-card grid grid-cols-1 lg:grid-cols-12">
+    <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center py-4 px-3 sm:py-6 sm:px-4">
+      <div className="w-full max-w-[780px] bg-surface rounded-2xl border border-border-subtle/80 shadow-card grid grid-cols-1 lg:grid-cols-[240px_1fr]">
         {/* Identity & Mission Panel (Right in RTL on desktop, compact top banner on mobile) */}
-        <div className="lg:col-span-5 bg-primary-800 text-white rounded-t-3xl lg:rounded-s-3xl lg:rounded-e-none">
-          <div className="relative overflow-hidden rounded-t-3xl lg:rounded-s-3xl lg:rounded-e-none p-4 sm:p-6 lg:p-8 lg:sticky lg:top-[88px] lg:h-[calc(100vh-7.5rem)] lg:min-h-[580px] lg:max-h-[700px] flex flex-col justify-between gap-6">
+        <div className="bg-primary-800 text-white rounded-t-2xl lg:rounded-s-2xl lg:rounded-e-none">
+          <div className="relative overflow-hidden rounded-t-2xl lg:rounded-s-2xl lg:rounded-e-none p-4 sm:p-5 lg:sticky lg:top-[84px] lg:h-[calc(100vh-7.5rem)] lg:min-h-[400px] lg:max-h-[500px] flex flex-col justify-between gap-3.5">
             {/* Decorative concentric circular rings (bottom-left in RTL) */}
             <svg
               aria-hidden="true"
               viewBox="0 0 280 280"
               fill="none"
-              className="hidden lg:block pointer-events-none select-none absolute bottom-0 end-0 w-72 h-72 text-white/10"
+              className="hidden lg:block pointer-events-none select-none absolute bottom-0 end-0 w-40 h-40 text-white/10"
             >
               <circle cx="30" cy="250" r="130" stroke="currentColor" strokeWidth="1.25" />
               <circle cx="30" cy="250" r="205" stroke="currentColor" strokeWidth="1.25" />
             </svg>
 
           {/* Brand Header */}
-          <div className="relative z-10 flex items-center gap-3 lg:flex-col lg:items-start lg:gap-4">
-            <div className="flex items-center gap-3">
-              <div className="inline-flex items-center justify-center rounded-xl bg-white px-2.5 py-1.5 border border-white/20 shrink-0">
+          <div className="relative z-10 flex items-center gap-2.5 lg:flex-col lg:items-start lg:gap-2">
+            <div className="flex items-center gap-2">
+              <div className="inline-flex items-center justify-center rounded-lg bg-white px-2 py-1 border border-white/20 shrink-0">
                 <img
                   src={nabdLogo}
                   alt="نبض"
-                  className="h-7 sm:h-8 w-auto object-contain"
+                  className="h-5 sm:h-6 w-auto object-contain"
                 />
               </div>
-              <span className="hidden lg:inline-block text-xs font-medium tracking-wide text-primary-200">
+              <span className="hidden lg:inline-block text-[11px] font-medium tracking-wide text-primary-200">
                 نبض / NABD
               </span>
             </div>
 
-            <div className="space-y-2 lg:space-y-3">
-              <h2 className="hidden lg:block text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-snug text-balance">
+            <div className="space-y-1 lg:space-y-1.5">
+              <h2 className="hidden lg:block text-xl lg:text-2xl font-extrabold tracking-tight text-white leading-snug text-balance">
                 كن قريباً
                 <br />
                 ممن يحتاجك.
               </h2>
-              <p className="text-xs sm:text-sm lg:text-base text-primary-100 font-normal leading-relaxed text-balance">
+              <p className="text-xs text-primary-100 font-normal leading-relaxed text-balance">
                 انضم كمتبرع، واجعل استعدادك للعطاء جزءاً من شبكة تنقذ الحياة.
               </p>
             </div>
           </div>
 
           {/* Middle Inner Card: Lighter burgundy surface (primary-700) */}
-          <div className="hidden lg:block relative z-10 rounded-2xl bg-primary-700 border border-white/10 p-6">
-            <p className="text-base font-bold text-white leading-relaxed text-balance mb-2">
+          <div className="hidden lg:block relative z-10 rounded-xl bg-primary-700 border border-white/10 p-3">
+            <p className="text-xs font-bold text-white leading-relaxed text-balance mb-1">
               عطاؤك يبدأ بخطوة
             </p>
-            <p className="text-sm text-primary-100 font-normal leading-relaxed text-balance">
+            <p className="text-[11px] text-primary-100 font-normal leading-relaxed text-balance">
               حدّد فصيلتك وموقعك، وتحكّم في توفّرك للتبرع في أي وقت.
             </p>
           </div>
 
           {/* Bottom Value Props: Clean numbered list (01, 02, 03) */}
-          <div className="hidden lg:flex lg:flex-col space-y-4 relative z-10">
-            <div className="flex items-baseline gap-3">
-              <span className="text-sm font-bold text-primary-200 tabular-nums shrink-0">01</span>
-              <span className="text-sm font-semibold text-white">تواصل أقرب</span>
+          <div className="hidden lg:flex lg:flex-col space-y-2 relative z-10">
+            <div className="flex items-baseline gap-2">
+              <span className="text-[11px] font-bold text-primary-200 tabular-nums shrink-0">01</span>
+              <span className="text-xs font-semibold text-white">تواصل أقرب</span>
             </div>
 
-            <div className="flex items-baseline gap-3">
-              <span className="text-sm font-bold text-primary-200 tabular-nums shrink-0">02</span>
-              <span className="text-sm font-semibold text-white">خصوصية محفوظة</span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-[11px] font-bold text-primary-200 tabular-nums shrink-0">02</span>
+              <span className="text-xs font-semibold text-white">خصوصية محفوظة</span>
             </div>
 
-            <div className="flex items-baseline gap-3">
-              <span className="text-sm font-bold text-primary-200 tabular-nums shrink-0">03</span>
-              <span className="text-sm font-semibold text-white">عطاء يصنع الفرق</span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-[11px] font-bold text-primary-200 tabular-nums shrink-0">03</span>
+              <span className="text-xs font-semibold text-white">عطاء يصنع الفرق</span>
             </div>
 
-            <p className="pt-4 text-xs text-primary-200/90 leading-relaxed">
+            <p className="pt-1.5 text-[11px] text-primary-200/90 leading-relaxed">
               لا نجمع أي بيانات طبية خاصة بالمرضى.
             </p>
           </div>
@@ -247,10 +247,10 @@ export const DonorRegisterPage: FC = () => {
         </div>
 
         {/* Form Panel (Left in RTL on desktop, flush with side panel) */}
-        <div className="lg:col-span-7 p-6 sm:p-8 lg:p-8 flex flex-col justify-center">
+        <div className="p-5 sm:p-6 flex flex-col justify-center">
           {/* Header */}
-          <div className="mb-6">
-            <h1 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight mb-2">
+          <div className="mb-4">
+            <h1 className="text-xl sm:text-2xl font-bold text-ink tracking-tight mb-1">
               تسجيل متبرع جديد
             </h1>
             <p className="text-xs sm:text-sm text-ink-muted leading-relaxed text-balance">
@@ -260,12 +260,12 @@ export const DonorRegisterPage: FC = () => {
 
           {/* Error Summary Banner with accessibility live region */}
           {error && (
-            <Alert variant="danger" role="alert" aria-live="polite" className="mb-6">
+            <Alert variant="danger" role="alert" aria-live="polite" className="mb-4">
               {error}
             </Alert>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
             {/* 1. Account Details Section */}
             <div className="space-y-4">
               <div className="pb-2 border-b border-border-divider">

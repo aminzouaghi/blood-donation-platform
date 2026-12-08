@@ -2,6 +2,7 @@ import { useEffect, useState, type FC } from 'react';
 import { BarChart3, Building2, Droplet, Hospital, TrendingUp } from 'lucide-react';
 import type { BloodType } from '../../types/auth';
 import { apiFetch } from '../../lib/api';
+import { buildSmoothAreaPath, buildSmoothLinePath } from '../../lib/chartPaths';
 import { BloodTypeLabel, Card } from '../ui';
 
 interface AnalyticsDayPoint {
@@ -93,19 +94,14 @@ export const AdminAnalyticsSection: FC = () => {
     return padTop + innerHeight - (val / maxVal) * innerHeight;
   };
 
-  const buildLinePath = (key: 'requestsCreated' | 'orgsRegistered') => {
-    if (series.length === 0) return '';
-    return series
-      .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${getX(idx).toFixed(1)} ${getY(p[key]).toFixed(1)}`)
-      .join(' ');
-  };
+  const buildPoints = (key: 'requestsCreated' | 'orgsRegistered') =>
+    series.map((p, idx) => ({ x: getX(idx), y: getY(p[key]) }));
 
-  const buildAreaPath = (key: 'requestsCreated' | 'orgsRegistered') => {
-    if (series.length === 0) return '';
-    const line = buildLinePath(key);
-    const baseY = (padTop + innerHeight).toFixed(1);
-    return `${line} L ${getX(series.length - 1).toFixed(1)} ${baseY} L ${getX(0).toFixed(1)} ${baseY} Z`;
-  };
+  const buildLinePath = (key: 'requestsCreated' | 'orgsRegistered') =>
+    buildSmoothLinePath(buildPoints(key));
+
+  const buildAreaPath = (key: 'requestsCreated' | 'orgsRegistered') =>
+    buildSmoothAreaPath(buildPoints(key), padTop + innerHeight);
 
   const totalOrgsActive = (data?.orgTypes.HOSPITAL ?? 0) + (data?.orgTypes.CTS ?? 0);
   const hospitalPct =
@@ -211,6 +207,17 @@ export const AdminAnalyticsSection: FC = () => {
               role="img"
               aria-label="منحنى تسجيل المؤسسات وطلبات الدم"
             >
+              <defs>
+                <linearGradient id="adminReqAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#881337" stopOpacity="0.18" />
+                  <stop offset="100%" stopColor="#881337" stopOpacity="0.01" />
+                </linearGradient>
+                <linearGradient id="adminOrgAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0f766e" stopOpacity="0.18" />
+                  <stop offset="100%" stopColor="#0f766e" stopOpacity="0.01" />
+                </linearGradient>
+              </defs>
+
               {/* Horizontal grid lines */}
               {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
                 const y = padTop + innerHeight * (1 - ratio);
@@ -229,8 +236,8 @@ export const AdminAnalyticsSection: FC = () => {
               })}
 
               {/* Area fills */}
-              <path d={buildAreaPath('requestsCreated')} fill="#881337" fillOpacity="0.08" />
-              <path d={buildAreaPath('orgsRegistered')} fill="#0f766e" fillOpacity="0.08" />
+              <path d={buildAreaPath('requestsCreated')} fill="url(#adminReqAreaGrad)" />
+              <path d={buildAreaPath('orgsRegistered')} fill="url(#adminOrgAreaGrad)" />
 
               {/* Lines */}
               <path
@@ -331,7 +338,7 @@ export const AdminAnalyticsSection: FC = () => {
       </Card>
 
       {/* 2. Org Type Split + Top Requested Blood Types */}
-      <Card className="xl:col-span-5 p-5 sm:p-6 bg-surface border-border-subtle shadow-card flex flex-col justify-between gap-5">
+      <Card className="xl:col-span-5 p-5 sm:p-6 bg-surface border-border-subtle shadow-card flex flex-col justify-start gap-6">
         <div className="space-y-3">
           <h3 className="text-base font-bold text-ink flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-secondary-700 shrink-0" />
