@@ -41,7 +41,7 @@ A digital coordination platform connecting hospitals, Blood Transfusion Centers 
   - **Donor Profile Editing:** Donors can update their wilaya, phone number, and geolocation coordinates from the "Profile & Privacy" tab.
   - **Time-Window Filtering & Pagination:** Default non-cancelled view, time-range filter (`3 / 7 / 30 days / All`), and pagination (`10` items/page) for both Super Admin and Organization blood request panels.
   - **Receipt Disposition Choice:** `ConfirmReceiptDialog` lets receiving organizations choose between **Direct Use** (default) or **Add to Stock** (atomically incrementing their `blood_stock` and logging `STOCK_INCREMENTED`).
-  - **Super Admin Overview & Analytics:** Dedicated Overview tab (`GET /api/admin/analytics`) displaying daily organization registration & blood request trend charts, organization type split, and top requested blood types, separated from Organization Management and Blood Requests Monitoring in the sidebar.
+  - **Admin & Organization Overview & Analytics:** Dedicated Overview tab (`GET /api/admin/analytics`) displaying smooth monotone cubic spline charts (`chartPaths.ts`) for daily organization registrations, blood requests, facility splits, and top requested blood types, alongside `OrgAnalyticsSection` (8-blood-type stock bar chart + 14-day activity curve), plus compact balanced auth/registration layouts (`max-w-[780px]`).
 
 ### Explicit Limitations & Scope
 - **In-app & email alerts:** Email (SMTP) is used for registration OTP verification, password recovery, and notifying eligible opt-in donors of matching blood requests; SMS and mobile push notifications are not sent.
@@ -205,8 +205,4 @@ npm run db:seed:wilayas
 | **Org Manager** | `manager.cts@bloodnetwork.dz` | CTS - CHU Ibn Badis (Constantine) | - |
 | **Org Staff** | `staff.didouche@bloodnetwork.dz` | EPH Didouche Mourad (Constantine) | - |
 | **Org Staff** | `staff.mila@bloodnetwork.dz` | EPH Frères Maghlaoui (Mila) | - |
-| **Donor** | `karim.onegat@example.dz` | Constantine (Zouaghi Slimane - Eligible) | **O-** |
-| **Donor** | `amina.opos@example.dz` | Constantine (Ali Mendjeli - Temporarily Ineligible) | **O+** |
-| **Donor** | `yassine.apos@example.dz` | Constantine (Hamma Bouziane - Eligible) | **A+** |
-| **Donor** | `nadia.bneg@example.dz` | Mila (City Center - No Prior Donation) | **B-** |
-| **Donor** | `samir.abpos@example.dz` | Mila (Chelghoum Laïd - Unavailable) | **AB+** |
+| **Donor** | `aminzouaghi52@gmail.com` | Mila (Quick-login Demo Donor) | **A+** |
