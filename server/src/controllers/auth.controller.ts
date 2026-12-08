@@ -1,12 +1,50 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import { Role } from '@prisma/client';
+import { EmailOtpPurpose, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { signToken } from '../lib/jwt.js';
-import { DonorRegisterInput, LoginInput, UpdateDonorProfileInput } from '../schemas/auth.schemas.js';
+import { issueEmailOtp, verifyEmailOtp } from '../services/otp.service.js';
+import {
+  DonorRegisterInput,
+  ForgotPasswordInput,
+  LoginInput,
+  ResetPasswordInput,
+  SendRegistrationCodeInput,
+  UpdateDonorProfileInput,
+  VerifyResetCodeInput,
+} from '../schemas/auth.schemas.js';
+
+export const sendRegistrationCode = async (req: Request, res: Response): Promise<void> => {
+  const { email, purpose } = req.body as SendRegistrationCodeInput;
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const existingUser = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+  });
+
+  if (existingUser) {
+    res.status(409).json({ error: 'This email is already registered.' });
+    return;
+  }
+
+  const otpPurpose =
+    purpose === 'REGISTER_ORG'
+      ? EmailOtpPurpose.REGISTER_ORG
+      : EmailOtpPurpose.REGISTER_DONOR;
+
+  const result = await issueEmailOtp(normalizedEmail, otpPurpose);
+
+  res.json({
+    message: 'Verification code sent successfully.',
+    expiresInMinutes: result.expiresInMinutes,
+    resendAfterSeconds: result.resendAfterSeconds,
+    ...(result.previewCode ? { previewCode: result.previewCode } : {}),
+  });
+};
 
 export const registerDonor = async (req: Request, res: Response): Promise<void> => {
-  const { email, password, bloodType, wilayaCode, lat, lng, phone } = req.body as DonorRegisterInput;
+  const { email, verificationCode, password, bloodType, wilayaCode, lat, lng, phone } =
+    req.body as DonorRegisterInput;
 
   // 1. Check if email already registered
   const existingUser = await prisma.user.findUnique({
@@ -31,8 +69,13 @@ export const registerDonor = async (req: Request, res: Response): Promise<void> 
   // 3. Hash password
   const passwordHash = await bcrypt.hash(password, 10);
 
-  // 4. Create user and donor profile inside a transaction
+  // 4. Verify OTP, create user and donor profile inside a transaction
   const result = await prisma.$transaction(async (tx) => {
+    await verifyEmailOtp(email, EmailOtpPurpose.REGISTER_DONOR, verificationCode, {
+      consume: true,
+      tx,
+    });
+
     const user = await tx.user.create({
       data: {
         email: email.toLowerCase(),
@@ -285,5 +328,85 @@ export const updateDonorProfile = async (req: Request, res: Response): Promise<v
       isAvailable: updatedDonor.isAvailable,
       lastDonationDate: updatedDonor.lastDonationDate,
     },
+  });
+};
+
+export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
+  const { email } = req.body as ForgotPasswordInput;
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const user = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    select: { id: true, email: true },
+  });
+
+  let previewCode: string | undefined;
+  if (user) {
+    const result = await issueEmailOtp(user.email, EmailOtpPurpose.PASSWORD_RESET);
+    previewCode = result.previewCode;
+  }
+
+  res.json({
+    message: 'If an account exists with this email, a verification code has been sent.',
+    ...(previewCode ? { previewCode } : {}),
+  });
+};
+
+export const verifyResetCode = async (req: Request, res: Response): Promise<void> => {
+  const { email, code } = req.body as VerifyResetCodeInput;
+
+  await verifyEmailOtp(email, EmailOtpPurpose.PASSWORD_RESET, code, {
+    consume: false,
+  });
+
+  res.json({
+    valid: true,
+    message: 'Verification code is valid.',
+  });
+};
+
+export const resetPassword = async (req: Request, res: Response): Promise<void> => {
+  const { email, code, newPassword } = req.body as ResetPasswordInput;
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const user = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    select: { id: true, email: true },
+  });
+
+  if (!user) {
+    res.status(400).json({
+      error: 'Verification code is invalid or has expired.',
+      code: 'OTP_INVALID_OR_EXPIRED',
+    });
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+
+  await prisma.$transaction(async (tx) => {
+    await verifyEmailOtp(normalizedEmail, EmailOtpPurpose.PASSWORD_RESET, code, {
+      consume: true,
+      tx,
+    });
+
+    await tx.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorUserId: user.id,
+        entityName: 'user',
+        entityId: user.id,
+        action: 'PASSWORD_RESET',
+        newValues: { email: user.email },
+      },
+    });
+  });
+
+  res.json({
+    message: 'Password has been reset successfully.',
   });
 };

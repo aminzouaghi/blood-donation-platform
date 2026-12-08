@@ -32,6 +32,10 @@ export const errorHandler = (
 
   res.status(status).json({
     error: message,
+    ...(err.code && { code: err.code }),
+    ...(typeof err.retryAfterSeconds === 'number' && {
+      retryAfterSeconds: err.retryAfterSeconds,
+    }),
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 };

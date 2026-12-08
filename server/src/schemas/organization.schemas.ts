@@ -24,6 +24,10 @@ export const registerOrganizationSchema = z.object({
       message: 'Invalid Algerian phone number. Format: 0XXXXXXXX or +213XXXXXXXX',
     }),
   managerEmail: z.string().trim().email({ message: 'Invalid manager email address' }),
+  verificationCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, { message: 'Verification code must be 6 digits' }),
   managerPassword: z
     .string()
     .min(8, { message: 'Password must be at least 8 characters' })

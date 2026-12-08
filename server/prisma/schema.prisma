@@ -73,6 +73,12 @@ enum DonorResponseStatus {
   DECLINED
 }
 
+enum EmailOtpPurpose {
+  REGISTER_DONOR
+  REGISTER_ORG
+  PASSWORD_RESET
+}
+
 // ----------------------------------------------------
 // GEOGRAPHY / WILAYAS
 // ----------------------------------------------------
@@ -334,4 +340,18 @@ model AuditLog {
   @@index([entityName, entityId])
   @@index([actorUserId])
   @@map("audit_logs")
+}
+
+model EmailVerificationCode {
+  id        String          @id @default(uuid()) @db.Uuid
+  email     String          @db.VarChar(255)
+  purpose   EmailOtpPurpose
+  codeHash  String          @map("code_hash") @db.VarChar(255)
+  attempts  Int             @default(0)
+  expiresAt DateTime        @map("expires_at")
+  usedAt    DateTime?       @map("used_at")
+  createdAt DateTime        @default(now()) @map("created_at")
+
+  @@index([email, purpose])
+  @@map("email_verification_codes")
 }

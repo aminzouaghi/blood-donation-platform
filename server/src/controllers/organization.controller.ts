@@ -1,8 +1,9 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import { BloodType, Role, RequestStatus } from '@prisma/client';
+import { BloodType, EmailOtpPurpose, Role, RequestStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { signToken } from '../lib/jwt.js';
+import { verifyEmailOtp } from '../services/otp.service.js';
 import {
   RegisterOrganizationInput,
   VerifyOrganizationInput,
@@ -35,6 +36,7 @@ export const registerOrganization = async (req: Request, res: Response): Promise
     lng,
     phone,
     managerEmail,
+    verificationCode,
     managerPassword,
   } = req.body as RegisterOrganizationInput;
 
@@ -61,8 +63,13 @@ export const registerOrganization = async (req: Request, res: Response): Promise
   // 3. Hash manager password
   const passwordHash = await bcrypt.hash(managerPassword, 10);
 
-  // 4. Create organization and manager user in a single transaction
+  // 4. Verify OTP, create organization and manager user in a single transaction
   const result = await prisma.$transaction(async (tx) => {
+    await verifyEmailOtp(managerEmail, EmailOtpPurpose.REGISTER_ORG, verificationCode, {
+      consume: true,
+      tx,
+    });
+
     const org = await tx.organization.create({
       data: {
         name,

@@ -9,8 +9,38 @@ export const loginSchema = z.object({
   password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
 });
 
+const verificationCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, { message: 'Verification code must be 6 digits' });
+
+export const sendRegistrationCodeSchema = z.object({
+  email: z.string().trim().email({ message: 'Invalid email address' }),
+  purpose: z.enum(['REGISTER_DONOR', 'REGISTER_ORG']),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email({ message: 'Invalid email address' }),
+});
+
+export const verifyResetCodeSchema = z.object({
+  email: z.string().trim().email({ message: 'Invalid email address' }),
+  code: verificationCodeSchema,
+});
+
+export const resetPasswordSchema = z.object({
+  email: z.string().trim().email({ message: 'Invalid email address' }),
+  code: verificationCodeSchema,
+  newPassword: z
+    .string()
+    .min(8, { message: 'Password must be at least 8 characters' })
+    .regex(/[A-Za-z]/, { message: 'Password must contain at least one letter' })
+    .regex(/[0-9]/, { message: 'Password must contain at least one number' }),
+});
+
 export const donorRegisterSchema = z.object({
   email: z.string().trim().email({ message: 'Invalid email address' }),
+  verificationCode: verificationCodeSchema,
   password: z
     .string()
     .min(8, { message: 'Password must be at least 8 characters' })
@@ -47,5 +77,9 @@ export const updateDonorProfileSchema = z.object({
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
+export type SendRegistrationCodeInput = z.infer<typeof sendRegistrationCodeSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type VerifyResetCodeInput = z.infer<typeof verifyResetCodeSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type DonorRegisterInput = z.infer<typeof donorRegisterSchema>;
 export type UpdateDonorProfileInput = z.infer<typeof updateDonorProfileSchema>;
