@@ -4,7 +4,6 @@ import {
   Building2,
   Hospital,
   Droplet,
-  Mail,
   Lock,
   Eye,
   EyeOff,
@@ -22,7 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { OrganizationType, Wilaya, AuthResponse } from '../types/auth';
 import { apiFetch } from '../lib/api';
 import { toArabicError } from '../lib/errors';
-import { Button, Input, Alert, PasswordRequirements, WilayaSelect } from '../components/ui';
+import { Button, Input, Alert, PasswordRequirements, WilayaSelect, EmailVerificationField } from '../components/ui';
 import nabdLogo from '../assets/nabd-logo.png';
 
 interface OrgTypeOption {
@@ -58,6 +57,7 @@ export const OrgRegisterPage: FC = () => {
 
   // Manager credentials
   const [managerEmail, setManagerEmail] = useState('');
+  const [verificationCode, setVerificationCode] = useState('');
   const [managerPassword, setManagerPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
@@ -187,6 +187,11 @@ export const OrgRegisterPage: FC = () => {
       return;
     }
 
+    if (!/^\d{6}$/.test(verificationCode.trim())) {
+      setError('يرجى إرسال رمز التحقق إلى البريد الإلكتروني للمدير وإدخال الرمز المكون من 6 أرقام.');
+      return;
+    }
+
     // Password validation rules
     const hasMinLength = managerPassword.length >= 8;
     const hasLetter = /[a-zA-Z]/.test(managerPassword) || /[\u0600-\u06FF]/.test(managerPassword);
@@ -210,6 +215,7 @@ export const OrgRegisterPage: FC = () => {
           lng: parsedLng,
           phone: phone.trim(),
           managerEmail: managerEmail.trim(),
+          verificationCode: verificationCode.trim(),
           managerPassword,
         }),
       });
@@ -585,19 +591,18 @@ export const OrgRegisterPage: FC = () => {
                 </h3>
               </div>
 
-              <Input
+              <EmailVerificationField
                 id="manager-email"
-                type="email"
-                name="email"
+                email={managerEmail}
+                onEmailChange={setManagerEmail}
+                verificationCode={verificationCode}
+                onVerificationCodeChange={setVerificationCode}
+                purpose="REGISTER_ORG"
                 label="البريد الإلكتروني المهني للمدير"
-                autoComplete="email"
-                dir="ltr"
-                required
-                value={managerEmail}
-                onChange={(e) => setManagerEmail(e.target.value)}
                 placeholder="manager@hospital.dz"
                 helperText="سيكون هذا الحساب هو مدير المؤسسة ويستطيع إضافة الطاقم الطبي بعد التوثيق"
-                startIcon={<Mail className="w-4 h-4" />}
+                variant="secondary"
+                onError={setError}
               />
 
               <div>

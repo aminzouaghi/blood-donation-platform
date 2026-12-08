@@ -42,6 +42,11 @@ const SERVER_CODE_MAP: Record<string, string> = {
   DONATION_ALREADY_CONFIRMED: 'تم تأكيد تبرع هذا المتبرع لهذا الطلب مسبقًا.',
   REQUEST_NOT_FULFILLED:
     'لا يمكن إغلاق الطلب قبل اكتمال الوحدات المؤكدة؛ يمكنك إلغاء الطلب مع ذكر السبب.',
+  OTP_INVALID: 'رمز التحقق المدخل غير صحيح. يرجى التأكد والمحاولة مجددًا.',
+  OTP_INVALID_OR_EXPIRED: 'رمز التحقق غير صالح أو انتهت صلاحيته. يرجى طلب رمز جديد.',
+  OTP_MAX_ATTEMPTS: 'تم تجاوز الحد الأقصى لمحاولات إدخال الرمز. يرجى طلب رمز تحقق جديد.',
+  OTP_COOLDOWN: 'يرجى الانتظار قليلًا قبل طلب رمز تحقق جديد.',
+  EMAIL_SERVICE_UNAVAILABLE: 'خدمة إرسال البريد الإلكتروني غير مهيأة حاليًا. يرجى التواصل مع الإدارة.',
 };
 
 const SERVER_ERROR_MAP: Record<string, string> = {
@@ -66,6 +71,11 @@ const SERVER_ERROR_MAP: Record<string, string> = {
   'Organization type must be HOSPITAL or CTS': 'نوع المنشأة يجب أن يكون مستشفى أو مركز حقن دم.',
   'Invalid blood type': 'فصيلة الدم المحددة غير صالحة.',
   'isVerified boolean is required': 'حقل حالة التوثيق مطلوب.',
+  'Verification code must be 6 digits': 'رمز التحقق يجب أن يتكون من 6 أرقام.',
+  'Verification code is invalid or has expired.': 'رمز التحقق غير صالح أو انتهت صلاحيته. يرجى طلب رمز جديد.',
+  'Invalid verification code.': 'رمز التحقق المدخل غير صحيح.',
+  'Too many invalid verification attempts. Please request a new code.': 'تم تجاوز الحد الأقصى لمحاولات التحقق. يرجى طلب رمز جديد.',
+  'Email delivery service is not configured.': 'خدمة إرسال البريد الإلكتروني غير مهيأة حاليًا.',
 
   // 2. أخطاء المصادقة والحسابات
   'Invalid email or password.': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',

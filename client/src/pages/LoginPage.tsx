@@ -30,6 +30,7 @@ export const LoginPage: FC = () => {
   const location = useLocation();
 
   const from = (location.state as any)?.from?.pathname || '/dashboard';
+  const passwordResetSuccess = Boolean((location.state as any)?.passwordResetSuccess);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -170,6 +171,12 @@ export const LoginPage: FC = () => {
             </Alert>
           )}
 
+          {passwordResetSuccess && (
+            <Alert variant="success" role="status" className="mb-6">
+              تم تغيير كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.
+            </Alert>
+          )}
+
           {error && (
             <Alert variant="danger" role="alert" className="mb-6">
               {error}
@@ -192,30 +199,40 @@ export const LoginPage: FC = () => {
               className="min-h-[48px]"
             />
 
-            <Input
-              id="login-password"
-              type={showPassword ? 'text' : 'password'}
-              name="password"
-              autoComplete="current-password"
-              dir="ltr"
-              label="كلمة المرور"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              startIcon={<Lock className="w-4 h-4" />}
-              className="min-h-[48px]"
-              endIcon={
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                  className="p-1.5 rounded-lg hover:bg-surface-muted text-ink-muted hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            <div>
+              <Input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                name="password"
+                autoComplete="current-password"
+                dir="ltr"
+                label="كلمة المرور"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                startIcon={<Lock className="w-4 h-4" />}
+                className="min-h-[48px]"
+                endIcon={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                    className="p-1.5 rounded-lg hover:bg-surface-muted text-ink-muted hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                }
+              />
+              <div className="mt-2 flex justify-end">
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold text-primary-600 hover:text-primary-700 hover:underline transition-colors"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              }
-            />
+                  نسيت كلمة المرور؟
+                </Link>
+              </div>
+            </div>
 
             <Button
               type="submit"

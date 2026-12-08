@@ -8,3 +8,4 @@ export * from './BloodTypeLabel';
 export * from './PasswordRequirements';
 export * from './WilayaSelect';
 export * from './ModalPortal';
+export * from './EmailVerificationField';

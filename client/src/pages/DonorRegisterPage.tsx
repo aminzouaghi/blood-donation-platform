@@ -1,7 +1,6 @@
 import { useState, useEffect, type FC, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
-  Mail,
   Lock,
   Eye,
   EyeOff,
@@ -18,11 +17,12 @@ import { useAuth } from '../context/AuthContext';
 import { BloodType, Wilaya } from '../types/auth';
 import { apiFetch } from '../lib/api';
 import { toArabicError } from '../lib/errors';
-import { Button, Input, Alert, BloodTypePicker, PasswordRequirements, WilayaSelect } from '../components/ui';
+import { Button, Input, Alert, BloodTypePicker, PasswordRequirements, WilayaSelect, EmailVerificationField } from '../components/ui';
 import nabdLogo from '../assets/nabd-logo.png';
 
 export const DonorRegisterPage: FC = () => {
   const [email, setEmail] = useState('');
+  const [verificationCode, setVerificationCode] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [bloodType, setBloodType] = useState<BloodType>('O_POS');
@@ -136,6 +136,11 @@ export const DonorRegisterPage: FC = () => {
       return;
     }
 
+    if (!/^\d{6}$/.test(verificationCode.trim())) {
+      setError('يرجى إرسال رمز التحقق إلى بريدك الإلكتروني وإدخال الرمز المكون من 6 أرقام.');
+      return;
+    }
+
     if (!hasMinLength || !hasLetter || !hasNumber) {
       setError('يرجى استيفاء شروط كلمة المرور (8 أحرف على الأقل تحتوي حروفاً وأرقاماً).');
       return;
@@ -146,6 +151,7 @@ export const DonorRegisterPage: FC = () => {
     try {
       await registerDonor({
         email,
+        verificationCode: verificationCode.trim(),
         password,
         bloodType,
         wilayaCode: Number(wilayaCode),
@@ -269,18 +275,17 @@ export const DonorRegisterPage: FC = () => {
                 </h3>
               </div>
 
-              <Input
+              <EmailVerificationField
                 id="donor-email"
-                type="email"
-                name="email"
+                email={email}
+                onEmailChange={setEmail}
+                verificationCode={verificationCode}
+                onVerificationCodeChange={setVerificationCode}
+                purpose="REGISTER_DONOR"
                 label="البريد الإلكتروني"
-                autoComplete="email"
-                dir="ltr"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
                 placeholder="donor@example.dz"
-                startIcon={<Mail className="w-4 h-4" />}
+                variant="primary"
+                onError={setError}
               />
 
               <div>
