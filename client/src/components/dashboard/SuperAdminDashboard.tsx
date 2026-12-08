@@ -33,7 +33,7 @@ import { getOrgStatus } from '../../lib/organization';
 import { ALGERIA_WILAYAS } from '../../lib/wilayas';
 import { toArabicError } from '../../lib/errors';
 
-export type SuperAdminPage = 'organizations' | 'blood-requests';
+export type SuperAdminPage = 'overview' | 'organizations' | 'blood-requests';
 
 interface SuperAdminDashboardProps {
   organizations: OrganizationDetail[];
@@ -46,6 +46,7 @@ interface SuperAdminDashboardProps {
   onArchiveOrganization: (orgId: string, reason?: string) => Promise<void>;
   onRestoreOrganization: (orgId: string) => Promise<void>;
   onRefreshOrgs?: () => void;
+  onNavigatePage?: (page: SuperAdminPage) => void;
 }
 
 type TabKey = 'pending' | 'verified' | 'all' | 'archived';
@@ -68,11 +69,12 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
   isLoadingOrgs,
   actionOrgId,
   statusMessage,
-  activePage = 'organizations',
+  activePage = 'overview',
   onToggleVerification,
   onArchiveOrganization,
   onRestoreOrganization,
   onRefreshOrgs,
+  onNavigatePage,
 }) => {
   // Track organizations suspended during this session to reflect the "معلّقة" state
   const [suspendedOrgIds, setSuspendedOrgIds] = useState<Set<string>>(new Set());
@@ -393,8 +395,11 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* 1. Statistics Cards (Accurate counts of unarchived institutions) */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+      {/* Page: Overview (KPIs + Analytics & Charts) */}
+      {activePage === 'overview' && (
+        <>
+          {/* 1. Statistics Cards (Accurate counts of unarchived institutions) */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
         {/* Total Organizations */}
         <Card className="p-2.5 sm:p-5 bg-surface border-border-subtle shadow-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4">
           <div className="space-y-0.5 sm:space-y-1">
@@ -438,8 +443,31 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
         </Card>
       </div>
 
-      {/* 1b. Analytics & Charts Section */}
-      <AdminAnalyticsSection />
+          {/* 1b. Analytics & Charts Section */}
+          <AdminAnalyticsSection />
+
+          {/* Quick action banner when organizations are pending */}
+          {pendingCount > 0 && onNavigatePage && (
+            <Card className="p-4 sm:p-5 bg-amber-50/70 border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 text-xs sm:text-sm text-amber-900">
+                <Clock className="w-5 h-5 text-amber-700 shrink-0" />
+                <span>
+                  يوجد <strong>{pendingCount}</strong> مؤسسة صحية بانتظار المراجعة والتوثيق.
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onNavigatePage('organizations')}
+                className="bg-surface border-amber-300 text-amber-900 hover:bg-amber-100 shrink-0"
+              >
+                الانتقال إلى إدارة المؤسسات
+              </Button>
+            </Card>
+          )}
+        </>
+      )}
 
       {/* 2. Feedback Alert Banner (Role status) */}
       {statusMessage && (

@@ -189,6 +189,11 @@ export const DashboardPage: FC = () => {
   if (isSuperAdmin) {
     sidebarItems = [
       {
+        id: 'overview',
+        label: 'نظرة عامة',
+        icon: LayoutGrid,
+      },
+      {
         id: 'organizations',
         label: 'المؤسسات الصحية',
         icon: Building2,
@@ -201,9 +206,9 @@ export const DashboardPage: FC = () => {
       },
     ];
     activePage =
-      rawTab === 'organizations' || rawTab === 'blood-requests'
+      rawTab === 'overview' || rawTab === 'organizations' || rawTab === 'blood-requests'
         ? rawTab
-        : 'organizations';
+        : 'overview';
   } else if (isOrgMember) {
     sidebarItems = [
       { id: 'overview', label: 'نظرة عامة', icon: LayoutGrid },
@@ -289,6 +294,7 @@ export const DashboardPage: FC = () => {
           onArchiveOrganization={handleArchiveOrganization}
           onRestoreOrganization={handleRestoreOrganization}
           onRefreshOrgs={loadOrganizations}
+          onNavigatePage={(page) => handleSelectPage(page)}
         />
       )}
 
