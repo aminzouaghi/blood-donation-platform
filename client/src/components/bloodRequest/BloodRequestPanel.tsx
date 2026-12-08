@@ -581,11 +581,11 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
           </div>
         ) : (
           <>
-            {/* Desktop Grid Table (lg+ minimum 890px <= 910px inner width without horizontal clipping) */}
-            <div className="hidden lg:block border border-border-subtle rounded-2xl bg-surface">
+            {/* Desktop Grid Table (xl+ fits all 7 columns cleanly inside the container) */}
+            <div className="hidden xl:block border border-border-subtle rounded-2xl bg-surface overflow-x-auto">
               <div
                 role="row"
-                className="grid grid-cols-[64px_156px_82px_minmax(120px,1fr)_152px_84px_176px] items-center gap-1.5 bg-app border-b border-border-subtle text-xs font-semibold text-ink-muted py-3.5 px-2.5 rounded-t-2xl"
+                className="grid grid-cols-[56px_minmax(125px,1.1fr)_76px_minmax(105px,1.1fr)_minmax(120px,1fr)_84px_minmax(150px,1.2fr)] items-center gap-2 bg-app border-b border-border-subtle text-xs font-semibold text-ink-muted py-3.5 px-3 rounded-t-2xl"
               >
                 <div role="columnheader" className="text-start">الفصيلة</div>
                 <div role="columnheader" className="text-start">المؤكد / المطلوب</div>
@@ -606,7 +606,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                   return (
                     <Fragment key={req.id}>
                       <div className="hover:bg-app/60 transition-colors">
-                        <div className="grid grid-cols-[64px_156px_82px_minmax(120px,1fr)_152px_84px_176px] items-center gap-1.5 py-3.5 px-2.5">
+                        <div className="grid grid-cols-[56px_minmax(125px,1.1fr)_76px_minmax(105px,1.1fr)_minmax(120px,1fr)_84px_minmax(150px,1.2fr)] items-center gap-2 py-3.5 px-3">
                           <div className="min-w-0">
                             <BloodTypeLabel
                               value={req.bloodType}
@@ -753,7 +753,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
             </div>
 
             {/* Mobile & Tablet Cards */}
-            <div className="block lg:hidden space-y-3">
+            <div className="block xl:hidden space-y-3">
               {requests.map((req) => {
                 const isExpanded =
                   !isSuspended &&
