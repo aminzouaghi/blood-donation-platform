@@ -52,6 +52,7 @@ export interface CancelBloodRequestPayload {
 
 export interface ListBloodRequestsResponse {
   bloodRequests: BloodRequestItem[];
+  pagination?: AdminBloodRequestsPagination;
 }
 
 export interface BloodRequestMutationResponse {

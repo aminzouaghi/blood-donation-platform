@@ -2,9 +2,6 @@ import { useCallback, useEffect, useRef, useState, type FC } from 'react';
 import {
   Activity,
   Building2,
-  Calendar,
-  Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Droplet,
@@ -27,14 +24,20 @@ import {
   formatUnits,
 } from '../../lib/formatters';
 import { ALGERIA_WILAYAS } from '../../lib/wilayas';
-import { Alert, BloodTypeLabel, Button, Card } from '../ui';
+import {
+  Alert,
+  BloodTypeLabel,
+  Button,
+  Card,
+  DaysFilterDropdown,
+  type DaysFilterValue,
+} from '../ui';
 import { RequestStatusBadge, UrgencyBadge } from '../bloodRequest/BloodRequestBadges';
 
 const VISIBILITY_REFETCH_MIN_MS = 30_000;
 const PAGE_SIZE = 10;
 
 type AdminStatusFilter = 'NON_CANCELLED' | RequestStatus;
-type AdminDaysFilter = '3' | '7' | '30' | 'ALL';
 
 const DEFAULT_SUMMARY: AdminBloodRequestsSummary = {
   total: 0,
@@ -59,17 +62,9 @@ const FILTER_TABS: readonly { id: AdminStatusFilter; label: string }[] = [
   { id: 'CANCELLED', label: 'ملغى' },
 ] as const;
 
-const DAYS_OPTIONS: readonly { id: AdminDaysFilter; label: string }[] = [
-  { id: '3', label: 'آخر 3 أيام' },
-  { id: '7', label: 'آخر 7 أيام' },
-  { id: '30', label: 'آخر 30 يوماً' },
-  { id: 'ALL', label: 'كل الأوقات' },
-] as const;
-
 export const AdminBloodRequestsPanel: FC = () => {
   const [statusFilter, setStatusFilter] = useState<AdminStatusFilter>('NON_CANCELLED');
-  const [daysFilter, setDaysFilter] = useState<AdminDaysFilter>('3');
-  const [isDaysOpen, setIsDaysOpen] = useState(false);
+  const [daysFilter, setDaysFilter] = useState<DaysFilterValue>('3');
   const [page, setPage] = useState(1);
   const [requests, setRequests] = useState<AdminBloodRequestItem[]>([]);
   const [summary, setSummary] = useState<AdminBloodRequestsSummary>(DEFAULT_SUMMARY);
@@ -79,10 +74,9 @@ export const AdminBloodRequestsPanel: FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const lastFetchAtRef = useRef<number>(0);
-  const daysDropdownRef = useRef<HTMLDivElement>(null);
 
   const loadRequests = useCallback(
-    async (filter: AdminStatusFilter, days: AdminDaysFilter, currentPage: number) => {
+    async (filter: AdminStatusFilter, days: DaysFilterValue, currentPage: number) => {
       setIsLoading(true);
       setError(null);
       try {
@@ -129,37 +123,10 @@ export const AdminBloodRequestsPanel: FC = () => {
     setPage(1);
   };
 
-  const handleDaysChange = (nextDays: AdminDaysFilter) => {
+  const handleDaysChange = (nextDays: DaysFilterValue) => {
     setDaysFilter(nextDays);
     setPage(1);
-    setIsDaysOpen(false);
   };
-
-  useEffect(() => {
-    if (!isDaysOpen) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        daysDropdownRef.current &&
-        !daysDropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsDaysOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsDaysOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isDaysOpen]);
-
-  const activeDaysLabel =
-    DAYS_OPTIONS.find((opt) => opt.id === daysFilter)?.label ?? 'آخر 3 أيام';
 
   const getTabCount = (tabId: AdminStatusFilter): number => {
     switch (tabId) {
@@ -231,57 +198,7 @@ export const AdminBloodRequestsPanel: FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div ref={daysDropdownRef} className="relative">
-            <button
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={isDaysOpen}
-              aria-label="تصفية حسب النطاق الزمني"
-              onClick={() => setIsDaysOpen((prev) => !prev)}
-              className={`min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/25 ${
-                isDaysOpen
-                  ? 'bg-surface border-primary-600 text-ink shadow-sm ring-2 ring-primary-500/15'
-                  : 'bg-app border-border-subtle text-ink hover:bg-surface hover:border-slate-300'
-              }`}
-            >
-              <Calendar className="w-4 h-4 text-primary-700 shrink-0" />
-              <span>{activeDaysLabel}</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-ink-muted transition-transform duration-150 ${
-                  isDaysOpen ? 'rotate-180 text-primary-700' : ''
-                }`}
-              />
-            </button>
-
-            {isDaysOpen && (
-              <div
-                role="listbox"
-                aria-label="النطاق الزمني"
-                className="absolute end-0 mt-2 w-48 rounded-2xl bg-surface border border-border-subtle shadow-card p-1.5 z-30 animate-in fade-in duration-100"
-              >
-                {DAYS_OPTIONS.map((opt) => {
-                  const isSelected = opt.id === daysFilter;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      onClick={() => handleDaysChange(opt.id)}
-                      className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors text-start ${
-                        isSelected
-                          ? 'bg-primary-50 text-primary-700'
-                          : 'text-ink hover:bg-app'
-                      }`}
-                    >
-                      <span>{opt.label}</span>
-                      {isSelected && <Check className="w-3.5 h-3.5 text-primary-700 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+            <DaysFilterDropdown value={daysFilter} onChange={handleDaysChange} />
 
           <Button
             type="button"

@@ -81,6 +81,13 @@ export const listBloodRequestsQuerySchema = z.object({
       errorMap: () => ({ message: 'حالة الطلب المحددة غير صالحة.' }),
     })
     .optional(),
+  excludeCancelled: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((val) => val === 'true'),
+  days: z.coerce.number().int().min(1).max(365).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 
 export const listAdminBloodRequestsQuerySchema = z.object({

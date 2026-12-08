@@ -266,12 +266,19 @@ export const listBloodRequestsHandler = async (
   res: Response,
   next: NextFunction
 ): Promise<void> => {
-  const { status } = req.query as ListBloodRequestsQueryInput;
+  const { status, excludeCancelled, days, page, limit } =
+    req.query as unknown as ListBloodRequestsQueryInput;
   const organizationId = req.user!.organizationId!;
 
   try {
-    const bloodRequests = await listBloodRequests(organizationId, status);
-    res.json({ bloodRequests });
+    const result = await listBloodRequests(organizationId, {
+      status,
+      excludeCancelled,
+      days,
+      page,
+      limit,
+    });
+    res.json(result);
   } catch (err) {
     handleServiceError(res, next, err);
   }

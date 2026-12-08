@@ -19,10 +19,19 @@ export async function createBloodRequest(
 }
 
 export async function fetchBloodRequests(
-  status?: RequestStatus
+  params: FetchAdminBloodRequestsParams = {}
 ): Promise<ListBloodRequestsResponse> {
-  const query = status ? `?status=${encodeURIComponent(status)}` : '';
-  return apiFetch<ListBloodRequestsResponse>(`/blood-requests${query}`);
+  const search = new URLSearchParams();
+  if (params.status) search.set('status', params.status);
+  if (params.excludeCancelled) search.set('excludeCancelled', 'true');
+  if (typeof params.days === 'number') search.set('days', String(params.days));
+  if (typeof params.page === 'number') search.set('page', String(params.page));
+  if (typeof params.limit === 'number') search.set('limit', String(params.limit));
+
+  const query = search.toString();
+  return apiFetch<ListBloodRequestsResponse>(
+    `/blood-requests${query ? `?${query}` : ''}`
+  );
 }
 
 export async function cancelBloodRequest(

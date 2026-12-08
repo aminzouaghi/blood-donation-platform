@@ -9,12 +9,16 @@ import {
   Inbox,
   Users,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Send,
 } from 'lucide-react';
 import type {
+  AdminBloodRequestsPagination,
   BloodRequestItem,
   CreateBloodRequestPayload,
+  RequestStatus,
 } from '../../types/bloodRequest';
 import {
   cancelBloodRequest,
@@ -32,7 +36,15 @@ import {
   formatRelativeTime,
   formatUnits,
 } from '../../lib/formatters';
-import { Alert, BloodTypeLabel, Button, Card, CardContent } from '../ui';
+import {
+  Alert,
+  BloodTypeLabel,
+  Button,
+  Card,
+  CardContent,
+  DaysFilterDropdown,
+  type DaysFilterValue,
+} from '../ui';
 import { RequestStatusBadge, UrgencyBadge } from './BloodRequestBadges';
 import { BloodRequestCreateDialog } from './BloodRequestCreateDialog';
 import { BloodRequestCancelDialog } from './BloodRequestCancelDialog';
@@ -46,13 +58,14 @@ import {
 } from './bloodRequestHelpers';
 
 const VISIBILITY_REFETCH_MIN_MS = 30_000;
+const PAGE_SIZE = 10;
 
 export interface BloodRequestPanelProps {
   canCreate: boolean;
   isSuspended?: boolean;
 }
 
-type StatusFilter = 'ALL' | 'OPEN' | 'CANCELLED';
+type StatusFilter = 'NON_CANCELLED' | RequestStatus;
 
 const BloodRequestsSkeleton: FC = () => (
   <div
@@ -81,7 +94,15 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
   isSuspended = false,
 }) => {
   const [requests, setRequests] = useState<BloodRequestItem[]>([]);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('NON_CANCELLED');
+  const [daysFilter, setDaysFilter] = useState<DaysFilterValue>('3');
+  const [page, setPage] = useState<number>(1);
+  const [pagination, setPagination] = useState<AdminBloodRequestsPagination>({
+    page: 1,
+    limit: PAGE_SIZE,
+    totalItems: 0,
+    totalPages: 1,
+  });
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -114,7 +135,9 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
   const loadRequests = useCallback(
     async (
       mode: 'initial' | 'refresh' = 'initial',
-      filter: StatusFilter = statusFilter
+      filter: StatusFilter = statusFilter,
+      days: DaysFilterValue = daysFilter,
+      currentPage: number = page
     ) => {
       if (mode === 'initial') {
         setIsLoading(true);
@@ -124,10 +147,17 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
       setLoadError(null);
 
       try {
-        const res = await fetchBloodRequests(
-          filter === 'ALL' ? undefined : filter
-        );
+        const res = await fetchBloodRequests({
+          status: filter === 'NON_CANCELLED' ? undefined : filter,
+          excludeCancelled: filter === 'NON_CANCELLED',
+          days: days === 'ALL' ? undefined : Number(days),
+          page: currentPage,
+          limit: PAGE_SIZE,
+        });
         setRequests(sortNewestFirst(res.bloodRequests || []));
+        if (res.pagination) {
+          setPagination(res.pagination);
+        }
         lastFetchedAtRef.current = Date.now();
       } catch (err: any) {
         if (err?.handled) return;
@@ -139,12 +169,12 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
         setIsRefreshing(false);
       }
     },
-    [statusFilter]
+    [statusFilter, daysFilter, page]
   );
 
   useEffect(() => {
-    loadRequests('initial', statusFilter);
-  }, [loadRequests, statusFilter]);
+    loadRequests('initial', statusFilter, daysFilter, page);
+  }, [loadRequests, statusFilter, daysFilter, page]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -152,14 +182,14 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
       if (Date.now() - lastFetchedAtRef.current < VISIBILITY_REFETCH_MIN_MS) {
         return;
       }
-      loadRequests('refresh', statusFilter);
+      loadRequests('refresh', statusFilter, daysFilter, page);
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [loadRequests, statusFilter]);
+  }, [loadRequests, statusFilter, daysFilter, page]);
 
   useEffect(() => {
     return () => {
@@ -187,7 +217,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
 
     try {
       const res = await createBloodRequest(payload);
-      if (statusFilter === 'ALL' || statusFilter === 'OPEN') {
+      if (statusFilter === 'NON_CANCELLED' || statusFilter === 'OPEN') {
         setRequests((prev) =>
           sortNewestFirst([
             res.bloodRequest,
@@ -195,7 +225,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
           ])
         );
       } else {
-        setStatusFilter('ALL');
+        setStatusFilter('NON_CANCELLED');
       }
       setIsCreateOpen(false);
 
@@ -314,10 +344,22 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
   };
 
   const filterTabs: { key: StatusFilter; label: string }[] = [
-    { key: 'ALL', label: 'الكل' },
+    { key: 'NON_CANCELLED', label: 'النشطة والمكتملة' },
     { key: 'OPEN', label: 'مفتوح' },
+    { key: 'FULFILLED', label: 'مكتمل' },
+    { key: 'CLOSED', label: 'مغلق' },
     { key: 'CANCELLED', label: 'ملغى' },
   ];
+
+  const handleStatusChange = (nextStatus: StatusFilter) => {
+    setStatusFilter(nextStatus);
+    setPage(1);
+  };
+
+  const handleDaysChange = (nextDays: DaysFilterValue) => {
+    setDaysFilter(nextDays);
+    setPage(1);
+  };
 
   return (
     <Card className="bg-surface border-border-subtle shadow-card rounded-2xl overflow-hidden">
@@ -420,30 +462,34 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
           </Alert>
         )}
 
-        {/* Status Filter */}
-        <div
-          role="group"
-          aria-label="تصفية طلبات الدم حسب الحالة"
-          className="inline-flex flex-wrap gap-1.5 p-1 rounded-xl bg-app border border-border-subtle"
-        >
-          {filterTabs.map((tab) => {
-            const active = statusFilter === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setStatusFilter(tab.key)}
-                className={`min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                  active
-                    ? 'bg-surface text-ink shadow-sm'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        {/* Status & Time Filters */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="تصفية طلبات الدم حسب الحالة"
+            className="inline-flex flex-wrap gap-1.5 p-1 rounded-xl bg-app border border-border-subtle"
+          >
+            {filterTabs.map((tab) => {
+              const active = statusFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleStatusChange(tab.key)}
+                  className={`min-h-[42px] px-3.5 py-2 rounded-lg text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                    active
+                      ? 'bg-surface text-ink shadow-sm'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <DaysFilterDropdown value={daysFilter} onChange={handleDaysChange} />
         </div>
 
         {/* Content states */}
@@ -472,10 +518,14 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
               <Inbox className="w-5 h-5" />
             </div>
             <p className="text-sm font-semibold text-ink">
-              {statusFilter === 'ALL'
-                ? 'لا توجد طلبات دم مسجّلة لهذه المؤسسة حاليًا.'
+              {statusFilter === 'NON_CANCELLED'
+                ? 'لا توجد طلبات دم مسجّلة في هذا النطاق الزمني.'
                 : statusFilter === 'OPEN'
                 ? 'لا توجد طلبات دم مفتوحة حاليًا.'
+                : statusFilter === 'FULFILLED'
+                ? 'لا توجد طلبات دم مكتملة في هذا النطاق الزمني.'
+                : statusFilter === 'CLOSED'
+                ? 'لا توجد طلبات دم مغلقة في هذا النطاق الزمني.'
                 : 'لا توجد طلبات دم ملغاة.'}
             </p>
           </div>
@@ -807,6 +857,42 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
                   </div>
                 );
               })}
+            </div>
+
+            {/* Pagination Footer */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-border-divider text-xs text-ink-muted">
+              <span>
+                صفحة <strong className="text-ink">{pagination.page}</strong> من{' '}
+                <strong className="text-ink">{pagination.totalPages}</strong> (إجمالي{' '}
+                <strong className="text-ink">{pagination.totalItems}</strong> طلب)
+              </span>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isLoading || isRefreshing || pagination.page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  icon={<ChevronRight className="w-4 h-4" />}
+                >
+                  السابق
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    isLoading || isRefreshing || pagination.page >= pagination.totalPages
+                  }
+                  onClick={() =>
+                    setPage((p) => Math.min(pagination.totalPages, p + 1))
+                  }
+                  icon={<ChevronLeft className="w-4 h-4" />}
+                >
+                  التالي
+                </Button>
+              </div>
             </div>
           </>
         )}

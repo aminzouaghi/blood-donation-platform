@@ -322,13 +322,28 @@ export async function retryBloodRequestAlertDispatch(
   });
 }
 
+export interface ListOrgBloodRequestsOptions {
+  status?: RequestStatus;
+  excludeCancelled?: boolean;
+  days?: number;
+  page?: number;
+  limit?: number;
+}
+
+export interface ListOrgBloodRequestsResult {
+  bloodRequests: BloodRequestResponseDto[];
+  pagination: AdminBloodRequestsPaginationDto;
+}
+
 /**
  * List blood requests belonging strictly to the caller's organization.
  */
 export async function listBloodRequests(
   organizationId: string,
-  status?: RequestStatus
-): Promise<BloodRequestResponseDto[]> {
+  options: ListOrgBloodRequestsOptions = {}
+): Promise<ListOrgBloodRequestsResult> {
+  const { status, excludeCancelled = false, days, page = 1, limit = 10 } = options;
+
   const org = await prisma.organization.findUnique({
     where: { id: organizationId },
     select: {
@@ -341,16 +356,42 @@ export async function listBloodRequests(
 
   assertOrgCanAccessOrCancel(org ?? undefined);
 
-  const rows = await prisma.bloodRequest.findMany({
-    where: {
-      organizationId,
-      ...(status ? { status } : {}),
-    },
-    orderBy: { createdAt: 'desc' },
-    select: BLOOD_REQUEST_SELECT,
-  });
+  const createdAtFilter = days
+    ? { createdAt: { gte: new Date(Date.now() - days * 24 * 60 * 60 * 1000) } }
+    : {};
 
-  return rows.map(formatBloodRequest);
+  const where = {
+    organizationId,
+    ...createdAtFilter,
+    ...(status
+      ? { status }
+      : excludeCancelled
+        ? { status: { not: RequestStatus.CANCELLED } }
+        : {}),
+  };
+
+  const [totalItems, rows] = await Promise.all([
+    prisma.bloodRequest.count({ where }),
+    prisma.bloodRequest.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+      select: BLOOD_REQUEST_SELECT,
+    }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+
+  return {
+    bloodRequests: rows.map(formatBloodRequest),
+    pagination: {
+      page,
+      limit,
+      totalItems,
+      totalPages,
+    },
+  };
 }
 
 /**
