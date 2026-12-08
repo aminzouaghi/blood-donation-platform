@@ -10,6 +10,12 @@
 
 A digital coordination platform connecting hospitals, Blood Transfusion Centers (`CTS`), and blood donors across Algeria's 58 wilayas.
 
+## 💡 Quick Overview
+
+- **The Problem:** Delays and fragmentation when coordinating urgent blood requests and locating compatible blood units or eligible donors across health facilities.
+- **Who It's For:** Hospitals, Blood Transfusion Centers (`CTS`), blood donors, and platform administrators across Algeria's 58 wilayas.
+- **Key Features:** Live 8-blood-type stock management, 4-round geographic matching & automated escalation, in-app & email alerts (with OTP verification), and role-based analytics dashboards.
+
 > [!IMPORTANT]
 > **Disclaimer & Scope:** **Nabd** is an **experimental MVP digital coordination and communication tool**—it is not production-ready or medically certified, and it does not replace official clinical screening or medical procedures at hospitals and blood centers. All current constants (`RBC_COMPATIBILITY_MAP`, `90`-day minimum donation interval, `25`-donor cap per round, stock thresholds, request limits, and phone reveal rate limits) are **initial platform assumptions** subject to review with qualified health authorities.
 
