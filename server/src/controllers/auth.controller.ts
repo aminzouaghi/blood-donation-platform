@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { EmailOtpPurpose, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
@@ -14,35 +14,48 @@ import {
   VerifyResetCodeInput,
 } from '../schemas/auth.schemas.js';
 
-export const sendRegistrationCode = async (req: Request, res: Response): Promise<void> => {
-  const { email, purpose } = req.body as SendRegistrationCodeInput;
-  const normalizedEmail = email.trim().toLowerCase();
+export const sendRegistrationCode = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { email, purpose } = req.body as SendRegistrationCodeInput;
+    const normalizedEmail = email.trim().toLowerCase();
 
-  const existingUser = await prisma.user.findUnique({
-    where: { email: normalizedEmail },
-  });
+    const existingUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
 
-  if (existingUser) {
-    res.status(409).json({ error: 'This email is already registered.' });
-    return;
+    if (existingUser) {
+      res.status(409).json({ error: 'This email is already registered.' });
+      return;
+    }
+
+    const otpPurpose =
+      purpose === 'REGISTER_ORG'
+        ? EmailOtpPurpose.REGISTER_ORG
+        : EmailOtpPurpose.REGISTER_DONOR;
+
+    const result = await issueEmailOtp(normalizedEmail, otpPurpose);
+
+    res.json({
+      message: 'Verification code sent successfully.',
+      expiresInMinutes: result.expiresInMinutes,
+      resendAfterSeconds: result.resendAfterSeconds,
+      ...(result.previewCode ? { previewCode: result.previewCode } : {}),
+    });
+  } catch (err) {
+    next(err);
   }
-
-  const otpPurpose =
-    purpose === 'REGISTER_ORG'
-      ? EmailOtpPurpose.REGISTER_ORG
-      : EmailOtpPurpose.REGISTER_DONOR;
-
-  const result = await issueEmailOtp(normalizedEmail, otpPurpose);
-
-  res.json({
-    message: 'Verification code sent successfully.',
-    expiresInMinutes: result.expiresInMinutes,
-    resendAfterSeconds: result.resendAfterSeconds,
-    ...(result.previewCode ? { previewCode: result.previewCode } : {}),
-  });
 };
 
-export const registerDonor = async (req: Request, res: Response): Promise<void> => {
+export const registerDonor = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
   const { email, verificationCode, password, bloodType, wilayaCode, lat, lng, phone } =
     req.body as DonorRegisterInput;
 
@@ -133,6 +146,9 @@ export const registerDonor = async (req: Request, res: Response): Promise<void> 
       },
     },
   });
+  } catch (err) {
+    next(err);
+  }
 };
 
 export const login = async (req: Request, res: Response): Promise<void> => {
@@ -331,82 +347,106 @@ export const updateDonorProfile = async (req: Request, res: Response): Promise<v
   });
 };
 
-export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
-  const { email } = req.body as ForgotPasswordInput;
-  const normalizedEmail = email.trim().toLowerCase();
+export const forgotPassword = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { email } = req.body as ForgotPasswordInput;
+    const normalizedEmail = email.trim().toLowerCase();
 
-  const user = await prisma.user.findUnique({
-    where: { email: normalizedEmail },
-    select: { id: true, email: true },
-  });
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true, email: true },
+    });
 
-  let previewCode: string | undefined;
-  if (user) {
-    const result = await issueEmailOtp(user.email, EmailOtpPurpose.PASSWORD_RESET);
-    previewCode = result.previewCode;
+    let previewCode: string | undefined;
+    if (user) {
+      const result = await issueEmailOtp(user.email, EmailOtpPurpose.PASSWORD_RESET);
+      previewCode = result.previewCode;
+    }
+
+    res.json({
+      message: 'If an account exists with this email, a verification code has been sent.',
+      ...(previewCode ? { previewCode } : {}),
+    });
+  } catch (err) {
+    next(err);
   }
-
-  res.json({
-    message: 'If an account exists with this email, a verification code has been sent.',
-    ...(previewCode ? { previewCode } : {}),
-  });
 };
 
-export const verifyResetCode = async (req: Request, res: Response): Promise<void> => {
-  const { email, code } = req.body as VerifyResetCodeInput;
+export const verifyResetCode = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { email, code } = req.body as VerifyResetCodeInput;
 
-  await verifyEmailOtp(email, EmailOtpPurpose.PASSWORD_RESET, code, {
-    consume: false,
-  });
+    await verifyEmailOtp(email, EmailOtpPurpose.PASSWORD_RESET, code, {
+      consume: false,
+    });
 
-  res.json({
-    valid: true,
-    message: 'Verification code is valid.',
-  });
+    res.json({
+      valid: true,
+      message: 'Verification code is valid.',
+    });
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const resetPassword = async (req: Request, res: Response): Promise<void> => {
-  const { email, code, newPassword } = req.body as ResetPasswordInput;
-  const normalizedEmail = email.trim().toLowerCase();
+export const resetPassword = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { email, code, newPassword } = req.body as ResetPasswordInput;
+    const normalizedEmail = email.trim().toLowerCase();
 
-  const user = await prisma.user.findUnique({
-    where: { email: normalizedEmail },
-    select: { id: true, email: true },
-  });
-
-  if (!user) {
-    res.status(400).json({
-      error: 'Verification code is invalid or has expired.',
-      code: 'OTP_INVALID_OR_EXPIRED',
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true, email: true },
     });
-    return;
+
+    if (!user) {
+      res.status(400).json({
+        error: 'Verification code is invalid or has expired.',
+        code: 'OTP_INVALID_OR_EXPIRED',
+      });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+
+    await prisma.$transaction(async (tx) => {
+      await verifyEmailOtp(normalizedEmail, EmailOtpPurpose.PASSWORD_RESET, code, {
+        consume: true,
+        tx,
+      });
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: user.id,
+          entityName: 'user',
+          entityId: user.id,
+          action: 'PASSWORD_RESET',
+          newValues: { email: user.email },
+        },
+      });
+    });
+
+    res.json({
+      message: 'Password has been reset successfully.',
+    });
+  } catch (err) {
+    next(err);
   }
-
-  const passwordHash = await bcrypt.hash(newPassword, 10);
-
-  await prisma.$transaction(async (tx) => {
-    await verifyEmailOtp(normalizedEmail, EmailOtpPurpose.PASSWORD_RESET, code, {
-      consume: true,
-      tx,
-    });
-
-    await tx.user.update({
-      where: { id: user.id },
-      data: { passwordHash },
-    });
-
-    await tx.auditLog.create({
-      data: {
-        actorUserId: user.id,
-        entityName: 'user',
-        entityId: user.id,
-        action: 'PASSWORD_RESET',
-        newValues: { email: user.email },
-      },
-    });
-  });
-
-  res.json({
-    message: 'Password has been reset successfully.',
-  });
 };

@@ -98,13 +98,21 @@ export const sendOtpEmail = async (
 
   const text = `${title}\n\n${description}\n\nرمز التحقق: ${code}\nصالح لمدة 15 دقيقة.`;
 
-  await transporter.sendMail({
-    from,
-    to,
-    subject,
-    text,
-    html,
-  });
+  try {
+    await transporter.sendMail({
+      from,
+      to,
+      subject,
+      text,
+      html,
+    });
+  } catch (smtpErr: any) {
+    console.error('[EmailService] Failed to send email via SMTP:', smtpErr?.message || smtpErr);
+    const err: any = new Error('Failed to send verification email via SMTP.');
+    err.status = 502;
+    err.code = 'EMAIL_SEND_FAILED';
+    throw err;
+  }
 
   return { deliveredVia: 'smtp' };
 };

@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { BloodType, EmailOtpPurpose, Role, RequestStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
@@ -27,7 +27,12 @@ const ALL_BLOOD_TYPES: BloodType[] = [
 /**
  * Register a new Hospital or CTS along with its manager account
  */
-export const registerOrganization = async (req: Request, res: Response): Promise<void> => {
+export const registerOrganization = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
   const {
     name,
     type,
@@ -135,6 +140,9 @@ export const registerOrganization = async (req: Request, res: Response): Promise
       },
     },
   });
+  } catch (err) {
+    next(err);
+  }
 };
 
 /**

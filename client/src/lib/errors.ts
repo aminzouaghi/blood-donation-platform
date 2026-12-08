@@ -47,6 +47,7 @@ const SERVER_CODE_MAP: Record<string, string> = {
   OTP_MAX_ATTEMPTS: 'تم تجاوز الحد الأقصى لمحاولات إدخال الرمز. يرجى طلب رمز تحقق جديد.',
   OTP_COOLDOWN: 'يرجى الانتظار قليلًا قبل طلب رمز تحقق جديد.',
   EMAIL_SERVICE_UNAVAILABLE: 'خدمة إرسال البريد الإلكتروني غير مهيأة حاليًا. يرجى التواصل مع الإدارة.',
+  EMAIL_SEND_FAILED: 'تعذر إرسال رمز التحقق عبر البريد الإلكتروني. يرجى التحقق من إعدادات خادم البريد (SMTP) والمحاولة مجددًا.',
 };
 
 const SERVER_ERROR_MAP: Record<string, string> = {
@@ -76,6 +77,7 @@ const SERVER_ERROR_MAP: Record<string, string> = {
   'Invalid verification code.': 'رمز التحقق المدخل غير صحيح.',
   'Too many invalid verification attempts. Please request a new code.': 'تم تجاوز الحد الأقصى لمحاولات التحقق. يرجى طلب رمز جديد.',
   'Email delivery service is not configured.': 'خدمة إرسال البريد الإلكتروني غير مهيأة حاليًا.',
+  'Failed to send verification email via SMTP.': 'تعذر إرسال رمز التحقق عبر خادم البريد (SMTP). تأكد من صحة بيانات البريد وكلمة مرور التطبيق.',
 
   // 2. أخطاء المصادقة والحسابات
   'Invalid email or password.': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
