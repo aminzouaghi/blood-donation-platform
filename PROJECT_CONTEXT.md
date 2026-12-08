@@ -1,7 +1,9 @@
-# وثيقة سياق ومعمارية المشروع | PROJECT_CONTEXT.md
-## منصة شبكة الدم (Blood Network - Algeria)
+**العربية** | [English](./PROJECT_CONTEXT.en.md)
 
-> **وثيقة مرجعية شاملة لفريق العمل:** تلخص الهدف العام، المعمارية المعتمدة، القرارات الهندسية وبدائلها، أنماط الكود البرمجي، ما تم إنجازه في المراحل (1 إلى 7: 7أ و7ب)، وخارطة طريق المراحل القادمة (8 إلى 10). — *(تنبيه: الخطوة 7 منجزة للتنبيه داخل الحساب فقط دون قنوات خارجية، وتأكيد الاستلام الفعلي وخصم المخزون ومجدول التصعيد مؤجلة للخطوتين 8 و9؛ ولا تُدوَّن بيانات الاعتماد التجريبية في هذه الوثيقة)*.
+# وثيقة سياق ومعمارية المشروع | PROJECT_CONTEXT.md
+## منصة نبض | Nabd (الجزائر — سابقاً: شبكة الدم)
+
+> **وثيقة مرجعية شاملة لفريق العمل:** تلخص الهدف العام، المعمارية المعتمدة، القرارات الهندسية وبدائلها، أنماط الكود البرمجي، وما تم إنجازه في المراحل (1 إلى 10) وتحديثات الهوية والواجهة لـ **نبض**. — *(تنبيه: الخطوة 7 منجزة للتنبيه داخل الحساب فقط دون قنوات خارجية؛ ولا تُدوَّن بيانات الاعتماد التجريبية في هذه الوثيقة)*.
 
 ---
 
@@ -24,11 +26,14 @@
 ```text
 blood-network/ (Root - npm workspaces)
 ├── client/                     # Frontend SPA (React 18 + TypeScript + Vite)
+│   ├── public/
+│   │   └── favicon.svg         # Nabd droplet pulse browser icon
 │   ├── src/
-│   │   ├── components/         # Navbar, ProtectedRoute, UI components
+│   │   ├── assets/             # nabd-logo.png, blood-pack.png, donor-care.png
+│   │   ├── components/         # Navbar, ProtectedRoute, UI components, dashboard/ (incl. DashboardLayout)
 │   │   ├── context/            # AuthContext (State, Session Restore, User Normalization)
 │   │   ├── lib/                # apiFetch (HTTP Client with Bearer token injection)
-│   │   ├── pages/              # LoginPage, DonorRegisterPage, OrgRegisterPage, DashboardPage
+│   │   ├── pages/              # LandingPage, LoginPage, DonorRegisterPage, OrgRegisterPage, DashboardPage
 │   │   └── types/              # auth.ts, shared domain interfaces
 │   └── vite.config.ts          # Vite proxy to backend API (/api -> localhost:5000)
 └── server/                     # Backend REST API (Node.js + Express + TypeScript Strict)
@@ -258,6 +263,12 @@ blood-network/ (Root - npm workspaces)
 * **الخادم (`admin.routes.ts`, `bloodRequest.service.ts`, `bloodRequest.controller.ts`):** إضافة `GET /api/admin/blood-requests` (`SUPER_ADMIN` فقط، محدد المعدل 60/15د) لعرض ملخص المنصة وعدّادات التنبيهات والاستجابات والعروض والحجوزات بخصوصية تامة دون أي بيانات شخصية للمتبرعين.
 * **الواجهة (`AdminBloodRequestsPanel.tsx`, `BloodRequestBadges.tsx`, `SuperAdminDashboard.tsx`):** بناء لوحة مراقبة طلبات الدم للقراءة فقط مع تصفية حسب الحالة، واستخراج شارات الحالة والاستعجال إلى `BloodRequestBadges.tsx` لمنع التكرار.
 * **التحقق والاختبار:** نجاح بناء `server` (`tsc`) و`client` (`tsc && vite build`)، واجتياز 10 سكربتات اختبار آلية على قاعدة الفحص المعزولة `blood_network_test_step7b` شاملةً مسارات التنافس، التصعيد، انتهاء الحجز، الاقتطاع الذري، التبرع، الإغلاق، ومراقبة المشرف العام.
+
+### تحديث الهوية البصرية والصفحة الرئيسية وتنظيم لوحات التحكم (Nabd Rebrand & UI Overhaul)
+* **الهوية والشعار:** تغيير اسم المنصة من «شبكة الدم» إلى **"نبض" (`Nabd`)** مع اعتماد الشعار الرسمي (`client/src/assets/nabd-logo.png`) وأيقونة المتصفح (`client/public/favicon.svg`) وتحديث العناوين في `index.html` و`Navbar.tsx` وصفحات المصادقة ولوحة التحكم.
+* **الصفحة الرئيسية (`LandingPage.tsx` على المسار `/`):** تصميم صفحة تعريفية كاملة بالاستناد إلى نظام التصميم DS-01 تضم قسم Hero، شريط الركائز الثلاث، خطوات العمل، أقسام المتبرعين والمؤسسات مع الصور المخصصة (`blood-pack.png` و`donor-care.png`)، مبادئ الخصوصية، الأسئلة الشائعة التفاعلية، وFooter متكامل.
+* **صفحات الدخول والتسجيل (`LoginPage.tsx`، `DonorRegisterPage.tsx`، `OrgRegisterPage.tsx`):** توحيد التخطيط بتصميم بطاقة منقسمة (`max-w-5xl` و`rounded-3xl`) تضم لوحة جانبية عنابية (`primary-800`) ملاصقة للنموذج مع بطاقة داخلية (`primary-700`) وزخرفة دائرية ومحتوى مثبت (`lg:sticky`) لصفحات التسجيل الطويلة.
+* **الشريط الجانبي للوحات التحكم (`DashboardLayout.tsx` و`DashboardPage.tsx`):** فصل وظائف كل دور في صفحات فرعية مرتبطة بمعامل الرابط `?tab=` عبر شريط تنقل جانبي RTL ثابت على الحاسوب وشريط أفقي على الهواتف (مع الإبقاء على الترحيب والإحصائيات وشريط التوثيق ثابتةً أعلى المحتوى).
 
 ---
 

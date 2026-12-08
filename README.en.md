@@ -39,7 +39,7 @@ A digital coordination platform connecting hospitals, Blood Transfusion Centers 
 - **No external notification channels:** No SMS, email, or push notifications are sent yet; alerts appear inside the in-app inbox only.
 - **Experimental MVP:** Automated browser E2E tests are not yet implemented, and clinical/operational constants (`RBC_COMPATIBILITY_MAP`, 90-day interval, 25-donor cap) remain configurable initial defaults.
 
-*(For complete architectural decisions and design tokens, see [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) and [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)).*
+*(For complete architectural decisions and design tokens, see [PROJECT_CONTEXT.en.md](./PROJECT_CONTEXT.en.md) and [DESIGN_SYSTEM.en.md](./DESIGN_SYSTEM.en.md)).*
 
 ---
 
@@ -84,7 +84,9 @@ blood-network/
 │   ├── package.json
 │   └── tsconfig.json            # TypeScript strict configuration
 ├── DESIGN_SYSTEM.md             # Unified medical design system reference (Arabic)
+├── DESIGN_SYSTEM.en.md          # Unified medical design system reference (English)
 ├── PROJECT_CONTEXT.md           # Architecture & engineering decisions document (Arabic)
+├── PROJECT_CONTEXT.en.md        # Architecture & engineering decisions document (English)
 ├── .gitignore
 ├── package.json                 # Root npm workspaces manifest
 ├── README.md                    # Arabic documentation

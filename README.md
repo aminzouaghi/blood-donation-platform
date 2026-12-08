@@ -83,8 +83,10 @@ blood-network/
 │   ├── .env.example             # متغيرات البيئة النموذجية
 │   ├── package.json
 │   └── tsconfig.json            # إعدادات TypeScript بالنمط الصارم (Strict Mode)
-├── DESIGN_SYSTEM.md             # مرجع نظام التصميم الطبي الموحد
-├── PROJECT_CONTEXT.md           # وثيقة سياق ومعمارية المشروع والقرارات
+├── DESIGN_SYSTEM.md             # مرجع نظام التصميم الطبي الموحد (العربية)
+├── DESIGN_SYSTEM.en.md          # مرجع نظام التصميم الطبي الموحد (الإنجليزية)
+├── PROJECT_CONTEXT.md           # وثيقة سياق ومعمارية المشروع والقرارات (العربية)
+├── PROJECT_CONTEXT.en.md        # وثيقة سياق ومعمارية المشروع والقرارات (الإنجليزية)
 ├── .gitignore
 ├── package.json                 # ملف الـ Workspaces المشترك لإدارة المشروع ككل
 ├── README.md                    # التوثيق باللغة العربية
