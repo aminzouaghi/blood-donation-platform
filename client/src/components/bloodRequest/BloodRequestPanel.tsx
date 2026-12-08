@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Info,
   Send,
 } from 'lucide-react';
 import type {
@@ -51,7 +52,7 @@ import { BloodRequestCancelDialog } from './BloodRequestCancelDialog';
 import { RequestDonorResponsesSection } from './RequestDonorResponsesSection';
 import { RequestOrgResponsesSection } from './RequestOrgResponsesSection';
 import {
-  BLOOD_REQUEST_PANEL_NOTICE,
+  BLOOD_REQUEST_PANEL_GUIDE_ITEMS,
   SUSPENDED_RESPONSES_NOTICE,
   formatBloodRequestCreationFeedback,
   formatRetryAlertsFeedback,
@@ -115,6 +116,7 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
   } | null>(null);
   const [isRetryingCreateAlerts, setIsRetryingCreateAlerts] = useState<boolean>(false);
   const [expandedRequestId, setExpandedRequestId] = useState<string | null>(null);
+  const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false);
   const [orgRefreshSignal, setOrgRefreshSignal] = useState<number>(0);
 
   const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
@@ -411,8 +413,56 @@ export const BloodRequestPanel: FC<BloodRequestPanelProps> = ({
       </div>
 
       <CardContent className="p-5 sm:p-6 space-y-5">
-        {/* Permanent honest phase notice */}
-        <Alert variant="warning">{BLOOD_REQUEST_PANEL_NOTICE}</Alert>
+        {/* Calm Collapsible Operational Guide */}
+        <div className="rounded-2xl bg-app border border-border-subtle overflow-hidden">
+          <button
+            type="button"
+            aria-expanded={isGuideOpen}
+            onClick={() => setIsGuideOpen((prev) => !prev)}
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-start hover:bg-surface/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-secondary-50 text-secondary-700 border border-secondary-200 flex items-center justify-center shrink-0">
+                <Info className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs sm:text-sm font-bold text-ink block">
+                  إرشادات آلية التنبيه والحجز
+                </span>
+                {!isGuideOpen && (
+                  <span className="text-[11px] text-ink-muted block truncate">
+                    التنبيهات عبر المنصة والبريد · 4 جولات تصعيد · حجز مؤقت 60 دقيقة
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-secondary-700 shrink-0">
+              <span>{isGuideOpen ? 'إخفاء' : 'عرض التفاصيل'}</span>
+              {isGuideOpen ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </span>
+          </button>
+
+          {isGuideOpen && (
+            <div className="px-4 pb-4 pt-1 border-t border-border-divider space-y-2.5">
+              <ul className="space-y-2 text-xs text-ink-muted leading-relaxed">
+                {BLOOD_REQUEST_PANEL_GUIDE_ITEMS.map((item) => (
+                  <li key={item.title} className="flex items-start gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-secondary-700 mt-1.5 shrink-0" />
+                    <span>
+                      <strong className="text-ink font-semibold">{item.title}</strong>{' '}
+                      {item.description}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
 
         {/* Suspended org notice */}
         {isSuspended && !canCreate && (
