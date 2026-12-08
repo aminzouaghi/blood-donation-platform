@@ -21,6 +21,37 @@ A digital coordination platform connecting hospitals, Blood Transfusion Centers 
 
 ---
 
+## 🖼️ Application Screenshots
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/01-landing.jpg" alt="Landing page"/></td>
+    <td><img src="docs/screenshots/02-donor-dashboard.png" alt="Donor dashboard"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Landing Page</b></td>
+    <td align="center"><b>Donor Dashboard</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/03-org-dashboard.png" alt="Organization dashboard"/></td>
+    <td><img src="docs/screenshots/04-blood-stock.png" alt="Blood stock management"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Organization Dashboard</b></td>
+    <td align="center"><b>Blood Stock Management</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/05-create-request.jpg" alt="Create blood request"/></td>
+    <td><img src="docs/screenshots/06-admin-analytics.png" alt="Admin analytics"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Create Blood Request</b></td>
+    <td align="center"><b>Admin Analytics</b></td>
+  </tr>
+</table>
+
+---
+
 ## 📌 Project Status
 
 ### Implemented Milestones (Steps 1–10 + Brand & UI Overhaul)

@@ -21,6 +21,37 @@
 
 ---
 
+## 🖼️ لقطات من التطبيق (Screenshots)
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/01-landing.jpg" alt="Landing page"/></td>
+    <td><img src="docs/screenshots/02-donor-dashboard.png" alt="Donor dashboard"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>الصفحة الرئيسية</b></td>
+    <td align="center"><b>لوحة المتبرع</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/03-org-dashboard.png" alt="Organization dashboard"/></td>
+    <td><img src="docs/screenshots/04-blood-stock.png" alt="Blood stock management"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>لوحة المؤسسة</b></td>
+    <td align="center"><b>إدارة المخزون</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/05-create-request.jpg" alt="Create blood request"/></td>
+    <td><img src="docs/screenshots/06-admin-analytics.png" alt="Admin analytics"/></td>
+  </tr>
+  <tr>
+    <td align="center"><b>إنشاء طلب دم</b></td>
+    <td align="center"><b>تحليلات المشرف</b></td>
+  </tr>
+</table>
+
+---
+
 ## 📌 حالة المشروع (Project Status)
 
 ### ما أُنجز حتى الآن (الخطوات 1 إلى 10 + تحديثات الهوية والواجهة)
