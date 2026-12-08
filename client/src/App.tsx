@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
+import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { DonorRegisterPage } from './pages/DonorRegisterPage';
 import { OrgRegisterPage } from './pages/OrgRegisterPage';
@@ -16,6 +17,7 @@ export default function App() {
           <main className="pb-12">
             <Routes>
               {/* Public Routes */}
+              <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register-donor" element={<DonorRegisterPage />} />
               <Route path="/register-org" element={<OrgRegisterPage />} />
@@ -30,11 +32,8 @@ export default function App() {
                 }
               />
 
-              {/* Redirect root to dashboard */}
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
-
               {/* Fallback */}
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>
         </div>

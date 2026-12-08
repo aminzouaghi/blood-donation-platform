@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="nabd-drop" x1="16" y1="6" x2="48" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E11D48" />
+      <stop offset="55%" stop-color="#C8102E" />
+      <stop offset="100%" stop-color="#881337" />
+    </linearGradient>
+  </defs>
+  <!-- Blood Droplet -->
+  <path
+    d="M32 4C32 4 11 26.5 11 40.5C11 52.374 20.402 60 32 60C43.598 60 53 52.374 53 40.5C53 26.5 32 4 32 4Z"
+    fill="url(#nabd-drop)"
+  />
+  <!-- Heart inside Droplet -->
+  <path
+    d="M32 50.5C32 50.5 20 43.2 20 35.4C20 31.6 22.9 28.8 26.4 28.8C28.7 28.8 30.8 30 32 31.9C33.2 30 35.3 28.8 37.6 28.8C41.1 28.8 44 31.6 44 35.4C44 43.2 32 50.5 32 50.5Z"
+    fill="#FFFFFF"
+  />
+  <!-- ECG Pulse Line -->
+  <path
+    d="M19 38.5H25.2L27.6 33.5L31.4 44.5L35 32.5L37.4 38.5H45"
+    stroke="#C8102E"
+    stroke-width="2.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

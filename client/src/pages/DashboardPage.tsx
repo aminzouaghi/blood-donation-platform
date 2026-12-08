@@ -1,14 +1,28 @@
 import { useState, useEffect, type FC } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  LayoutGrid,
+  Building2,
+  Activity,
+  Boxes,
+  FileText,
+  Bell,
+  Users,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { OrganizationDetail } from '../types/auth';
 import { apiFetch } from '../lib/api';
+import { getOrgStatus } from '../lib/organization';
 import { DashboardHeader } from '../components/dashboard/DashboardHeader';
-import { DonorDashboard } from '../components/dashboard/DonorDashboard';
-import { SuperAdminDashboard } from '../components/dashboard/SuperAdminDashboard';
-import { OrgDashboard } from '../components/dashboard/OrgDashboard';
+import { DashboardLayout, type SidebarNavItem } from '../components/dashboard/DashboardLayout';
+import { DonorDashboard, type DonorPage } from '../components/dashboard/DonorDashboard';
+import { SuperAdminDashboard, type SuperAdminPage } from '../components/dashboard/SuperAdminDashboard';
+import { OrgDashboard, type OrgPage } from '../components/dashboard/OrgDashboard';
 
 export const DashboardPage: FC = () => {
   const { user, updateDonorProfile } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [isUpdating, setIsUpdating] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -162,9 +176,73 @@ export const DashboardPage: FC = () => {
     }
   };
 
+  const rawTab = searchParams.get('tab');
+
+  // Role-specific sidebar items & validated active page
+  const pendingOrgsCount = organizations.filter((o) => !o.isVerified).length;
+  const orgStatus = isOrgMember && user.organization ? getOrgStatus(user.organization) : null;
+  const isOrgPending = orgStatus === 'pending';
+
+  let sidebarItems: SidebarNavItem[] = [];
+  let activePage = '';
+
+  if (isSuperAdmin) {
+    sidebarItems = [
+      {
+        id: 'organizations',
+        label: 'المؤسسات الصحية',
+        icon: Building2,
+        badgeCount: pendingOrgsCount > 0 ? pendingOrgsCount : undefined,
+      },
+      {
+        id: 'blood-requests',
+        label: 'مراقبة طلبات الدم',
+        icon: Activity,
+      },
+    ];
+    activePage =
+      rawTab === 'organizations' || rawTab === 'blood-requests'
+        ? rawTab
+        : 'organizations';
+  } else if (isOrgMember) {
+    sidebarItems = [
+      { id: 'overview', label: 'نظرة عامة', icon: LayoutGrid },
+      { id: 'stock', label: 'مخزون الدم', icon: Boxes, locked: isOrgPending },
+      { id: 'requests', label: 'طلبات الدم', icon: FileText, locked: isOrgPending },
+      { id: 'alerts', label: 'التنبيهات', icon: Bell, locked: isOrgPending },
+      ...(isOrgManager
+        ? [{ id: 'staff', label: 'فريق العمل', icon: Users }]
+        : []),
+    ];
+    const validOrgTabs: OrgPage[] = isOrgManager
+      ? ['overview', 'stock', 'requests', 'alerts', 'staff']
+      : ['overview', 'stock', 'requests', 'alerts'];
+    activePage = validOrgTabs.includes(rawTab as OrgPage)
+      ? (rawTab as OrgPage)
+      : 'overview';
+  } else if (isDonor) {
+    sidebarItems = [
+      { id: 'overview', label: 'نظرة عامة', icon: LayoutGrid },
+      { id: 'alerts', label: 'تنبيهات التبرع', icon: Bell },
+      { id: 'profile', label: 'الملف والخصوصية', icon: ShieldCheck },
+    ];
+    const validDonorTabs: DonorPage[] = ['overview', 'alerts', 'profile'];
+    activePage = validDonorTabs.includes(rawTab as DonorPage)
+      ? (rawTab as DonorPage)
+      : 'overview';
+  }
+
+  const handleSelectPage = (pageId: string) => {
+    setSearchParams({ tab: pageId });
+  };
+
   return (
-    <div className="max-w-5xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-      {/* Welcome Header */}
+    <DashboardLayout
+      items={sidebarItems}
+      activeId={activePage}
+      onSelect={handleSelectPage}
+    >
+      {/* Welcome Header (Persistent across all role pages) */}
       <DashboardHeader user={user} />
 
       {/* Global Status Message for non-donor and non-admin roles */}
@@ -192,6 +270,7 @@ export const DashboardPage: FC = () => {
           onToggleAvailability={handleToggleAvailability}
           isUpdating={isUpdating}
           statusMessage={statusMessage}
+          activePage={activePage as DonorPage}
         />
       )}
 
@@ -205,6 +284,7 @@ export const DashboardPage: FC = () => {
           isLoadingOrgs={isLoadingOrgs}
           actionOrgId={actionOrgId}
           statusMessage={statusMessage}
+          activePage={activePage as SuperAdminPage}
           onToggleVerification={handleToggleVerification}
           onArchiveOrganization={handleArchiveOrganization}
           onRestoreOrganization={handleRestoreOrganization}
@@ -216,8 +296,12 @@ export const DashboardPage: FC = () => {
       {/* 3. ORG MANAGER & STAFF DASHBOARD                          */}
       {/* ========================================================= */}
       {isOrgMember && user.organization && (
-        <OrgDashboard user={user} />
+        <OrgDashboard
+          user={user}
+          activePage={activePage as OrgPage}
+          onNavigatePage={(page) => handleSelectPage(page)}
+        />
       )}
-    </div>
+    </DashboardLayout>
   );
 };
