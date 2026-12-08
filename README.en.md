@@ -44,7 +44,7 @@ A digital coordination platform connecting hospitals, Blood Transfusion Centers 
   - **Super Admin Overview & Analytics:** Dedicated Overview tab (`GET /api/admin/analytics`) displaying daily organization registration & blood request trend charts, organization type split, and top requested blood types, separated from Organization Management and Blood Requests Monitoring in the sidebar.
 
 ### Explicit Limitations & Scope
-- **In-app blood request alerts only:** Email (SMTP) is used for registration OTP verification and password recovery, while blood request alerts remain in-app only (no SMS or push notifications).
+- **In-app & email alerts:** Email (SMTP) is used for registration OTP verification, password recovery, and notifying eligible opt-in donors of matching blood requests; SMS and mobile push notifications are not sent.
 - **Experimental MVP:** Automated browser E2E tests are not yet implemented, and clinical/operational constants (`RBC_COMPATIBILITY_MAP`, 90-day interval, 25-donor cap) remain configurable initial defaults.
 
 *(For complete architectural decisions and design tokens, see [PROJECT_CONTEXT.en.md](./PROJECT_CONTEXT.en.md) and [DESIGN_SYSTEM.en.md](./DESIGN_SYSTEM.en.md)).*
