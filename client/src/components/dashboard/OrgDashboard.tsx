@@ -29,6 +29,7 @@ import { formatWilayaWithCode } from '../../lib/wilayas';
 import { getOrgStatus } from '../../lib/organization';
 import { Card, CardContent, Badge, Button, Input, Alert, PasswordRequirements } from '../ui';
 import { StockPanel, StockReadOnlyTable } from '../stock';
+import { OrgAnalyticsSection } from './OrgAnalyticsSection';
 import { BloodRequestPanel } from '../bloodRequest';
 import { OrgAlertsPanel } from '../orgAlerts';
 
@@ -272,6 +273,18 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({
               </div>
             </div>
           </Card>
+
+          {(orgStatus === 'verified' || orgStatus === 'suspended') && (
+            <OrgAnalyticsSection
+              organizationId={org.id}
+              onNavigateStock={
+                onNavigatePage ? () => onNavigatePage('stock') : undefined
+              }
+              onNavigateRequests={
+                onNavigatePage ? () => onNavigatePage('requests') : undefined
+              }
+            />
+          )}
 
           {(orgStatus === 'verified' || orgStatus === 'suspended') && onNavigatePage && (
             <div className="space-y-3">
