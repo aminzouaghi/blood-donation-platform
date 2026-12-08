@@ -1,6 +1,14 @@
-# منصة شبكة الدم | Blood Network (Algeria)
+<p align="center">
+  <img src="./client/src/assets/nabd-logo.png" alt="نبض — معاً لإنقاذ الحياة" width="220" />
+</p>
 
-منصة تنسيق رقمية للتبرع بالدم بين المستشفيات، مراكز حقن الدم (CTS)، والمتبرعين في الجزائر.
+<p align="center">
+  <strong>العربية</strong> | <a href="./README.en.md">English</a>
+</p>
+
+# منصة نبض | Nabd (الجزائر)
+
+منصة رقمية لتنسيق التبرع بالدم في الجزائر بين المستشفيات، مراكز حقن الدم (CTS)، والمتبرعين.
 
 > [!IMPORTANT]
 > **إخلاء مسؤولية ونطاق الاستخدام:** المنصة **أداة تنسيق واتصال رقمية قيد التطوير التجريبي (MVP)** وليست جاهزة للإنتاج ولا معتمدة طبياً، ولا تعوض الفحوصات والإجراءات الطبية الرسمية المعتمدة في المستشفيات ومراكز حقن الدم. جميع الثوابت الحالية (مصفوفة توافق الفصائل `RBC_COMPATIBILITY_MAP`، فاصل التبرع الافتراضي `90` يوماً، سقف تنبيه المتبرعين `25` متبرعاً للجولة، وحدود المخزون والطلبات وكشف الهاتف) هي **افتراضات أولية للمنصة** قابلة للمراجعة مع جهة صحية مختصة.
@@ -9,7 +17,7 @@
 
 ## 📌 حالة المشروع (Project Status)
 
-### ما أُنجز حتى الآن (الخطوات 1 إلى 10)
+### ما أُنجز حتى الآن (الخطوات 1 إلى 10 + تحديثات الهوية والواجهة)
 - **الخطوة 1:** تهيئة الـ Monorepo، ومخطط قاعدة البيانات (`Prisma` و`PostgreSQL` مع دالة المسافة `calculate_distance_km` وقيود `CHECK`)، وبذر الولايات الـ 58 والحسابات التجريبية.
 - **الخطوة 2:** نظام المصادقة (`JWT` و`bcryptjs`)، وأدوار المستخدمين، وملف المتبرع، وحساب الأهلية الزمنية وتبديل الجاهزية.
 - **الخطوة 3:** تسجيل المؤسسات الصحية (مستشفيات ومراكز `CTS`) واعتمادها أو تعليقها أو أرشفتها من المشرف العام، وإدارة الطاقم الطبي.
@@ -21,6 +29,11 @@
 - **الخطوة 8 (التصعيد الآلي والجولتان 3 و4):** دعم الجولة 3 عبر جدول `wilaya_neighbors` (مع تراجع آلي لشعاع `100 كم` عبر `round_3_radius_km` عند عدم توفر جيران مسجلين) والجولة 4 للمؤسسات وطنيًا مع صفر متبرعين، ومجدول `node-cron` الدوري (`escalation.service.ts`) لتحويل الحجوزات المنتهية إلى `EXPIRED` وتصعيد الجولات 1->2->3->4 مع شارة الجولة في الواجهة.
 - **الخطوة 9 (تأكيد الاستلام، التبرع، والإغلاق):** تأكيد الاستلام الفعلي لعرض المؤسسة المحجوز (`POST .../confirm`) مع الخصم الذري من `blood_stock`، وتأكيد تبرع المتبرع (`POST .../confirm-donation`) وتسجيله في `donations` وتحديث `last_donation_date`، والانتقال التلقائي إلى `FULFILLED` مع تحرير العروض المتبقية، ثم إغلاق الطلب (`PATCH .../close` -> `CLOSED`) عند اكتمال الوحدات فقط، مع واجهة التأكيد والإغلاق.
 - **الخطوة 10 (مراقبة المشرف العام والتحقق الشامل):** إضافة `GET /api/admin/blood-requests` ولوحة `AdminBloodRequestsPanel` للقراءة فقط (إحصاءات وعدّادات دون كشف بيانات المتبرعين)، والتحقق الآلي من المسار الكامل عبر قاعدة الفحص المعزولة.
+- **تحديث الهوية البصرية والواجهة (منصة نبض):**
+  - اعتماد الهوية الجديدة **"نبض"** مع الشعار الرسمي (`nabd-logo.png`) وأيقونة المتصفح (`favicon.svg`).
+  - إنشاء الصفحة الرئيسية (`LandingPage.tsx`) عند المسار `/` وتحديث شريط التنقل (`Navbar.tsx`) بروابط الأقسام.
+  - تطوير صفحات الدخول والتسجيل (`LoginPage.tsx`، `DonorRegisterPage.tsx`، `OrgRegisterPage.tsx`) بتصميم منقسم متجاوب مع لوحة جانبية موحّدة (`primary-800` و`primary-700`).
+  - تنظيم لوحات التحكم كافة عبر شريط تنقل جانبي RTL متجاوب (`DashboardLayout.tsx`) مع حفظ الصفحة النشطة في الرابط (`?tab=`) وفصل صلاحيات ووظائف كل دور (المشرف العام، المؤسسة، المتبرع).
 
 ### القيود الصريحة ونطاق التنفيذ
 - **لا قنوات تنبيه خارج المنصة:** لا تُرسل رسائل نصية (SMS) ولا بريد إلكتروني ولا إشعارات دفع؛ من لم يفتح حسابه داخل المنصة لا يعلم بالطلب.
@@ -35,13 +48,16 @@
 ```text
 blood-network/
 ├── client/                      # Frontend SPA (React + TypeScript + Vite + Tailwind CSS)
+│   ├── public/
+│   │   └── favicon.svg          # أيقونة المتصفح لمنصة نبض
 │   ├── src/
-│   │   ├── components/          # المكونات: bloodRequest/, dashboard/, donorAlerts/, orgAlerts/, stock/, ui/, Navbar, ProtectedRoute
+│   │   ├── assets/              # الأصول البصرية: nabd-logo.png, blood-pack.png, donor-care.png
+│   │   ├── components/          # المكونات: bloodRequest/, dashboard/ (مع DashboardLayout), donorAlerts/, orgAlerts/, stock/, ui/, Navbar, ProtectedRoute
 │   │   ├── context/             # سياق الجلسة والمصادقة (AuthContext.tsx)
 │   │   ├── lib/                 # عملاء الـ API ومنسقات العرض وترجمة الأخطاء والولايات
-│   │   ├── pages/               # الصفحات: LoginPage, DonorRegisterPage, OrgRegisterPage, DashboardPage
+│   │   ├── pages/               # الصفحات: LandingPage, LoginPage, DonorRegisterPage, OrgRegisterPage, DashboardPage
 │   │   ├── types/               # تعريفات الأنواع: auth, bloodRequest, donorAlert, donorResponse, orgAlert, orgResponse, stock
-│   │   ├── App.tsx              # التوجيه الرئيسي للتطبيق
+│   │   ├── App.tsx              # التوجيه الرئيسي للتطبيق (/ يعرض LandingPage)
 │   │   └── main.tsx             # نقطة الدخول للتطبيق
 │   ├── index.html
 │   ├── package.json
@@ -50,7 +66,7 @@ blood-network/
 │   └── vite.config.ts
 ├── server/                      # Backend REST API (Node.js + Express + TypeScript Strict)
 │   ├── prisma/
-│   │   ├── migrations/          # 9 هجرات معتمدة بالإصدارات حتى الخطوة 7ب
+│   │   ├── migrations/          # 9 هجرات معتمدة بالإصدارات
 │   │   ├── schema.prisma        # هيكل Prisma ORM
 │   │   ├── schema.sql           # كود PostgreSQL النقي (DDL المرجعي ودالة calculate_distance_km)
 │   │   ├── seed.ts              # بيانات البذر (الولايات الـ 58، الإعدادات، والحسابات التجريبية)
@@ -71,7 +87,8 @@ blood-network/
 ├── PROJECT_CONTEXT.md           # وثيقة سياق ومعمارية المشروع والقرارات
 ├── .gitignore
 ├── package.json                 # ملف الـ Workspaces المشترك لإدارة المشروع ككل
-└── README.md
+├── README.md                    # التوثيق باللغة العربية
+└── README.en.md                 # التوثيق باللغة الإنجليزية
 ```
 
 ---
@@ -86,7 +103,7 @@ blood-network/
 - **PostgreSQL**: الإصدار 14 أو أحدث يعمل محلياً (`psql --version`)
 
 ### 2. تثبيت الحزم (Install Dependencies)
-من المجلد الرئيسي للمشروع (`blood-network`):
+من المجلد الرئيسي للمشروع:
 ```bash
 # تثبيت كافة حزم الخادم والواجهة بالاعتماد على npm workspaces
 npm install
