@@ -4,9 +4,6 @@ import {
   Activity,
   Calendar,
   Clock,
-  MapPin,
-  Phone,
-  ShieldCheck,
   CheckCircle2,
   XCircle,
   AlertTriangle,
@@ -26,6 +23,7 @@ import {
   DONOR_MIN_INTERVAL_DAYS,
   DonorAlertsPanel,
 } from '../donorAlerts';
+import { DonorProfileCard } from './DonorProfileCard';
 
 export { DONOR_MIN_INTERVAL_DAYS, formatDays };
 
@@ -527,72 +525,11 @@ export const DonorDashboard: FC<DonorDashboardProps> = ({
 
       {/* Page: Profile & Privacy Card */}
       {activePage === 'profile' && (
-        <Card className="p-6 sm:p-7 bg-surface border-border-subtle shadow-card flex flex-col justify-between gap-6">
-          <div>
-            <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-border-divider">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-secondary-700" />
-                <h3 className="text-base font-bold text-ink">الملف الشخصي والخصوصية</h3>
-              </div>
-
-              <span className="text-xs text-secondary-700 bg-secondary-50 font-bold px-2.5 py-0.5 rounded-full border border-secondary-100">
-                خصوصية محمية
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {/* Wilaya row */}
-              <div className="flex items-center justify-between p-3 rounded-xl bg-app border border-border-subtle">
-                <div className="flex items-center gap-2 text-ink-muted text-xs">
-                  <MapPin className="w-4 h-4 text-primary-600 shrink-0" />
-                  <span className="font-semibold text-ink">الولاية:</span>
-                </div>
-                <span className="text-xs font-bold text-ink">{wilayaDisplay}</span>
-              </div>
-
-              {/* Phone row */}
-              <div className="p-3 rounded-xl bg-app border border-border-subtle space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-ink-muted text-xs">
-                    <Phone className="w-4 h-4 text-secondary-700 shrink-0" />
-                    <span className="font-semibold text-ink">رقم الهاتف:</span>
-                  </div>
-                  <span className="text-xs font-bold text-ink">
-                    <bdi dir="ltr">{donor.phone}</bdi>
-                  </span>
-                </div>
-                <p className="text-[11px] text-ink-helper leading-relaxed flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-secondary-700 shrink-0" />
-                  رقم هاتفك لا يظهر للمستشفى إلا بعد موافقتك على طلب التبرع.
-                </p>
-              </div>
-
-              {/* Geolocation Coordinates (if saved) */}
-              <div className="p-3 rounded-xl bg-app border border-border-subtle text-xs space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-ink flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-ink-helper shrink-0" />
-                    الموقع الجغرافي المسجل:
-                  </span>
-                  {donor.lat !== undefined && donor.lng !== undefined ? (
-                    <span className="font-bold text-ink">
-                      خط العرض <bdi dir="ltr">{donor.lat.toFixed(4)}</bdi> · خط الطول <bdi dir="ltr">{donor.lng.toFixed(4)}</bdi>
-                    </span>
-                  ) : (
-                    <span className="text-ink-helper">غير مسجل بدقة (يُعتمد على الولاية)</span>
-                  )}
-                </div>
-                <p className="text-[11px] text-ink-helper">
-                  يُستعمل لتحديد موقعك الجغرافي وحساب المسافة بالكيلومتر.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-border-divider text-xs text-ink-helper">
-            رقم هاتفك وموقعك يُستعملان لتنسيق التبرع فقط.
-          </div>
-        </Card>
+        <DonorProfileCard
+          donor={donor}
+          wilayaDisplay={wilayaDisplay}
+          algeriaWilayas={ALGERIA_WILAYAS}
+        />
       )}
     </div>
   );

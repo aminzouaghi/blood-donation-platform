@@ -303,6 +303,16 @@ export const updateDonorProfile = async (req: Request, res: Response): Promise<v
 
   const updates = req.body as UpdateDonorProfileInput;
 
+  if (updates.wilayaCode !== undefined) {
+    const wilaya = await prisma.wilaya.findUnique({
+      where: { code: updates.wilayaCode },
+    });
+    if (!wilaya) {
+      res.status(400).json({ error: `Wilaya code ${updates.wilayaCode} is not valid in the system.` });
+      return;
+    }
+  }
+
   const currentDonor = await prisma.donor.findUnique({
     where: { userId: req.user.userId },
   });
@@ -327,6 +337,9 @@ export const updateDonorProfile = async (req: Request, res: Response): Promise<v
         oldValues: {
           isAvailable: currentDonor.isAvailable,
           phone: currentDonor.phone,
+          wilayaCode: currentDonor.wilayaCode,
+          lat: currentDonor.lat,
+          lng: currentDonor.lng,
         },
         newValues: updates,
       },
@@ -340,6 +353,8 @@ export const updateDonorProfile = async (req: Request, res: Response): Promise<v
     donor: {
       bloodType: updatedDonor.bloodType,
       wilayaCode: updatedDonor.wilayaCode,
+      lat: updatedDonor.lat,
+      lng: updatedDonor.lng,
       phone: updatedDonor.phone,
       isAvailable: updatedDonor.isAvailable,
       lastDonationDate: updatedDonor.lastDonationDate,
