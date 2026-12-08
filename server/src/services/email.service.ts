@@ -14,6 +14,21 @@ const isSmtpConfigured = (): boolean => {
   );
 };
 
+const createSmtpTransporter = () => {
+  const port = Number(process.env.SMTP_PORT || 587);
+  const secure = process.env.SMTP_SECURE === 'true' || port === 465;
+
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port,
+    secure,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  });
+};
+
 const getEmailSubjectAndCopy = (purpose: EmailOtpPurpose) => {
   switch (purpose) {
     case EmailOtpPurpose.REGISTER_DONOR:
@@ -67,19 +82,7 @@ export const sendOtpEmail = async (
     };
   }
 
-  const port = Number(process.env.SMTP_PORT || 587);
-  const secure = process.env.SMTP_SECURE === 'true' || port === 465;
-
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-
+  const transporter = createSmtpTransporter();
   const from = process.env.SMTP_FROM || process.env.SMTP_USER;
 
   const html = `
@@ -115,4 +118,66 @@ export const sendOtpEmail = async (
   }
 
   return { deliveredVia: 'smtp' };
+};
+
+export interface DonorBloodAlertEmailPayload {
+  bloodTypeLabel: string;
+  urgencyLabel: string;
+  orgName: string;
+  wilayaName: string;
+  unitsNeeded: number;
+  alertsUrl: string;
+}
+
+export const sendDonorBloodAlertEmail = async (
+  to: string,
+  payload: DonorBloodAlertEmailPayload
+): Promise<void> => {
+  if (!isSmtpConfigured()) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(
+        `[DEV EMAIL ALERT] To: ${to} | Blood: ${payload.bloodTypeLabel} | Urgency: ${payload.urgencyLabel} | Org: ${payload.orgName} (${payload.wilayaName})`
+      );
+    }
+    return;
+  }
+
+  const transporter = createSmtpTransporter();
+  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+  const subject = `نداء تبرع بالدم (${payload.bloodTypeLabel}) - ${payload.urgencyLabel} | شبكة نبض`;
+
+  const html = `
+    <div dir="rtl" style="font-family: Tahoma, Arial, sans-serif; background-color: #f8fafc; padding: 24px; color: #0f172a;">
+      <div style="max-width: 540px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px;">
+        <h2 style="margin: 0 0 12px; color: #881337; font-size: 20px;">نداء تبرع بالدم قريب منك</h2>
+        <p style="margin: 0 0 18px; color: #475569; font-size: 14px; line-height: 1.7;">
+          توجد حالة بحاجة إلى تبرع بالدم متوافقة مع فصيلتك وموقعك الجغرافي في منصة نبض:
+        </p>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 20px; font-size: 14px; line-height: 1.8;">
+          <div><strong>المؤسسة الطالبة:</strong> ${payload.orgName} (${payload.wilayaName})</div>
+          <div><strong>فصيلة الدم المطلوبة:</strong> <span dir="ltr" style="color: #881337; font-weight: 700;">${payload.bloodTypeLabel}</span></div>
+          <div><strong>درجة الاستعجال:</strong> ${payload.urgencyLabel}</div>
+          <div><strong>الكمية المطلوبة:</strong> ${payload.unitsNeeded} وحدة</div>
+        </div>
+        <div style="text-align: center; margin: 24px 0;">
+          <a href="${payload.alertsUrl}" style="display: inline-block; background-color: #881337; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 10px;">
+            عرض التنبيه والاستجابة في المنصة
+          </a>
+        </div>
+        <p style="margin: 0; color: #94a3b8; font-size: 12px; line-height: 1.6;">
+          تصلك هذه الرسالة لأنك مفعّل لجاهزية التبرع وتنبيهات البريد الإلكتروني. يمكنك تعديل تفضيلات التنبيه في أي وقت من قسم «الملف والخصوصية».
+        </p>
+      </div>
+    </div>
+  `;
+
+  const text = `نداء تبرع بالدم - شبكة نبض\nالمؤسسة: ${payload.orgName} (${payload.wilayaName})\nالفصيلة المطلوبة: ${payload.bloodTypeLabel}\nالاستعجال: ${payload.urgencyLabel}\nالكمية: ${payload.unitsNeeded} وحدة\n\nللاستجابة: ${payload.alertsUrl}`;
+
+  await transporter.sendMail({
+    from,
+    to,
+    subject,
+    text,
+    html,
+  });
 };

@@ -166,9 +166,10 @@ model Donor {
   wilayaCode       Int       @map("wilaya_code")
   lat              Float
   lng              Float
-  phone            String    @db.VarChar(50)
-  isAvailable      Boolean   @default(true) @map("is_available")
-  lastDonationDate DateTime? @map("last_donation_date") @db.Date
+  phone              String    @db.VarChar(50)
+  isAvailable        Boolean   @default(true) @map("is_available")
+  emailAlertsEnabled Boolean   @default(true) @map("email_alerts_enabled")
+  lastDonationDate   DateTime? @map("last_donation_date") @db.Date
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 

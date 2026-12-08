@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { RecipientType, RequestStatus } from '@prisma/client';
+import { BloodType, RecipientType, RequestStatus, UrgencyLevel } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { SQL_UTC_NOW } from '../lib/sqlTime.js';
+import { sendDonorBloodAlertEmail } from './email.service.js';
 import {
   findMatchesForRequest,
   InvalidMatchingOptionsError,
@@ -104,7 +105,9 @@ export async function dispatchAlertsForRequest(
     };
   }
 
-  return prisma.$transaction(async (tx) => {
+  let newlyAlertedDonorIds: string[] = [];
+
+  const summary = await prisma.$transaction(async (tx): Promise<AlertDispatchSummary> => {
     // 1. Lock organization row first (matches cancelBloodRequest & archiveOrganization)
     const lockedOrgs = await tx.$queryRaw<LockedOrgRow[]>`
       SELECT
@@ -225,7 +228,7 @@ export async function dispatchAlertsForRequest(
       const donorIds = selectedDonors.map((d) => d.userId);
 
       // 5a. Idempotent donor alert insert guarded by UNIQUE(request_id, recipient_type, recipient_id)
-      const insertedDonorRows = await tx.$queryRaw<Array<{ id: string }>>`
+      const insertedDonorRows = await tx.$queryRaw<Array<{ donorId: string }>>`
         INSERT INTO "request_alerts" (
           "id",
           "request_id",
@@ -243,9 +246,10 @@ export async function dispatchAlertsForRequest(
           ${SQL_UTC_NOW}
         FROM UNNEST(${donorAlertIds}::uuid[], ${donorIds}::uuid[]) AS u("alert_id", "donor_id")
         ON CONFLICT ("request_id", "recipient_type", "recipient_id") DO NOTHING
-        RETURNING "id"
+        RETURNING "recipient_id" AS "donorId"
       `;
       donorsAlerted = insertedDonorRows.length;
+      newlyAlertedDonorIds = insertedDonorRows.map((row) => row.donorId);
     }
 
     let orgsAlerted = 0;
@@ -322,6 +326,86 @@ export async function dispatchAlertsForRequest(
       orgsAlertedTotal,
     };
   });
+
+  if (summary.status === 'SENT' && newlyAlertedDonorIds.length > 0) {
+    void notifyAlertedDonorsByEmail(requestId, newlyAlertedDonorIds);
+  }
+
+  return summary;
+}
+
+const BLOOD_TYPE_DISPLAY: Record<BloodType, string> = {
+  A_POS: 'A+',
+  A_NEG: 'A-',
+  B_POS: 'B+',
+  B_NEG: 'B-',
+  AB_POS: 'AB+',
+  AB_NEG: 'AB-',
+  O_POS: 'O+',
+  O_NEG: 'O-',
+};
+
+const URGENCY_DISPLAY_AR: Record<UrgencyLevel, string> = {
+  LOW: 'عادي',
+  MEDIUM: 'متوسط',
+  HIGH: 'مستعجل',
+  CRITICAL: 'حرج جداً',
+};
+
+async function notifyAlertedDonorsByEmail(
+  requestId: string,
+  donorIds: string[]
+): Promise<void> {
+  try {
+    const [request, donors] = await Promise.all([
+      prisma.bloodRequest.findUnique({
+        where: { id: requestId },
+        select: {
+          bloodType: true,
+          urgency: true,
+          unitsNeeded: true,
+          organization: {
+            select: {
+              name: true,
+              wilaya: { select: { nameAr: true } },
+            },
+          },
+        },
+      }),
+      prisma.donor.findMany({
+        where: {
+          userId: { in: donorIds },
+          isAvailable: true,
+          emailAlertsEnabled: true,
+        },
+        select: {
+          user: { select: { email: true } },
+        },
+      }),
+    ]);
+
+    if (!request || donors.length === 0) return;
+
+    const clientBase = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+    const payload = {
+      bloodTypeLabel: BLOOD_TYPE_DISPLAY[request.bloodType] ?? request.bloodType,
+      urgencyLabel: URGENCY_DISPLAY_AR[request.urgency] ?? request.urgency,
+      orgName: request.organization.name,
+      wilayaName: request.organization.wilaya.nameAr,
+      unitsNeeded: request.unitsNeeded,
+      alertsUrl: `${clientBase}/dashboard?tab=alerts`,
+    };
+
+    for (const donor of donors) {
+      try {
+        await sendDonorBloodAlertEmail(donor.user.email, payload);
+      } catch (err) {
+        console.warn('[alertDispatch] Failed to send donor alert email:', err);
+      }
+    }
+  } catch (err) {
+    console.warn('[alertDispatch] Error preparing donor alert emails:', err);
+  }
 }
 
 /**

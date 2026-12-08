@@ -66,6 +66,7 @@ export const donorRegisterSchema = z.object({
 
 export const updateDonorProfileSchema = z.object({
   isAvailable: z.boolean().optional(),
+  emailAlertsEnabled: z.boolean().optional(),
   phone: z
     .string()
     .trim()

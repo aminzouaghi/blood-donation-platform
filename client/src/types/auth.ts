@@ -17,6 +17,7 @@ export interface DonorProfile {
   wilayaCode: number;
   phone: string;
   isAvailable: boolean;
+  emailAlertsEnabled?: boolean;
   lastDonationDate: string | null;
   lat?: number;
   lng?: number;

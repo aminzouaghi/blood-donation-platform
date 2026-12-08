@@ -9,6 +9,7 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  Mail,
 } from 'lucide-react';
 import type { DonorProfile, Wilaya } from '../../types/auth';
 import { useAuth } from '../../context/AuthContext';
@@ -50,8 +51,31 @@ export const DonorProfileCard: FC<DonorProfileCardProps> = ({
   const [isManualCoordsOpen, setIsManualCoordsOpen] = useState(false);
 
   const [isSaving, setIsSaving] = useState(false);
+  const [isTogglingEmailAlerts, setIsTogglingEmailAlerts] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const emailAlertsEnabled = donor.emailAlertsEnabled ?? true;
+
+  const handleToggleEmailAlerts = async () => {
+    if (isTogglingEmailAlerts) return;
+    setError(null);
+    setSuccessMsg(null);
+    setIsTogglingEmailAlerts(true);
+    const nextValue = !emailAlertsEnabled;
+    try {
+      await updateDonorProfile({ emailAlertsEnabled: nextValue });
+      setSuccessMsg(
+        nextValue
+          ? 'تم تفعيل تنبيهات طلبات الدم عبر البريد الإلكتروني.'
+          : 'تم إيقاف تنبيهات طلبات الدم عبر البريد الإلكتروني.'
+      );
+    } catch (err: any) {
+      setError(toArabicError(err, 'تعذر تحديث تفضيل تنبيهات البريد الإلكتروني.'));
+    } finally {
+      setIsTogglingEmailAlerts(false);
+    }
+  };
 
   useEffect(() => {
     apiFetch<{ wilayas: Wilaya[] }>('/wilayas')
@@ -258,6 +282,38 @@ export const DonorProfileCard: FC<DonorProfileCardProps> = ({
               <p className="text-[11px] text-ink-helper">
                 يُستعمل لتحديد موقعك الجغرافي وحساب المسافة بالكيلومتر.
               </p>
+            </div>
+
+            {/* Email Alerts Opt-in / Opt-out */}
+            <div className="p-3.5 rounded-xl bg-app border border-border-subtle flex items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+                  <Mail className="w-4 h-4 text-primary-600 shrink-0" />
+                  <span>تنبيهات البريد الإلكتروني لطلبات الدم</span>
+                </div>
+                <p className="text-[11px] text-ink-helper leading-relaxed">
+                  استلام رسالة بريدية عند وجود طلب دم متوافق مع فصيلتك وموقعك عندما تكون جاهزاً ومؤهلاً زمنياً.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={emailAlertsEnabled}
+                aria-label="تفعيل أو إيقاف تنبيهات البريد الإلكتروني لطلبات الدم"
+                disabled={isTogglingEmailAlerts}
+                onClick={handleToggleEmailAlerts}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-60 ${
+                  emailAlertsEnabled ? 'bg-primary-700' : 'bg-slate-300'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                    emailAlertsEnabled ? '-translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
             </div>
           </div>
         ) : (
