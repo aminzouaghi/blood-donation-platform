@@ -25,6 +25,7 @@ import type { OrganizationDetail } from '../../types/auth';
 import type { StockItem, StockThresholds } from '../../types/stock';
 import { Card, Badge, Button, ModalPortal } from '../ui';
 import { StockReadOnlyTable } from '../stock';
+import { AdminAnalyticsSection } from './AdminAnalyticsSection';
 import { AdminBloodRequestsPanel } from './AdminBloodRequestsPanel';
 import { fetchStock } from '../../lib/stockApi';
 import { formatAccountCount, formatDate } from '../../lib/formatters';
@@ -436,6 +437,9 @@ export const SuperAdminDashboard: FC<SuperAdminDashboardProps> = ({
           </div>
         </Card>
       </div>
+
+      {/* 1b. Analytics & Charts Section */}
+      <AdminAnalyticsSection />
 
       {/* 2. Feedback Alert Banner (Role status) */}
       {statusMessage && (
