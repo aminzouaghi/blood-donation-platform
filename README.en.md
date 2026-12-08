@@ -35,8 +35,16 @@ A digital coordination platform connecting hospitals, Blood Transfusion Centers 
   - Redesigned authentication pages ([LoginPage.tsx](./client/src/pages/LoginPage.tsx), [DonorRegisterPage.tsx](./client/src/pages/DonorRegisterPage.tsx), [OrgRegisterPage.tsx](./client/src/pages/OrgRegisterPage.tsx)) with a responsive RTL split-panel layout (`primary-800` / `primary-700`).
   - Reorganized all role dashboards behind a responsive RTL sidebar layout ([DashboardLayout.tsx](./client/src/components/dashboard/DashboardLayout.tsx)) synced with `?tab=` URL search params to cleanly separate workflows for Super Admins, Organizations, and Donors.
 
+- **Security, UX & Analytics Enhancements:**
+  - **Email OTP Verification:** 6-digit email verification (`EmailVerificationCode` + `nodemailer`) required for donor and organization registration via `POST /api/auth/send-registration-code`.
+  - **Forgot & Reset Password:** Dedicated `/forgot-password` flow backed by `POST /api/auth/forgot-password`, `POST /api/auth/verify-reset-code`, and `POST /api/auth/reset-password`.
+  - **Donor Profile Editing:** Donors can update their wilaya, phone number, and geolocation coordinates from the "Profile & Privacy" tab.
+  - **Time-Window Filtering & Pagination:** Default non-cancelled view, time-range filter (`3 / 7 / 30 days / All`), and pagination (`10` items/page) for both Super Admin and Organization blood request panels.
+  - **Receipt Disposition Choice:** `ConfirmReceiptDialog` lets receiving organizations choose between **Direct Use** (default) or **Add to Stock** (atomically incrementing their `blood_stock` and logging `STOCK_INCREMENTED`).
+  - **Super Admin Overview & Analytics:** Dedicated Overview tab (`GET /api/admin/analytics`) displaying daily organization registration & blood request trend charts, organization type split, and top requested blood types, separated from Organization Management and Blood Requests Monitoring in the sidebar.
+
 ### Explicit Limitations & Scope
-- **No external notification channels:** No SMS, email, or push notifications are sent yet; alerts appear inside the in-app inbox only.
+- **In-app blood request alerts only:** Email (SMTP) is used for registration OTP verification and password recovery, while blood request alerts remain in-app only (no SMS or push notifications).
 - **Experimental MVP:** Automated browser E2E tests are not yet implemented, and clinical/operational constants (`RBC_COMPATIBILITY_MAP`, 90-day interval, 25-donor cap) remain configurable initial defaults.
 
 *(For complete architectural decisions and design tokens, see [PROJECT_CONTEXT.en.md](./PROJECT_CONTEXT.en.md) and [DESIGN_SYSTEM.en.md](./DESIGN_SYSTEM.en.md)).*
@@ -131,6 +139,7 @@ Copy-Item server/.env.example server/.env
 - **`PORT`**: Server port (default: `5000`).
 - **`CLIENT_URL`**: Allowed CORS frontend origin (default: `http://localhost:5173`).
 - **`JWT_SECRET`**: JWT signing secret (comes with a valid development default).
+- **`SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM`** *(optional in dev; required for real email delivery)*: SMTP credentials for sending registration OTPs and password reset codes; when omitted in development, the code is logged to the server console and shown as a dev preview in the UI.
 
 ### 4. Database Migrations & Prisma Client
 From the repository root:
