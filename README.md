@@ -6,6 +6,8 @@
   <strong>العربية</strong> | <a href="./README.en.md">English</a>
 </p>
 
+![CI](https://github.com/aminzouaghi/blood-donation-platform/actions/workflows/ci.yml/badge.svg)
+
 # منصة نبض | Nabd (الجزائر)
 
 منصة رقمية لتنسيق التبرع بالدم في الجزائر بين المستشفيات، مراكز حقن الدم (CTS)، والمتبرعين.

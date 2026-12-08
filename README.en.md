@@ -6,6 +6,8 @@
   <a href="./README.md">العربية</a> | <strong>English</strong>
 </p>
 
+![CI](https://github.com/aminzouaghi/blood-donation-platform/actions/workflows/ci.yml/badge.svg)
+
 # Nabd (نبض) | Blood Donation Coordination Platform (Algeria)
 
 A digital coordination platform connecting hospitals, Blood Transfusion Centers (`CTS`), and blood donors across Algeria's 58 wilayas.
