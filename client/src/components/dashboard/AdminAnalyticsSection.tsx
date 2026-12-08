@@ -182,24 +182,31 @@ export const AdminAnalyticsSection: FC = () => {
           <div className="h-[190px] rounded-2xl bg-app animate-pulse" />
         ) : (
           <div className="relative">
-            {hoveredPoint && (
-              <div className="mb-2 px-3 py-1.5 rounded-xl bg-app border border-border-subtle text-xs flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-ink">
-                  التاريخ: <bdi dir="ltr">{hoveredPoint.date}</bdi>
+            <div className="mb-2 min-h-[34px] px-3 py-1.5 rounded-xl bg-app border border-border-subtle text-xs flex flex-wrap items-center justify-between gap-2">
+              {hoveredPoint ? (
+                <>
+                  <span className="font-bold text-ink">
+                    التاريخ: <bdi dir="ltr">{hoveredPoint.date}</bdi>
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-primary-700 font-semibold">
+                      طلبات الدم: {hoveredPoint.requestsCreated}
+                    </span>
+                    <span className="text-secondary-700 font-semibold">
+                      مؤسسات جديدة: {hoveredPoint.orgsRegistered}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <span className="text-ink-helper">
+                  مرّر المؤشر على المنحنى لعرض تفاصيل كل يوم
                 </span>
-                <div className="flex items-center gap-3">
-                  <span className="text-primary-700 font-semibold">
-                    طلبات الدم: {hoveredPoint.requestsCreated}
-                  </span>
-                  <span className="text-secondary-700 font-semibold">
-                    مؤسسات جديدة: {hoveredPoint.orgsRegistered}
-                  </span>
-                </div>
-              </div>
-            )}
+              )}
+            </div>
 
             <svg
               viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+              onMouseLeave={() => setHoveredIdx(null)}
               className="w-full h-[190px] overflow-visible select-none"
               role="img"
               aria-label="منحنى تسجيل المؤسسات وطلبات الدم"
@@ -258,7 +265,6 @@ export const AdminAnalyticsSection: FC = () => {
                   <g
                     key={point.date}
                     onMouseEnter={() => setHoveredIdx(idx)}
-                    onMouseLeave={() => setHoveredIdx(null)}
                     className="cursor-pointer"
                   >
                     {isHovered && (
