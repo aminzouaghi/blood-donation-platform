@@ -68,11 +68,11 @@ export const LandingPage: FC = () => {
             <div className="lg:col-span-6 space-y-6">
               <div className="space-y-4">
                 <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink leading-tight tracking-tight text-balance">
-                  عطاؤك اليوم،
+                  تبرّعك اليوم،
                   <span className="block text-primary-600 mt-1">حياةٌ تستمر.</span>
                 </h1>
                 <p className="text-base sm:text-lg text-ink-muted leading-relaxed max-w-xl text-balance">
-                  نقرّب المسافة بين المتبرعين والمؤسسات الصحية عبر منصة نبض، ليصبح الوصول إلى الدم أكثر تنظيماً، والعطاء أقرب.
+                  نقرّب المسافة بين المتبرعين والمؤسسات الصحية عبر منصة نبض، ليصبح الوصول إلى الدم أكثر تنظيماً، والإنقاذ أقرب.
                 </p>
               </div>
 
@@ -129,7 +129,7 @@ export const LandingPage: FC = () => {
               </div>
 
               <p className="text-xs text-ink-helper font-medium">
-                العطاء لا يحتاج مناسبة، فقط خطوة أولى.
+                كل قطرة تصنع حياة، والبداية خطوة أولى.
               </p>
             </div>
 
@@ -198,7 +198,7 @@ export const LandingPage: FC = () => {
               </div>
               <div>
                 <h2 className="text-sm font-bold text-ink">أنت تتحكّم بتوفّرك</h2>
-                <p className="text-xs text-ink-helper mt-0.5">اختر وقت استعدادك للعطاء</p>
+                <p className="text-xs text-ink-helper mt-0.5">اختر وقت استعدادك للإنقاذ</p>
               </div>
             </div>
           </div>
@@ -213,7 +213,7 @@ export const LandingPage: FC = () => {
           <div className="text-center max-w-2xl mx-auto space-y-2.5">
             <span className="text-xs font-bold text-primary-600 block">من النية إلى الأثر</span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
-              رحلة العطاء تبدأ بخطوات بسيطة
+              رحلة الإنقاذ تبدأ بخطوات بسيطة
             </h2>
             <p className="text-sm sm:text-base text-ink-muted leading-relaxed">
               مساحة واضحة تساعدك على الانضمام والاستعداد، دون تعقيد.
@@ -259,7 +259,7 @@ export const LandingPage: FC = () => {
                 <span className="text-xl font-extrabold text-primary-700 tabular-nums">3</span>
               </div>
               <div className="space-y-1.5">
-                <h3 className="text-base font-bold text-ink">حدّد استعدادك للعطاء</h3>
+                <h3 className="text-base font-bold text-ink">حدّد جاهزيتك للإنقاذ</h3>
                 <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
                   تحكّم في حالة توفّرك، وحدّثها كلما تغيّرت ظروفك.
                 </p>
@@ -324,7 +324,7 @@ export const LandingPage: FC = () => {
               <div className="relative rounded-3xl bg-app border border-border-subtle p-3 sm:p-4 shadow-card">
                 <img
                   src={donorCareImg}
-                  alt="عطاء بسيط أثر كبير - تبرع بالدم وأنقذ حياة"
+                  alt="تبرع بالدم وأنقذ حياة - قطرة دم تصنع أثراً كبيراً"
                   className="w-full h-auto rounded-2xl object-cover bg-surface"
                 />
 
@@ -588,7 +588,7 @@ export const LandingPage: FC = () => {
                   قد تكون الخطوة الصغيرة بداية أثر كبير.
                 </h2>
                 <p className="text-sm sm:text-base text-primary-100 leading-relaxed">
-                  انضم إلى نبض، وكن جزءاً من عطاء أقرب.
+                  انضم إلى نبض، وكن سبباً في إنقاذ حياة.
                 </p>
               </div>
 
@@ -612,7 +612,7 @@ export const LandingPage: FC = () => {
                 )}
 
                 <p className="text-center text-xs text-primary-200 pt-1">
-                  لأن العطاء يبدأ بنا.
+                  لأن كل قطرة تحيي أملاً.
                 </p>
               </div>
             </div>
@@ -634,7 +634,7 @@ export const LandingPage: FC = () => {
                 className="h-12 w-auto object-contain"
               />
               <p className="text-xs sm:text-sm text-ink-muted leading-relaxed">
-                نقرّب العطاء، ونحفظ كرامة الإنسان. مساحة تجمع المتبرعين والمؤسسات الصحية في الجزائر.
+                نقرّب الإنقاذ، ونحفظ كرامة الإنسان. مساحة تجمع المتبرعين والمؤسسات الصحية في الجزائر.
               </p>
               <p className="text-[11px] text-ink-helper">
                 في الحالات الطارئة، تواصل مباشرة مع المؤسسة الصحية.
@@ -698,7 +698,7 @@ export const LandingPage: FC = () => {
 
           <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-ink-helper">
             <span>نبض © 2026</span>
-            <span>معاً، نجعل العطاء أقرب.</span>
+            <span>معاً لإنقاذ الحياة.</span>
           </div>
         </div>
       </footer>
