@@ -105,6 +105,10 @@ export const listAdminBloodRequestsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 
+export const confirmOrgOfferReceiptSchema = z.object({
+  disposition: z.enum(['DIRECT_USE', 'ADD_TO_STOCK']).default('DIRECT_USE'),
+});
+
 export type BloodRequestIdParamInput = z.infer<typeof bloodRequestIdParamSchema>;
 export type DonorResponseContactParamsInput = z.infer<typeof donorResponseContactParamsSchema>;
 export type OrgResponseReserveParamsInput = z.infer<typeof orgResponseReserveParamsSchema>;
@@ -113,3 +117,4 @@ export type CancelBloodRequestInput = z.infer<typeof cancelBloodRequestSchema>;
 export type ConfirmDonorDonationInput = z.infer<typeof confirmDonorDonationSchema>;
 export type ListBloodRequestsQueryInput = z.infer<typeof listBloodRequestsQuerySchema>;
 export type ListAdminBloodRequestsQueryInput = z.infer<typeof listAdminBloodRequestsQuerySchema>;
+export type ConfirmOrgOfferReceiptInput = z.infer<typeof confirmOrgOfferReceiptSchema>;

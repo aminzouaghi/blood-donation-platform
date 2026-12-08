@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type {
   OrgResponseListItem,
+  ReceiptDisposition,
   RequestOrgResponsesResponse,
 } from '../../types/orgResponse';
 import {
@@ -31,6 +32,7 @@ import {
 } from '../../lib/formatters';
 import { formatWilayaWithCode } from '../../lib/wilayas';
 import { Alert, BloodTypeLabel, Button } from '../ui';
+import { ConfirmReceiptDialog } from './ConfirmReceiptDialog';
 
 const VISIBILITY_REFETCH_MIN_MS = 30_000;
 
@@ -65,6 +67,8 @@ export const RequestOrgResponsesSection: FC<RequestOrgResponsesSectionProps> = (
 
   const [reservingId, setReservingId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [confirmDialogItem, setConfirmDialogItem] =
+    useState<OrgResponseListItem | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -146,14 +150,18 @@ export const RequestOrgResponsesSection: FC<RequestOrgResponsesSectionProps> = (
     }
   };
 
-  const handleConfirmReceipt = async (responseId: string) => {
+  const handleConfirmReceipt = async (
+    responseId: string,
+    disposition: ReceiptDisposition
+  ) => {
     if (reservingId || confirmingId) return;
     setActionError(null);
     setStatusMessage(null);
     setConfirmingId(responseId);
 
     try {
-      const res = await confirmOrgOfferReceipt(requestId, responseId);
+      const res = await confirmOrgOfferReceipt(requestId, responseId, disposition);
+      setConfirmDialogItem(null);
       setStatusMessage(
         res.message || 'تم تأكيد استلام الوحدات واقتطاعها من المخزون بنجاح.'
       );
@@ -161,6 +169,7 @@ export const RequestOrgResponsesSection: FC<RequestOrgResponsesSectionProps> = (
       onRequestUpdated?.();
     } catch (err: any) {
       if (err?.handled) return;
+      setConfirmDialogItem(null);
       setActionError(
         toArabicError(err, 'تعذر تأكيد استلام الوحدات، يرجى المحاولة مجددًا.')
       );
@@ -422,7 +431,7 @@ export const RequestOrgResponsesSection: FC<RequestOrgResponsesSectionProps> = (
                             reservingId !== null ||
                             (confirmingId !== null && confirmingId !== item.responseId)
                           }
-                          onClick={() => handleConfirmReceipt(item.responseId)}
+                          onClick={() => setConfirmDialogItem(item)}
                           icon={<CheckCircle2 className="w-3.5 h-3.5" />}
                           className="w-full sm:w-auto min-h-[44px] text-xs"
                         >
@@ -437,6 +446,22 @@ export const RequestOrgResponsesSection: FC<RequestOrgResponsesSectionProps> = (
           )}
         </div>
       ) : null}
+
+      <ConfirmReceiptDialog
+        isOpen={confirmDialogItem !== null}
+        item={confirmDialogItem}
+        isSubmitting={confirmingId !== null}
+        onClose={() => {
+          if (!confirmingId) {
+            setConfirmDialogItem(null);
+          }
+        }}
+        onConfirm={(disposition) => {
+          if (confirmDialogItem) {
+            handleConfirmReceipt(confirmDialogItem.responseId, disposition);
+          }
+        }}
+      />
     </div>
   );
 };

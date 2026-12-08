@@ -81,11 +81,14 @@ export interface ReserveOrgOfferResultDto {
   response: OrgResponseListItemDto;
 }
 
+export type ReceiptDisposition = 'DIRECT_USE' | 'ADD_TO_STOCK';
+
 export interface ConfirmOrgOfferResultDto {
   response: OrgResponseListItemDto;
   unitsConfirmed: number;
   unitsNeeded: number;
   requestStatus: RequestStatus;
+  disposition: ReceiptDisposition;
 }
 
 interface OrgLifecycleRow {
@@ -687,7 +690,8 @@ export async function reserveOrgOffer(
 export async function confirmOrgOfferReceipt(
   actor: OrgActorContext,
   requestId: string,
-  responseId: string
+  responseId: string,
+  disposition: ReceiptDisposition = 'DIRECT_USE'
 ): Promise<ConfirmOrgOfferResultDto> {
   const actorOrg = await prisma.organization.findUnique({
     where: { id: actor.organizationId },
@@ -873,6 +877,36 @@ export async function confirmOrgOfferReceipt(
 
     const newSupplierUnits = Number(decrementedRows[0].unitsAvailable);
 
+    // Optional atomic increment of receiving organization's stock when storing
+    let newReceiverUnits: number | null = null;
+    if (disposition === 'ADD_TO_STOCK') {
+      const incrementedRows = await tx.$queryRaw<Array<{ unitsAvailable: number }>>`
+        INSERT INTO "blood_stock" (
+          "id",
+          "organization_id",
+          "blood_type",
+          "units_available",
+          "last_updated_by_user_id",
+          "updated_at"
+        )
+        VALUES (
+          gen_random_uuid(),
+          ${actor.organizationId}::uuid,
+          ${lockedResponse.bloodType}::"BloodType",
+          ${lockedResponse.unitsOffered}::int,
+          ${actor.userId}::uuid,
+          ${SQL_UTC_NOW}
+        )
+        ON CONFLICT ("organization_id", "blood_type")
+        DO UPDATE SET
+          "units_available" = "blood_stock"."units_available" + EXCLUDED."units_available",
+          "last_updated_by_user_id" = EXCLUDED."last_updated_by_user_id",
+          "updated_at" = ${SQL_UTC_NOW}
+        RETURNING "units_available"::int AS "unitsAvailable"
+      `;
+      newReceiverUnits = Number(incrementedRows[0].unitsAvailable);
+    }
+
     const updatedResponseRows = await tx.$queryRaw<
       Array<{
         id: string;
@@ -925,41 +959,70 @@ export async function confirmOrgOfferReceipt(
       `;
     }
 
+    const auditLogs: Array<{
+      actorUserId: string;
+      entityName: string;
+      entityId: string;
+      action: string;
+      oldValues: any;
+      newValues: any;
+    }> = [
+      {
+        actorUserId: actor.userId,
+        entityName: 'blood_stock',
+        entityId: lockedResponse.organizationId,
+        action: 'STOCK_DECREMENTED',
+        oldValues: {
+          bloodType: lockedResponse.bloodType,
+          unitsAvailable: newSupplierUnits + lockedResponse.unitsOffered,
+        },
+        newValues: {
+          bloodType: lockedResponse.bloodType,
+          unitsAvailable: newSupplierUnits,
+          delta: -lockedResponse.unitsOffered,
+          reason: `تأكيد استلام لوحدات طلب الدم ${lockedRequest.id}`,
+        },
+      },
+      {
+        actorUserId: actor.userId,
+        entityName: 'org_response',
+        entityId: lockedResponse.id,
+        action: 'ORG_OFFER_CONFIRMED',
+        oldValues: { status: OrgResponseStatus.RESERVED },
+        newValues: {
+          status: OrgResponseStatus.CONFIRMED,
+          requestId: lockedRequest.id,
+          supplierOrganizationId: lockedResponse.organizationId,
+          bloodType: lockedResponse.bloodType,
+          unitsOffered: lockedResponse.unitsOffered,
+          unitsConfirmed: newConfirmed,
+          requestStatus: nextRequestStatus,
+          disposition,
+        },
+      },
+    ];
+
+    if (disposition === 'ADD_TO_STOCK' && newReceiverUnits !== null) {
+      auditLogs.push({
+        actorUserId: actor.userId,
+        entityName: 'blood_stock',
+        entityId: actor.organizationId,
+        action: 'STOCK_INCREMENTED',
+        oldValues: {
+          bloodType: lockedResponse.bloodType,
+          unitsAvailable: newReceiverUnits - lockedResponse.unitsOffered,
+        },
+        newValues: {
+          bloodType: lockedResponse.bloodType,
+          unitsAvailable: newReceiverUnits,
+          delta: lockedResponse.unitsOffered,
+          reason: `إضافة وحدات مستلمة من طلب الدم ${lockedRequest.id} إلى المخزون`,
+        },
+      });
+    }
+
     await tx.auditLog.createMany({
-      data: [
-        {
-          actorUserId: actor.userId,
-          entityName: 'blood_stock',
-          entityId: lockedResponse.organizationId,
-          action: 'STOCK_DECREMENTED',
-          oldValues: {
-            bloodType: lockedResponse.bloodType,
-            unitsAvailable: newSupplierUnits + lockedResponse.unitsOffered,
-          },
-          newValues: {
-            bloodType: lockedResponse.bloodType,
-            unitsAvailable: newSupplierUnits,
-            delta: -lockedResponse.unitsOffered,
-            reason: `تأكيد استلام لوحدات طلب الدم ${lockedRequest.id}`,
-          },
-        },
-        {
-          actorUserId: actor.userId,
-          entityName: 'org_response',
-          entityId: lockedResponse.id,
-          action: 'ORG_OFFER_CONFIRMED',
-          oldValues: { status: OrgResponseStatus.RESERVED },
-          newValues: {
-            status: OrgResponseStatus.CONFIRMED,
-            requestId: lockedRequest.id,
-            supplierOrganizationId: lockedResponse.organizationId,
-            bloodType: lockedResponse.bloodType,
-            unitsOffered: lockedResponse.unitsOffered,
-            unitsConfirmed: newConfirmed,
-            requestStatus: nextRequestStatus,
-          },
-        },
-      ],
+      data: auditLogs,
     });
 
     if (nextRequestStatus === RequestStatus.FULFILLED) {
@@ -1029,6 +1092,7 @@ export async function confirmOrgOfferReceipt(
       unitsConfirmed: newConfirmed,
       unitsNeeded: lockedRequest.unitsNeeded,
       requestStatus: nextRequestStatus,
+      disposition,
     };
   });
 }

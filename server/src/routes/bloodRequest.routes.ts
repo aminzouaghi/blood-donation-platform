@@ -24,6 +24,7 @@ import {
   bloodRequestIdParamSchema,
   cancelBloodRequestSchema,
   confirmDonorDonationSchema,
+  confirmOrgOfferReceiptSchema,
   createBloodRequestSchema,
   donorResponseContactParamsSchema,
   listBloodRequestsQuerySchema,
@@ -113,6 +114,7 @@ router.post(
   '/:id/org-responses/:responseId/confirm',
   rateLimiter(15 * 60 * 1000, 30),
   validateParams(orgResponseReserveParamsSchema),
+  validateBody(confirmOrgOfferReceiptSchema),
   confirmOrgOfferReceiptHandler
 );
 

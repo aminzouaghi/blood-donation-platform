@@ -41,10 +41,13 @@ export interface ReserveOrgOfferResponse {
   response: OrgResponseListItem;
 }
 
+export type ReceiptDisposition = 'DIRECT_USE' | 'ADD_TO_STOCK';
+
 export interface ConfirmOrgOfferReceiptResponse {
   message: string;
   response: OrgResponseListItem;
   unitsConfirmed: number;
   unitsNeeded: number;
   requestStatus: RequestStatus;
+  disposition?: ReceiptDisposition;
 }

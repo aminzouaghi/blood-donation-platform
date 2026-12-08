@@ -24,6 +24,7 @@ import {
 import {
   CancelBloodRequestInput,
   ConfirmDonorDonationInput,
+  ConfirmOrgOfferReceiptInput,
   CreateBloodRequestInput,
   ListAdminBloodRequestsQueryInput,
   ListBloodRequestsQueryInput,
@@ -192,18 +193,24 @@ export const confirmOrgOfferReceiptHandler = async (
   res.setHeader('Cache-Control', 'no-store');
 
   const { id, responseId } = req.params;
+  const { disposition } = req.body as ConfirmOrgOfferReceiptInput;
   const actor = {
     userId: req.user!.userId,
     organizationId: req.user!.organizationId!,
   };
 
   try {
-    const result = await confirmOrgOfferReceipt(actor, id, responseId);
-    res.json({
-      message:
-        result.requestStatus === 'FULFILLED'
+    const result = await confirmOrgOfferReceipt(actor, id, responseId, disposition);
+    const message =
+      disposition === 'ADD_TO_STOCK'
+        ? result.requestStatus === 'FULFILLED'
+          ? 'تم تأكيد استلام الوحدات، إضافتها إلى مخزونكم، واكتمال الطلب بنجاح.'
+          : 'تم تأكيد استلام الوحدات وإضافتها إلى مخزونكم بنجاح.'
+        : result.requestStatus === 'FULFILLED'
           ? 'تم تأكيد استلام الوحدات واكتمل الطلب بنجاح.'
-          : 'تم تأكيد استلام الوحدات واقتطاعها من المخزون بنجاح.',
+          : 'تم تأكيد استلام الوحدات واقتطاعها من المخزون بنجاح.';
+    res.json({
+      message,
       ...result,
     });
   } catch (err) {
