@@ -1,6 +1,7 @@
 import { toArabicError } from './errors';
 
-const API_BASE = '/api';
+const rawApiUrl = import.meta.env.VITE_API_URL?.trim();
+const API_BASE = rawApiUrl ? `${rawApiUrl.replace(/\/+$/, '')}/api` : '/api';
 
 export type ForceLogoutReason = 'ORG_ARCHIVED' | 'SESSION_EXPIRED';
 

@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Allow: /register-donor
+Allow: /register-org
+Allow: /login
+Disallow: /dashboard
+Disallow: /forgot-password
+
+# Replace https://nabd-blood.vercel.app with your actual deployed domain
+Sitemap: https://nabd-blood.vercel.app/sitemap.xml

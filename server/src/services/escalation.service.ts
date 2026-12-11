@@ -3,6 +3,7 @@ import { OrgResponseStatus, RequestStatus, UrgencyLevel } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { SQL_UTC_NOW } from '../lib/sqlTime.js';
 import { dispatchAlertsSafely } from './alertDispatch.service.js';
+import { purgeExpiredDeletedAccounts } from './accountDeletion.service.js';
 import {
   DEFAULT_ROUND_2_RADIUS_KM,
   DEFAULT_ROUND_3_FALLBACK_RADIUS_KM,
@@ -318,6 +319,7 @@ export async function runEscalationSweep(): Promise<EscalationSweepSummary> {
 
   isSweepRunning = true;
   try {
+    await purgeExpiredDeletedAccounts();
     const expiredReservationsCount = await expireStaleReservations();
     const settings = await loadEscalationSettings();
 
@@ -377,6 +379,11 @@ export function startEscalationScheduler(): ScheduledTask {
     rawSchedule && cron.validate(rawSchedule)
       ? rawSchedule
       : DEFAULT_CRON_ESCALATION_SCHEDULE;
+
+  void purgeExpiredDeletedAccounts().catch((err) => {
+    const msg = err instanceof Error ? err.message : 'Unknown error';
+    console.error(`[account-purge] Startup purge failed: ${msg}`);
+  });
 
   scheduledTask = cron.schedule(schedule, () => {
     void runEscalationSweep().catch((err) => {

@@ -5,6 +5,12 @@ import { prisma } from '../lib/prisma.js';
 import { signToken } from '../lib/jwt.js';
 import { issueEmailOtp, verifyEmailOtp } from '../services/otp.service.js';
 import {
+  ACCOUNT_RECOVERY_DAYS,
+  getRecoveryWindowInfo,
+  permanentlyDeleteUser,
+} from '../services/accountDeletion.service.js';
+import {
+  ChangePasswordInput,
   DonorRegisterInput,
   ForgotPasswordInput,
   LoginInput,
@@ -192,6 +198,33 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   const isMatch = await bcrypt.compare(password, user.passwordHash);
   if (!isMatch) {
     res.status(401).json({ error: 'Invalid email or password.' });
+    return;
+  }
+
+  // 2.5 Check if account is soft-deleted (pending 30-day permanent deletion)
+  if (user.deletedAt) {
+    const recovery = getRecoveryWindowInfo(user.deletedAt);
+    if (recovery.isExpired) {
+      await permanentlyDeleteUser(user.id, user.email);
+      res.status(410).json({
+        code: 'ACCOUNT_PERMANENTLY_DELETED',
+        error: 'تم حذف هذا الحساب نهائياً بعد انقضاء مهلة الـ 30 يوماً.',
+      });
+      return;
+    }
+
+    res.status(403).json({
+      code: 'ACCOUNT_PENDING_DELETION',
+      deletedAt: recovery.deletedAt,
+      permanentDeleteAt: recovery.permanentDeleteAt,
+      daysRemaining: recovery.daysRemaining,
+      details: {
+        deletedAt: recovery.deletedAt,
+        permanentDeleteAt: recovery.permanentDeleteAt,
+        daysRemaining: recovery.daysRemaining,
+      },
+      message: `هذا الحساب مجدول للحذف النهائي. متبقي ${recovery.daysRemaining} يوماً لاستعادته.`,
+    });
     return;
   }
 
@@ -465,6 +498,226 @@ export const resetPassword = async (
 
     res.json({
       message: 'Password has been reset successfully.',
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteDonorAccount = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    const now = new Date();
+    const { permanentDeleteAt } = getRecoveryWindowInfo(now, now);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: req.user!.userId },
+        data: { deletedAt: now },
+      });
+
+      await tx.donor.updateMany({
+        where: { userId: req.user!.userId },
+        data: { isAvailable: false },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: req.user!.userId,
+          entityName: 'donor',
+          entityId: req.user!.userId,
+          action: 'DONOR_ACCOUNT_SOFT_DELETED',
+          newValues: {
+            deletedAt: now.toISOString(),
+            permanentDeleteAt: permanentDeleteAt.toISOString(),
+            recoveryDays: ACCOUNT_RECOVERY_DAYS,
+          },
+        },
+      });
+    });
+
+    res.json({
+      message: 'تم جدولة حذف الحساب. يمكنك استعادته خلال 30 يوماً عبر تسجيل الدخول.',
+      deletedAt: now,
+      permanentDeleteAt,
+      recoveryDays: ACCOUNT_RECOVERY_DAYS,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const restoreDonorAccount = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { email, password } = req.body as LoginInput;
+
+    const user = await prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+      include: {
+        organization: {
+          select: {
+            id: true,
+            name: true,
+            type: true,
+            wilayaCode: true,
+            isVerified: true,
+            suspendedAt: true,
+            archivedAt: true,
+          },
+        },
+        donorProfile: {
+          select: {
+            bloodType: true,
+            wilayaCode: true,
+            phone: true,
+            isAvailable: true,
+            emailAlertsEnabled: true,
+            lastDonationDate: true,
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
+    if (!isMatch) {
+      res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+
+    if (!user.deletedAt) {
+      res.status(400).json({ error: 'Account is already active.' });
+      return;
+    }
+
+    const recovery = getRecoveryWindowInfo(user.deletedAt);
+    if (recovery.isExpired) {
+      await permanentlyDeleteUser(user.id, user.email);
+      res.status(410).json({
+        code: 'ACCOUNT_PERMANENTLY_DELETED',
+        error: 'تم حذف هذا الحساب نهائياً بعد انقضاء مهلة الـ 30 يوماً.',
+      });
+      return;
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { deletedAt: null },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: user.id,
+          entityName: 'donor',
+          entityId: user.id,
+          action: 'DONOR_ACCOUNT_RESTORED',
+          oldValues: { deletedAt: user.deletedAt?.toISOString() },
+          newValues: { restoredAt: new Date().toISOString() },
+        },
+      });
+    });
+
+    const token = signToken({
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      organizationId: user.organizationId,
+    });
+
+    res.json({
+      message: 'تمت استعادة حسابك بنجاح.',
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        organization: user.organization,
+        donor: user.donorProfile,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const changePassword = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    const { currentPassword, newPassword } = req.body as ChangePasswordInput;
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.userId },
+      select: { id: true, email: true, passwordHash: true },
+    });
+
+    if (!user) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!isMatch) {
+      res.status(400).json({
+        code: 'INVALID_CURRENT_PASSWORD',
+        error: 'كلمة المرور الحالية غير صحيحة.',
+      });
+      return;
+    }
+
+    if (currentPassword === newPassword) {
+      res.status(400).json({
+        code: 'SAME_PASSWORD',
+        error: 'يجب أن تختلف كلمة المرور الجديدة عن كلمة المرور الحالية.',
+      });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: user.id,
+          entityName: 'user',
+          entityId: user.id,
+          action: 'PASSWORD_CHANGED',
+          newValues: { email: user.email },
+        },
+      });
+    });
+
+    res.json({
+      message: 'تم تغيير كلمة المرور بنجاح.',
     });
   } catch (err) {
     next(err);

@@ -9,6 +9,9 @@ import {
   resetPassword,
   getMe,
   updateDonorProfile,
+  changePassword,
+  deleteDonorAccount,
+  restoreDonorAccount,
 } from '../controllers/auth.controller.js';
 import { authenticateToken, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
@@ -19,6 +22,7 @@ import {
   forgotPasswordSchema,
   verifyResetCodeSchema,
   resetPasswordSchema,
+  changePasswordSchema,
   donorRegisterSchema,
   updateDonorProfileSchema,
 } from '../schemas/auth.schemas.js';
@@ -45,6 +49,13 @@ router.post(
   rateLimiter(15 * 60 * 1000, 20),
   validateBody(loginSchema),
   login
+);
+
+router.post(
+  '/restore-account',
+  rateLimiter(15 * 60 * 1000, 15),
+  validateBody(loginSchema),
+  restoreDonorAccount
 );
 
 router.post(
@@ -77,6 +88,21 @@ router.patch(
   requireRole(Role.DONOR),
   validateBody(updateDonorProfileSchema),
   updateDonorProfile
+);
+
+router.patch(
+  '/change-password',
+  rateLimiter(15 * 60 * 1000, 10),
+  authenticateToken,
+  validateBody(changePasswordSchema),
+  changePassword
+);
+
+router.delete(
+  '/me',
+  authenticateToken,
+  requireRole(Role.DONOR),
+  deleteDonorAccount
 );
 
 export default router;

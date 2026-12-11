@@ -1,4 +1,5 @@
 import { useState, useEffect, type FC, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   MapPin,
   Phone,
@@ -10,12 +11,15 @@ import {
   ChevronDown,
   ChevronUp,
   Mail,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import type { DonorProfile, Wilaya } from '../../types/auth';
 import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { toArabicError } from '../../lib/errors';
 import { Alert, Button, Card, Input, WilayaSelect } from '../ui';
+import { ChangePasswordSection } from './ChangePasswordSection';
 
 interface DonorProfileCardProps {
   donor: DonorProfile;
@@ -30,7 +34,8 @@ export const DonorProfileCard: FC<DonorProfileCardProps> = ({
   wilayaDisplay,
   algeriaWilayas,
 }) => {
-  const { updateDonorProfile } = useAuth();
+  const { updateDonorProfile, deleteDonorAccount } = useAuth();
+  const navigate = useNavigate();
 
   const [isEditing, setIsEditing] = useState(false);
   const [wilayas, setWilayas] = useState<Wilaya[]>(() =>
@@ -54,6 +59,28 @@ export const DonorProfileCard: FC<DonorProfileCardProps> = ({
   const [isTogglingEmailAlerts, setIsTogglingEmailAlerts] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleConfirmDeleteAccount = async () => {
+    setDeleteError(null);
+    setIsDeletingAccount(true);
+    try {
+      const res = await deleteDonorAccount();
+      navigate('/login', {
+        replace: true,
+        state: {
+          accountDeletedSuccess: true,
+          permanentDeleteAt: res.permanentDeleteAt,
+        },
+      });
+    } catch (err: any) {
+      setDeleteError(toArabicError(err, 'تعذر حذف الحساب. يرجى المحاولة لاحقاً.'));
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  };
 
   const emailAlertsEnabled = donor.emailAlertsEnabled ?? true;
 
@@ -475,6 +502,79 @@ export const DonorProfileCard: FC<DonorProfileCardProps> = ({
 
       <div className="pt-4 border-t border-border-divider text-xs text-ink-helper">
         رقم هاتفك وموقعك يُستعملان لتنسيق التبرع فقط.
+      </div>
+
+      <ChangePasswordSection variant="embedded" />
+
+      {/* Danger Zone: Soft-delete account with 30-day recovery window */}
+      <div className="pt-4 border-t border-border-divider space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-bold text-danger-700">حذف الحساب</h4>
+            <p className="text-xs text-ink-muted">
+              يمكنك استعادة حسابك خلال 30 يوماً قبل الحذف النهائي من قاعدة البيانات.
+            </p>
+          </div>
+          {!showDeleteConfirm && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setDeleteError(null);
+                setShowDeleteConfirm(true);
+              }}
+              className="border-danger-200 text-danger-700 hover:bg-danger-50 hover:border-danger-300 shrink-0"
+              icon={<Trash2 className="w-3.5 h-3.5" />}
+            >
+              حذف حسابي
+            </Button>
+          )}
+        </div>
+
+        {showDeleteConfirm && (
+          <div className="p-4 rounded-xl bg-danger-50/70 border border-danger-200 space-y-3">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-danger-700 shrink-0 mt-0.5" />
+              <div className="space-y-1 text-xs text-danger-900 leading-relaxed">
+                <p className="font-bold">هل أنت متأكد من رغبتك في حذف حسابك؟</p>
+                <p>
+                  سيتم تعطيل حسابك وإيقاف استقبال تنبيهات التبرع فوراً. إذا غيرت رأيك خلال{' '}
+                  <strong>30 يوماً</strong>، يمكنك استعادة حسابك بمجرد تسجيل الدخول بنفس البريد
+                  وكلمة المرور. بعد مرور 30 يوماً سيتم حذف الحساب وجميع بياناته نهائياً.
+                </p>
+              </div>
+            </div>
+
+            {deleteError && (
+              <Alert variant="danger" role="alert">
+                {deleteError}
+              </Alert>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isDeletingAccount}
+                onClick={() => setShowDeleteConfirm(false)}
+              >
+                إلغاء
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                isLoading={isDeletingAccount}
+                onClick={handleConfirmDeleteAccount}
+                icon={<Trash2 className="w-3.5 h-3.5" />}
+              >
+                {isDeletingAccount ? 'جاري الحذف...' : 'تأكيد حذف الحساب'}
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </Card>
   );

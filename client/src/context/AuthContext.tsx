@@ -13,6 +13,8 @@ interface AuthContextType {
   forceLogout: (notice: ForceLogoutNotice) => void;
   clearLogoutNotice: () => void;
   updateDonorProfile: (data: any) => Promise<void>;
+  deleteDonorAccount: () => Promise<{ permanentDeleteAt: string; recoveryDays: number }>;
+  restoreAccount: (email: string, password: string) => Promise<User>;
   refreshUser: () => Promise<void>;
 }
 
@@ -113,6 +115,35 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     setUser(null);
   };
 
+  const deleteDonorAccount = async () => {
+    const res = await apiFetch<{
+      permanentDeleteAt: string;
+      recoveryDays: number;
+    }>('/auth/me', {
+      method: 'DELETE',
+    });
+
+    setLogoutNotice(null);
+    localStorage.removeItem('blood_network_token');
+    setToken(null);
+    setUser(null);
+    return res;
+  };
+
+  const restoreAccount = async (email: string, password: string): Promise<User> => {
+    const res = await apiFetch<AuthResponse>('/auth/restore-account', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+
+    const formattedUser = formatUser(res.user);
+    setLogoutNotice(null);
+    localStorage.setItem('blood_network_token', res.token);
+    setToken(res.token);
+    setUser(formattedUser);
+    return formattedUser;
+  };
+
   const updateDonorProfile = async (data: any) => {
     const res = await apiFetch<{ donor: any }>('/auth/donor-profile', {
       method: 'PATCH',
@@ -147,6 +178,8 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
         forceLogout,
         clearLogoutNotice,
         updateDonorProfile,
+        deleteDonorAccount,
+        restoreAccount,
         refreshUser,
       }}
     >

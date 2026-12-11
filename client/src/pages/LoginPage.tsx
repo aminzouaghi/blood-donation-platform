@@ -12,6 +12,7 @@ import {
   X,
   Eye,
   EyeOff,
+  RotateCcw,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Input, Button, Alert } from '../components/ui';
@@ -24,33 +25,62 @@ export const LoginPage: FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
+  const [pendingDeletion, setPendingDeletion] = useState<{
+    daysRemaining: number;
+    permanentDeleteAt?: string;
+  } | null>(null);
 
-  const { login, logoutNotice, clearLogoutNotice } = useAuth();
+  const { login, restoreAccount, logoutNotice, clearLogoutNotice } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const from = (location.state as any)?.from?.pathname || '/dashboard';
   const passwordResetSuccess = Boolean((location.state as any)?.passwordResetSuccess);
+  const accountDeletedSuccess = Boolean((location.state as any)?.accountDeletedSuccess);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     clearLogoutNotice();
     setError(null);
+    setPendingDeletion(null);
     setIsSubmitting(true);
 
     try {
       await login(email, password);
       navigate(from, { replace: true });
     } catch (err: any) {
-      setError(toArabicError(err, 'فشل تسجيل الدخول. تحقق من البريد أو كلمة المرور.'));
+      if (err?.code === 'ACCOUNT_PENDING_DELETION') {
+        setPendingDeletion({
+          daysRemaining: err?.details?.daysRemaining ?? 30,
+          permanentDeleteAt: err?.details?.permanentDeleteAt,
+        });
+      } else {
+        setError(toArabicError(err, 'فشل تسجيل الدخول. تحقق من البريد أو كلمة المرور.'));
+      }
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleRestoreAccount = async () => {
+    setError(null);
+    setIsRestoring(true);
+    try {
+      await restoreAccount(email, password);
+      navigate(from, { replace: true });
+    } catch (err: any) {
+      setPendingDeletion(null);
+      setError(toArabicError(err, 'تعذر استعادة الحساب. يرجى المحاولة لاحقاً.'));
+    } finally {
+      setIsRestoring(false);
     }
   };
 
   const handleQuickLogin = (demoEmail: string, demoPass: string) => {
     clearLogoutNotice();
     setError(null);
+    setPendingDeletion(null);
     setEmail(demoEmail);
     setPassword(demoPass);
   };
@@ -167,9 +197,36 @@ export const LoginPage: FC = () => {
           )}
 
           {passwordResetSuccess && (
-            <Alert variant="success" role="status" className="mb-6">
+            <Alert variant="success" role="status" className="mb-4">
               تم تغيير كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.
             </Alert>
+          )}
+
+          {accountDeletedSuccess && (
+            <Alert variant="info" role="status" className="mb-4">
+              تم جدولة حذف حسابك. يمكنك استعادته خلال 30 يوماً بتسجيل الدخول هنا بنفس البريد وكلمة المرور.
+            </Alert>
+          )}
+
+          {pendingDeletion && (
+            <div className="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2.5 text-xs text-amber-950">
+              <p className="font-bold">هذا الحساب مجدول للحذف النهائي</p>
+              <p className="leading-relaxed">
+                متبقي <strong>{pendingDeletion.daysRemaining}</strong> يوماً قبل حذف الحساب
+                نهائياً من قاعدة البيانات. هل تريد استعادة حسابك والعودة للمنصة الآن؟
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                isLoading={isRestoring}
+                onClick={handleRestoreAccount}
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
+                className="w-full"
+              >
+                {isRestoring ? 'جاري استعادة الحساب...' : 'استعادة الحساب والدخول'}
+              </Button>
+            </div>
           )}
 
           {error && (
@@ -241,8 +298,8 @@ export const LoginPage: FC = () => {
             </Button>
           </form>
 
-          {/* Quick Login Test Profiles (Displayed ONLY in DEV mode) */}
-          {import.meta.env.DEV && (
+          {/* Quick Login Test Profiles (Displayed in DEV mode or when VITE_SHOW_DEMO_ACCOUNTS=true) */}
+          {(import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true') && (
             <div className="mt-4 pt-4 border-t border-border-divider">
               <div className="flex items-center gap-2 mb-2.5">
                 <Sparkles className="w-3.5 h-3.5 text-ink-helper shrink-0" />

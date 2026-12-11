@@ -14,6 +14,12 @@ const verificationCodeSchema = z
   .trim()
   .regex(/^\d{6}$/, { message: 'Verification code must be 6 digits' });
 
+const strongPasswordSchema = z
+  .string()
+  .min(8, { message: 'Password must be at least 8 characters' })
+  .regex(/[A-Za-z]/, { message: 'Password must contain at least one letter' })
+  .regex(/[0-9]/, { message: 'Password must contain at least one number' });
+
 export const sendRegistrationCodeSchema = z.object({
   email: z.string().trim().email({ message: 'Invalid email address' }),
   purpose: z.enum(['REGISTER_DONOR', 'REGISTER_ORG']),
@@ -31,21 +37,18 @@ export const verifyResetCodeSchema = z.object({
 export const resetPasswordSchema = z.object({
   email: z.string().trim().email({ message: 'Invalid email address' }),
   code: verificationCodeSchema,
-  newPassword: z
-    .string()
-    .min(8, { message: 'Password must be at least 8 characters' })
-    .regex(/[A-Za-z]/, { message: 'Password must contain at least one letter' })
-    .regex(/[0-9]/, { message: 'Password must contain at least one number' }),
+  newPassword: strongPasswordSchema,
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, { message: 'Current password is required' }),
+  newPassword: strongPasswordSchema,
 });
 
 export const donorRegisterSchema = z.object({
   email: z.string().trim().email({ message: 'Invalid email address' }),
   verificationCode: verificationCodeSchema,
-  password: z
-    .string()
-    .min(8, { message: 'Password must be at least 8 characters' })
-    .regex(/[A-Za-z]/, { message: 'Password must contain at least one letter' })
-    .regex(/[0-9]/, { message: 'Password must contain at least one number' }),
+  password: strongPasswordSchema,
   bloodType: z.nativeEnum(BloodType, {
     errorMap: () => ({ message: 'Invalid blood type' }),
   }),
@@ -82,5 +85,6 @@ export type SendRegistrationCodeInput = z.infer<typeof sendRegistrationCodeSchem
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type VerifyResetCodeInput = z.infer<typeof verifyResetCodeSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type DonorRegisterInput = z.infer<typeof donorRegisterSchema>;
 export type UpdateDonorProfileInput = z.infer<typeof updateDonorProfileSchema>;

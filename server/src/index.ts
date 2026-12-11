@@ -15,10 +15,12 @@ import { startEscalationScheduler } from './services/escalation.service.js';
 dotenv.config();
 
 const app = express();
+app.set('trust proxy', 1);
 const port = process.env.PORT || 5000;
+const clientOrigin = process.env.CLIENT_URL?.trim().replace(/\/+$/, '') || 'http://localhost:5173';
 
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  origin: clientOrigin,
   credentials: true
 }));
 

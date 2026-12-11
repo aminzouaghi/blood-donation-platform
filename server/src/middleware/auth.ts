@@ -25,6 +25,19 @@ export const authenticateToken = async (
     const payload = verifyToken(token);
     req.user = payload;
 
+    const currentUser = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { deletedAt: true },
+    });
+
+    if (!currentUser || currentUser.deletedAt) {
+      res.status(403).json({
+        code: 'ACCOUNT_DELETED',
+        message: 'هذا الحساب قيد الحذف المؤقت. يمكنك استعادته عبر تسجيل الدخول خلال 30 يوماً.',
+      });
+      return;
+    }
+
     // Check if organization member belongs to an archived organization
     if (
       (payload.role === Role.ORG_MANAGER || payload.role === Role.ORG_STAFF) &&

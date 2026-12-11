@@ -30,6 +30,7 @@ import { getOrgStatus } from '../../lib/organization';
 import { Card, CardContent, Badge, Button, Input, Alert, PasswordRequirements } from '../ui';
 import { StockPanel, StockReadOnlyTable } from '../stock';
 import { OrgAnalyticsSection } from './OrgAnalyticsSection';
+import { ChangePasswordSection } from './ChangePasswordSection';
 import { BloodRequestPanel } from '../bloodRequest';
 import { OrgAlertsPanel } from '../orgAlerts';
 
@@ -285,6 +286,8 @@ export const OrgDashboard: FC<OrgDashboardProps> = ({
               }
             />
           )}
+
+          <ChangePasswordSection variant="card" />
 
           {(orgStatus === 'verified' || orgStatus === 'suspended') && onNavigatePage && (
             <div className="space-y-3">
