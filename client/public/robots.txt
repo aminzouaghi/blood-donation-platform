@@ -6,5 +6,4 @@ Allow: /login
 Disallow: /dashboard
 Disallow: /forgot-password
 
-# Replace https://nabd-blood.vercel.app with your actual deployed domain
-Sitemap: https://nabd-blood.vercel.app/sitemap.xml
+Sitemap: https://nabd-blood-ten.vercel.app/sitemap.xml
