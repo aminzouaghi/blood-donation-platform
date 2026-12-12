@@ -21,7 +21,7 @@
 منصة رقمية لتنسيق التبرع بالدم في الجزائر بين المستشفيات، مراكز حقن الدم (CTS)، والمتبرعين.
 
 <p align="center">
-  <img src="docs/screenshots/mockup.jpg" alt="معاينة منصة نبض عبر الأجهزة المختلفة" width="820" />
+  <img src="docs/screenshots/mockup.webp" alt="معاينة منصة نبض عبر الأجهزة المختلفة" width="820" />
 </p>
 
 ## 💡 نبذة سريعة
