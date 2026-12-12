@@ -6,12 +6,41 @@ export interface SendOtpEmailResult {
   previewCode?: string;
 }
 
+const isBrevoConfigured = (): boolean => {
+  return Boolean(process.env.BREVO_API_KEY?.trim());
+};
+
 const isSmtpConfigured = (): boolean => {
   return Boolean(
     process.env.SMTP_HOST &&
       process.env.SMTP_USER &&
       process.env.SMTP_PASS
   );
+};
+
+const isEmailConfigured = (): boolean => {
+  return isBrevoConfigured() || isSmtpConfigured();
+};
+
+const parseSender = (): { name: string; email: string } => {
+  const rawFrom =
+    process.env.BREVO_SENDER_EMAIL?.trim() ||
+    process.env.SMTP_FROM?.trim() ||
+    process.env.SMTP_USER?.trim() ||
+    'noreply@bloodnetwork.dz';
+
+  const match = rawFrom.match(/^(.+?)\s*<([^>]+)>$/);
+  if (match) {
+    return {
+      name: process.env.BREVO_SENDER_NAME?.trim() || match[1].trim(),
+      email: match[2].trim(),
+    };
+  }
+
+  return {
+    name: process.env.BREVO_SENDER_NAME?.trim() || 'منصة نبض',
+    email: rawFrom,
+  };
 };
 
 const createSmtpTransporter = () => {
@@ -22,10 +51,66 @@ const createSmtpTransporter = () => {
     host: process.env.SMTP_HOST,
     port,
     secure,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
     },
+  });
+};
+
+const sendViaBrevo = async (params: {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+}): Promise<void> => {
+  const apiKey = process.env.BREVO_API_KEY!.trim();
+  const sender = parseSender();
+
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      'api-key': apiKey,
+    },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: params.to }],
+      subject: params.subject,
+      htmlContent: params.html,
+      textContent: params.text,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text().catch(() => '');
+    throw new Error(`Brevo API error (${response.status}): ${errorBody}`);
+  }
+};
+
+const deliverEmail = async (params: {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+}): Promise<void> => {
+  if (isBrevoConfigured()) {
+    await sendViaBrevo(params);
+    return;
+  }
+
+  const transporter = createSmtpTransporter();
+  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+  await transporter.sendMail({
+    from,
+    to: params.to,
+    subject: params.subject,
+    text: params.text,
+    html: params.html,
   });
 };
 
@@ -62,7 +147,7 @@ export const sendOtpEmail = async (
 ): Promise<SendOtpEmailResult> => {
   const { subject, title, description } = getEmailSubjectAndCopy(purpose);
 
-  if (!isSmtpConfigured()) {
+  if (!isEmailConfigured()) {
     if (process.env.NODE_ENV === 'production') {
       const err: any = new Error('Email delivery service is not configured.');
       err.status = 503;
@@ -82,9 +167,6 @@ export const sendOtpEmail = async (
     };
   }
 
-  const transporter = createSmtpTransporter();
-  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
-
   const html = `
     <div dir="rtl" style="font-family: Tahoma, Arial, sans-serif; background-color: #f8fafc; padding: 24px; color: #0f172a;">
       <div style="max-width: 520px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px;">
@@ -102,16 +184,15 @@ export const sendOtpEmail = async (
   const text = `${title}\n\n${description}\n\nرمز التحقق: ${code}\nصالح لمدة 15 دقيقة.`;
 
   try {
-    await transporter.sendMail({
-      from,
+    await deliverEmail({
       to,
       subject,
       text,
       html,
     });
   } catch (smtpErr: any) {
-    console.error('[EmailService] Failed to send email via SMTP:', smtpErr?.message || smtpErr);
-    const err: any = new Error('Failed to send verification email via SMTP.');
+    console.error('[EmailService] Failed to send email:', smtpErr?.message || smtpErr);
+    const err: any = new Error('Failed to send verification email.');
     err.status = 502;
     err.code = 'EMAIL_SEND_FAILED';
     throw err;
@@ -133,7 +214,7 @@ export const sendDonorBloodAlertEmail = async (
   to: string,
   payload: DonorBloodAlertEmailPayload
 ): Promise<void> => {
-  if (!isSmtpConfigured()) {
+  if (!isEmailConfigured()) {
     if (process.env.NODE_ENV !== 'production') {
       console.log(
         `[DEV EMAIL ALERT] To: ${to} | Blood: ${payload.bloodTypeLabel} | Urgency: ${payload.urgencyLabel} | Org: ${payload.orgName} (${payload.wilayaName})`
@@ -142,8 +223,6 @@ export const sendDonorBloodAlertEmail = async (
     return;
   }
 
-  const transporter = createSmtpTransporter();
-  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
   const subject = `نداء تبرع بالدم (${payload.bloodTypeLabel}) - ${payload.urgencyLabel} | شبكة نبض`;
 
   const html = `
@@ -173,8 +252,7 @@ export const sendDonorBloodAlertEmail = async (
 
   const text = `نداء تبرع بالدم - شبكة نبض\nالمؤسسة: ${payload.orgName} (${payload.wilayaName})\nالفصيلة المطلوبة: ${payload.bloodTypeLabel}\nالاستعجال: ${payload.urgencyLabel}\nالكمية: ${payload.unitsNeeded} وحدة\n\nللاستجابة: ${payload.alertsUrl}`;
 
-  await transporter.sendMail({
-    from,
+  await deliverEmail({
     to,
     subject,
     text,
