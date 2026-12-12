@@ -20,6 +20,10 @@
 
 A digital coordination platform connecting hospitals, Blood Transfusion Centers (`CTS`), and blood donors across Algeria's 58 wilayas.
 
+<p align="center">
+  <img src="docs/screenshots/mockup.jpg" alt="Nabd Multi-Device Responsive Preview" width="820" />
+</p>
+
 ## 💡 Quick Overview
 
 - **The Problem:** Delays and fragmentation when coordinating urgent blood requests and locating compatible blood units or eligible donors across health facilities.
