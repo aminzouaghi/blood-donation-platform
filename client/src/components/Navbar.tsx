@@ -84,7 +84,7 @@ export const Navbar: FC = () => {
         {/* Brand Logo & Name */}
         <div className="flex items-center gap-3">
           <Link
-            to={user ? '/dashboard' : '/'}
+            to="/"
             aria-label="نبض - الصفحة الرئيسية"
             className="flex items-center whitespace-nowrap group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-offset-2 rounded-xl px-1 py-0.5"
           >
@@ -118,7 +118,7 @@ export const Navbar: FC = () => {
         <div className="hidden lg:flex items-center gap-3">
           {user ? (
             <div className="flex items-center gap-4 whitespace-nowrap">
-              {isCurrent('/') && (
+              {!isCurrent('/dashboard') && (
                 <Button
                   variant="primary"
                   size="md"
@@ -241,6 +241,21 @@ export const Navbar: FC = () => {
                   </Badge>
                 </div>
               </div>
+
+              {!isCurrent('/dashboard') && (
+                <Button
+                  variant="primary"
+                  size="lg"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    navigate('/dashboard');
+                  }}
+                  icon={<LayoutDashboard className="w-5 h-5" />}
+                  className="w-full min-h-[48px] justify-center text-base font-semibold gap-2"
+                >
+                  لوحة التحكم
+                </Button>
+              )}
 
               <Button
                 variant="outline"
