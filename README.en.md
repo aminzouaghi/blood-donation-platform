@@ -6,8 +6,15 @@
   <a href="./README.md">العربية</a> | <strong>English</strong>
 </p>
 
-![CI](https://github.com/aminzouaghi/blood-donation-platform/actions/workflows/ci.yml/badge.svg)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-nabd--blood--ten.vercel.app-881337?style=flat&logo=vercel)](https://nabd-blood-ten.vercel.app)
+<p align="center">
+  <a href="https://github.com/aminzouaghi/blood-donation-platform/actions/workflows/ci.yml">
+    <img src="https://github.com/aminzouaghi/blood-donation-platform/actions/workflows/ci.yml/badge.svg" alt="CI" />
+  </a>
+  &nbsp;
+  <a href="https://nabd-blood-ten.vercel.app">
+    <img src="https://img.shields.io/badge/Live%20Demo-Open%20App-881337?style=flat&logo=vercel&logoColor=white" alt="Live Demo" />
+  </a>
+</p>
 
 # Nabd (نبض) | Blood Donation Coordination Platform (Algeria)
 
