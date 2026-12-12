@@ -8,6 +8,7 @@ import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { DonorRegisterPage } from './pages/DonorRegisterPage';
 import { OrgRegisterPage } from './pages/OrgRegisterPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { LegalPage } from './pages/LegalPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 const ROUTE_META: Record<string, { title: string; description: string }> = {
@@ -35,6 +36,18 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
   '/dashboard': {
     title: 'لوحة التحكم | نبض',
     description: 'لوحة التحكم وإدارة التنبيهات وطلبات ومخزون الدم في منصة نبض.',
+  },
+  '/privacy-policy': {
+    title: 'سياسة الخصوصية | نبض',
+    description: 'سياسة الخصوصية وحماية بيانات المتبرعين والمؤسسات في منصة نبض.',
+  },
+  '/terms-of-service': {
+    title: 'شروط الاستخدام | نبض',
+    description: 'الشروط والأحكام المنظمة لاستخدام منصة نبض لتنسيق التبرع بالدم.',
+  },
+  '/cookie-policy': {
+    title: 'سياسة ملفات الارتباط | نبض',
+    description: 'توضيح استخدام التخزين المحلي وعدم استخدام ملفات تتبع في منصة نبض.',
   },
 };
 
@@ -68,6 +81,9 @@ export default function App() {
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/register-donor" element={<DonorRegisterPage />} />
               <Route path="/register-org" element={<OrgRegisterPage />} />
+              <Route path="/privacy-policy" element={<LegalPage type="privacy" />} />
+              <Route path="/terms-of-service" element={<LegalPage type="terms" />} />
+              <Route path="/cookie-policy" element={<LegalPage type="cookies" />} />
 
               {/* Protected Routes */}
               <Route

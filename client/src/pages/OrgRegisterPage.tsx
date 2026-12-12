@@ -21,7 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { OrganizationType, Wilaya, AuthResponse } from '../types/auth';
 import { apiFetch } from '../lib/api';
 import { toArabicError } from '../lib/errors';
-import { Button, Input, Alert, PasswordRequirements, WilayaSelect, EmailVerificationField } from '../components/ui';
+import { Button, Input, Alert, PasswordRequirements, WilayaSelect, EmailVerificationField, LegalLinksNotice } from '../components/ui';
 import nabdLogo from '../assets/nabd-logo.png';
 
 interface OrgTypeOption {
@@ -650,6 +650,8 @@ export const OrgRegisterPage: FC = () => {
             >
               {isSubmitting ? 'جاري تسجيل المؤسسة...' : 'تسجيل المؤسسة وحساب المدير'}
             </Button>
+
+            <LegalLinksNotice mode="register" accent="secondary" />
           </form>
 
           {/* Bottom Login Link */}

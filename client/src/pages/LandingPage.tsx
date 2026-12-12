@@ -685,13 +685,25 @@ export const LandingPage: FC = () => {
               </ul>
             </div>
 
-            {/* Values */}
+            {/* Legal & Trust */}
             <div className="space-y-3">
-              <h3 className="text-sm font-bold text-ink">ما نؤمن به</h3>
+              <h3 className="text-sm font-bold text-ink">السياسات والخصوصية</h3>
               <ul className="space-y-2 text-xs sm:text-sm text-ink-muted">
-                <li>خصوصية واحترام</li>
-                <li>معلومات واضحة</li>
-                <li>رعاية مسؤولة</li>
+                <li>
+                  <Link to="/privacy-policy" className="hover:text-primary-600 transition-colors">
+                    سياسة الخصوصية
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/terms-of-service" className="hover:text-primary-600 transition-colors">
+                    شروط الاستخدام
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/cookie-policy" className="hover:text-primary-600 transition-colors">
+                    سياسة ملفات الارتباط
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>

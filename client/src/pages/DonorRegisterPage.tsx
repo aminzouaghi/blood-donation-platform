@@ -17,7 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { BloodType, Wilaya } from '../types/auth';
 import { apiFetch } from '../lib/api';
 import { toArabicError } from '../lib/errors';
-import { Button, Input, Alert, BloodTypePicker, PasswordRequirements, WilayaSelect, EmailVerificationField } from '../components/ui';
+import { Button, Input, Alert, BloodTypePicker, PasswordRequirements, WilayaSelect, EmailVerificationField, LegalLinksNotice } from '../components/ui';
 import nabdLogo from '../assets/nabd-logo.png';
 
 export const DonorRegisterPage: FC = () => {
@@ -510,6 +510,8 @@ export const DonorRegisterPage: FC = () => {
             >
               {isSubmitting ? 'جاري إنشاء الحساب...' : 'تسجيل الملف'}
             </Button>
+
+            <LegalLinksNotice mode="register" accent="primary" />
           </form>
 
           {/* Bottom Login Link */}

@@ -15,7 +15,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { Input, Button, Alert } from '../components/ui';
+import { Input, Button, Alert, LegalLinksNotice } from '../components/ui';
 import { toArabicError } from '../lib/errors';
 import nabdLogo from '../assets/nabd-logo.png';
 
@@ -367,6 +367,9 @@ export const LoginPage: FC = () => {
               >
                 تسجيل مؤسسة صحية
               </Link>
+            </div>
+            <div className="pt-2">
+              <LegalLinksNotice mode="login" />
             </div>
           </div>
         </div>

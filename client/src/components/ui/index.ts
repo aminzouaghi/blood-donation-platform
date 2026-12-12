@@ -10,3 +10,4 @@ export * from './WilayaSelect';
 export * from './ModalPortal';
 export * from './EmailVerificationField';
 export * from './DaysFilterDropdown';
+export * from './LegalLinksNotice';
